@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {openBrowser} from './browser.mjs';
 
 const entry = process.env.FASTLANE_LAN_URL;
 const button = (scope,name)=>scope.getByRole('button',{name,exact:true});
+const tvControls = page=>page.getByRole('button',{name:/^TV controls/});
 const names = ['TV Cedar','TV Maple'];
 
 async function publicDisplay(page) {
@@ -12,6 +14,171 @@ async function publicDisplay(page) {
   assert.equal(reply.status(),200);
   return (await reply.json()).snapshot;
 }
+
+test('TV mode keeps the screen awake while visible and releases it on exit',{
+  timeout:25_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
+},async()=>{
+  const browser = await openBrowser();
+  try {
+    const baseURL = new URL(entry).origin;
+    const options = {baseURL,ignoreHTTPSErrors:true};
+    const [host,tv,unsupported] = await Promise.all(Array.from({length:3},()=>browser.newPage(options)));
+    const headers = {Origin:baseURL};
+    const created = await host.request.post('/api/rooms',{headers,data:{capacity:1}});
+    assert.equal(created.status(),201);
+    const {snapshot:{code}} = await created.json();
+    assert((await host.request.post('/api/host/display',{headers,data:{code}})).ok());
+    const credential = (await host.context().cookies()).filter(cookie=>cookie.name==='flf_display');
+    await Promise.all([tv,unsupported].map(page=>page.context().addCookies(credential)));
+    await tv.addInitScript(()=>{
+      window.wakeTest = {requests:0,releases:0,deny:false,visibility:'visible'};
+      Object.defineProperty(document,'visibilityState',{get:()=>window.wakeTest.visibility});
+      Object.defineProperty(navigator,'wakeLock',{value:{async request(type){
+        if (type !== 'screen') throw Error('Expected a screen lock');
+        window.wakeTest.requests++;
+        if (window.wakeTest.deny) throw new DOMException('Request denied','NotAllowedError');
+        const lock = new EventTarget();
+        lock.released = false;
+        lock.release = async ()=>{
+          if (lock.released) return;
+          lock.released = true;
+          window.wakeTest.releases++;
+          sessionStorage.setItem('wake-test-releases',String(window.wakeTest.releases));
+          lock.dispatchEvent(new Event('release'));
+        };
+        return lock;
+      }}});
+    });
+    await unsupported.addInitScript(()=>Object.defineProperty(navigator,'wakeLock',{value:undefined}));
+    await Promise.all([tv.goto('/display'),unsupported.goto('/display')]);
+    await Promise.all([tvControls(tv).click(),tvControls(unsupported).click()]);
+    const control = tv.getByRole('checkbox',{name:'Keep screen awake',exact:true});
+    const status = tv.locator('[data-screen-awake-status]');
+    await status.getByText('Keep-awake is active.',{exact:true}).waitFor();
+    assert(await control.isChecked());
+    await unsupported.getByText('This browser does not support keep-awake.',{exact:true}).waitFor();
+    await button(tv,'Hide players').press('Enter');
+    assert.deepEqual(await tv.evaluate(()=>[window.wakeTest.requests,window.wakeTest.releases]),[1,0]);
+    await button(tv,'Show players').press('Enter');
+    await tv.evaluate(()=>{
+      window.wakeTest.visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await status.getByText('Keep-awake is paused.',{exact:true}).waitFor();
+    await tv.evaluate(()=>{
+      window.wakeTest.visibility = 'visible';
+      window.wakeTest.deny = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await status.getByText(/Keep-awake was declined/).waitFor();
+    await control.uncheck();
+    await status.getByText('Keep-awake is off.',{exact:true}).waitFor();
+    await tv.evaluate(()=>window.wakeTest.deny = false);
+    await control.check();
+    await status.getByText('Keep-awake is active.',{exact:true}).waitFor();
+    assert.deepEqual(await tv.evaluate(()=>[window.wakeTest.requests,window.wakeTest.releases]),[3,1]);
+    await tv.getByRole('link',{name:'Exit TV display',exact:true}).click();
+    await tv.waitForURL('**/lan?from=tv');
+    assert.equal(await tv.evaluate(()=>sessionStorage.getItem('wake-test-releases')),'2');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('new public issues use the newspaper, CBC music and news sound on the host or TV',{
+  timeout:35_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
+},async()=>{
+  const browser = await openBrowser();
+  try {
+    const baseURL = new URL(entry).origin;
+    const options = {baseURL,ignoreHTTPSErrors:true,reducedMotion:'reduce'};
+    const context = await browser.newContext(options);
+    const host = await context.newPage();
+    const tv = await context.newPage();
+    const player = await browser.newPage(options);
+    for (const page of [host,tv,player]) page.setDefaultTimeout(8_000);
+    const post = (page,path,data) => page.request.post(path,{data,headers:{Origin:baseURL}});
+    for (const page of [host,tv]) await page.addInitScript(()=>{
+      window.newsAudio = [];
+      const NativeAudio = Audio;
+      window.Audio = class extends NativeAudio {
+        constructor(...args) {
+          super(...args);
+          window.newsAudio.push(this);
+        }
+      };
+    });
+    const created = await post(host,'/api/rooms',{capacity:1,seed:5});
+    assert.equal(created.status(),201);
+    const {snapshot:{code}} = await created.json();
+    assert.equal((await post(player,'/api/join',{code,name:'News Controller'})).status(),201);
+    assert((await post(host,'/api/host/display',{code})).ok());
+    await Promise.all([host.goto('/lan'),tv.goto('/display'),player.goto('/lan')]);
+    await host.bringToFront();
+    await button(host,'Start game').click();
+    const endWeek = async week => {
+      await player.locator('.hud').getByText(`Week ${week}`,{exact:true}).waitFor();
+      const response = await post(player,'/api/action',{command:{type:'endWeek',id:`news-week-${week}`,week,seat:1}});
+      assert((await response.json()).receipt.settled);
+    };
+    const paper = page=>page.getByRole('complementary',{name:'Public news',exact:true});
+    const plays = async (page,track)=>{
+      try {
+        await page.waitForFunction(track=>window.newsAudio.some(media=>
+          media.currentSrc.includes(track) && media.currentTime > 0.04 && media.duration > 0),track);
+      } catch (error) {
+        const media = await page.evaluate(()=>({focus:document.hasFocus(),audio:window.newsAudio.map(sound=>({
+          source:sound.src,time:sound.currentTime,paused:sound.paused,
+        }))}));
+        throw new Error(`Expected ${track} playback on ${new URL(page.url()).pathname}: ${JSON.stringify(media)}`,{cause:error});
+      }
+    };
+    const newsSoundCount = page=>page.evaluate(()=>window.newsAudio.filter(media=>media.src.includes('sfx_news')).length);
+    await endWeek(1);
+    await Promise.all([host,tv].map(page=>paper(page).getByRole('heading',{name:'Main Street protest',exact:true}).waitFor()));
+    const hostPaper = paper(host).getByRole('article',{name:'Newspaper front page'});
+    assert.match(await hostPaper.innerText(),/Main Street protest/);
+    await Promise.all([plays(host,'cbcnews'),plays(host,'sfx_news')]);
+    assert.equal(await newsSoundCount(host),1);
+    assert.equal(await newsSoundCount(tv),0);
+    await button(paper(host),'Close newspaper').click();
+    await button(paper(host),'Read newspaper').waitFor();
+    assert.equal(await host.evaluate(()=>window.newsAudio.some(media=>media.src.includes('cbcnews') && !media.paused)),false);
+
+    await tv.bringToFront();
+    await tv.keyboard.press('ArrowDown');
+    await endWeek(2);
+    await tv.getByText(/^Week 3\s/).first().waitFor();
+    await delay(12_100);
+    assert(await paper(tv).getByRole('heading',{name:'Main Street protest',exact:true}).isVisible());
+    const continueButton = button(paper(tv),'Continue');
+    assert(await continueButton.evaluate(element=>element === document.activeElement));
+    await tv.keyboard.press('Enter');
+    await paper(tv).getByRole('heading',{name:'New Freight Route Cuts Delivery Costs',exact:true}).waitFor();
+    await Promise.all([plays(tv,'cbcnews'),plays(tv,'sfx_news')]);
+    assert.equal(await newsSoundCount(tv),1);
+    assert.equal(await newsSoundCount(host),1);
+    for (const viewport of [{width:1920,height:1080},{width:640,height:360},{width:390,height:700}]) {
+      await tv.setViewportSize(viewport);
+      const [map, bulletin] = await paper(tv).evaluate(element=>[
+        document.querySelector('.map-viewport').getBoundingClientRect().toJSON(),element.getBoundingClientRect().toJSON(),
+      ]);
+      assert(Math.abs(map.x + map.width/2 - bulletin.x - bulletin.width/2) < 2,`Bulletin is centered horizontally at ${viewport.width}px`);
+      assert(Math.abs(map.y + map.height/2 - bulletin.y - bulletin.height/2) < 2,`Bulletin is centered vertically at ${viewport.height}px`);
+      assert(bulletin.y + bulletin.height <= map.y + map.height, 'Bulletin stays above the footer');
+    }
+    await tv.setViewportSize({width:1280,height:720});
+    await tv.reload();
+    await paper(tv).getByRole('heading',{name:'New Freight Route Cuts Delivery Costs',exact:true}).waitFor();
+    assert(await continueButton.evaluate(element=>element === document.activeElement));
+    assert.equal(await newsSoundCount(tv),0);
+    await tv.keyboard.press('Enter');
+    await button(paper(tv),'Read newspaper').waitFor();
+    assert.equal(await tv.locator('.public-newspaper').count(),0);
+  } finally {
+    await browser.close();
+  }
+});
 
 test('the host can exit TV mode and approve a rejoin directly on the TV',{
   timeout:55_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
@@ -43,6 +210,7 @@ test('the host can exit TV mode and approve a rejoin directly on the TV',{
     await button(returning,'Seat 1 · TV Returning Player').click();
     await button(returning,'Rejoin Seat 1').click();
     await returning.getByRole('heading',{name:'Waiting for host approval',exact:true}).waitFor();
+    await tv.getByRole('button',{name:'TV controls (1 rejoin)',exact:true}).click();
     const approve = button(tv,'Approve Seat 1');
     await approve.waitFor();
     assert.equal(await button(viewer,'Approve Seat 1').count(),0);
@@ -59,6 +227,7 @@ test('the host can exit TV mode and approve a rejoin directly on the TV',{
     await approve.waitFor();
     await tv.getByRole('link',{name:'Open TV display',exact:true}).click();
     await tv.getByRole('region',{name:'TV room status',exact:true}).waitFor();
+    await tvControls(tv).click();
     await approve.click();
     await tv.getByText('Approved rejoin for TV Returning Player.',{exact:true}).waitFor();
     await button(returning,'End Week').waitFor();
@@ -92,6 +261,10 @@ test('only the host can end an active game from the TV, after confirmation',{
     await Promise.all([host.goto('/lan'),player.goto('/lan'),tv.goto('/display'),viewer.goto('/display')]);
     await button(host,'Start game').click();
     await button(player,'End Week').waitFor();
+    await button(host,'Minimize host info').click();
+    assert(await button(host,'End game').isVisible());
+    await button(host,'Show host info').click();
+    await tvControls(tv).click();
     await button(tv,'End game').waitFor();
     assert.equal((await viewer.request.post('/api/host/end',{headers,data:{code}})).status(),401);
     assert.equal((await player.request.post('/api/host/end',{headers,data:{code}})).status(),403);
@@ -113,6 +286,21 @@ test('only the host can end an active game from the TV, after confirmation',{
     await viewer.getByText(/^Game ended by host/).waitFor();
     const repeated = await host.request.post('/api/host/end',{headers,data:{code}});
     assert.equal((await repeated.json()).snapshot.revision,ended.revision);
+    for (const page of [host,tv]) await page.getByRole('link',{name:'New game',exact:true}).waitFor();
+    assert.equal(await viewer.getByRole('link',{name:'New game',exact:true}).count(),0);
+
+    const reloaded = host.waitForResponse(reply=>new URL(reply.url()).pathname === '/api/session');
+    await host.reload();
+    await reloaded;
+    await button(host,'Play at the same time').waitFor();
+    await Promise.all([tv.waitForURL('**/lan'),tv.reload()]);
+    await button(tv,'Play at the same time').waitFor();
+    await button(host,'Play at the same time').click();
+    const newRoom = host.waitForResponse(reply=>new URL(reply.url()).pathname === '/api/rooms');
+    await button(host,'Create room').click();
+    assert.notEqual((await (await newRoom).json()).snapshot.code,code);
+    const previousAdmission = await viewer.request.post('/api/admission',{headers,data:{code}});
+    assert.equal((await previousAdmission.json()).ended,true);
   } finally {
     await browser.close();
   }
@@ -130,7 +318,7 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     const [one,two,tv,briefingViewer,activeViewer] = await Promise.all(Array.from({length:5},()=>browser.newPage(options)));
     host = await browser.newPage(options);
     for (const page of [one,two,tv,host,briefingViewer,activeViewer]) page.setDefaultTimeout(9_000);
-    const created = await host.request.post('/api/rooms',{headers,data:{capacity:2,mode:'simultaneous',seed:5}});
+    const created = await host.request.post('/api/rooms',{headers,data:{capacity:2,mode:'simultaneous',seed:5,openingProfile:'guided'}});
     assert.equal(created.status(),201);
     const {code} = (await created.json()).snapshot;
     for (const [index,page] of [one,two].entries()) {
@@ -154,7 +342,7 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     await Promise.all([one,two].map(page=>button(page,'End Week').waitFor()));
     await tv.getByText(/Week 1/).first().waitFor();
     assert.equal((await publicDisplay(tv)).game.town.news,null);
-    assert.equal(await tv.getByRole('button').count(),0);
+    assert.deepEqual(await tv.getByRole('button').allTextContents(),['Hide players','TV controls']);
     const map = tv.locator('.map-frame');
     const crowd = map.locator('.road-protesters');
     const hostCrowd = host.locator('.map-frame .road-protesters');
@@ -223,6 +411,7 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       assert.deepEqual(joined.game.town.closed,protest.game.town.closed);
     }
     await endBoth();
+    for (const viewer of [tv,briefingViewer,activeViewer]) await button(viewer,'Continue').click();
     await tv.getByText('New Freight Route Cuts Delivery Costs',{exact:true}).waitFor();
     const freight = await publicDisplay(tv);
     assert.equal(freight.game.week,3);
@@ -235,6 +424,8 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       assert.equal(await viewer.locator('.road-protesters').count(),0);
     }
     await Promise.all([one,two].map(page=>page.locator('.hud').getByText('Week 3',{exact:true}).waitFor()));
+    const weekNotice = one.locator('.weekly-notice-window [data-action^="dismiss-"]');
+    while (await weekNotice.isVisible()) await weekNotice.click();
 
     await one.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'Campus & Civic'});
     await button(one,'Bovine University').click();

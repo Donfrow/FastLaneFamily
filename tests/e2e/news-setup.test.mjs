@@ -172,6 +172,7 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     await host.goto(baseURL);
     await host.getByRole('link', { name: 'Play at the same time', exact: true }).click();
     await host.getByLabel('Player capacity').selectOption('2');
+    await host.getByLabel('Opening profile').selectOption('guided');
     await host.locator('input[name="startingCash"]').fill('1800');
     const creation = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await btn(host, 'Create room').click();

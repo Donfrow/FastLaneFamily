@@ -344,7 +344,7 @@ async function api(request, response, path) {
       limit(request, path, 12);
       const { mode = 'simultaneous', seed = 42, capacity = mode === 'turn-based' ? 2 : 6, advancedFood = false,
         studyPercent = 100, careerTime = 'fast', transportProfile = 'starter', home = 'slum', startingCash = 200000,
-        openingProfile = 'guided', initialScene = 'clear', cbcPenalty = 'standard', targets } = value;
+        openingProfile = mode === 'simultaneous' ? 'fresh' : 'guided', initialScene = 'clear', cbcPenalty = 'standard', targets } = value;
       requireValue(['simultaneous', 'turn-based'].includes(mode), 'Choose a room mode.');
       requireValue(isInteger(capacity, 1, 6) && isInteger(seed, 0, 2 ** 32 - 1), 'Choose a capacity of 1 to 6 players and a valid seed.');
       requireValue(mode !== 'turn-based' || capacity === 2, 'Turn-based rooms have exactly two seats.');

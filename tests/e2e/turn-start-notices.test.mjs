@@ -64,9 +64,7 @@ async function artBytes(page, card, file) {
 }
 
 async function fitsBoard(page, card) {
-  const stack = page.locator('.private-notices');
-  const [board, viewport] = await Promise.all([page.locator('main#board').boundingBox(), stack.boundingBox()]);
-  assert(board && viewport);
+  const [board, viewport] = await visibleBoxes(page,'main#board','.week-start-panel, .map-frame > .private-notices');
   assert(viewport.x >= board.x - 1 && viewport.x + viewport.width <= board.x + board.width + 1);
   assert(viewport.y >= board.y - 1 && viewport.y + viewport.height <= board.y + board.height + 1);
   const dismiss = card.locator('header button');
@@ -75,6 +73,15 @@ async function fitsBoard(page, card) {
     const rect = button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
   }), 'The dismiss control becomes directly tappable inside the scrollable notices');
+}
+
+async function visibleBoxes(page, first, second) {
+  const boxes = await page.waitForFunction(([first,second])=>{
+    const a = document.querySelector(first)?.getBoundingClientRect();
+    const b = document.querySelector(second)?.getBoundingClientRect();
+    return a?.width && a.height && b?.width && b.height ? [a.toJSON(),b.toJSON()] : null;
+  },[first,second]);
+  return boxes.jsonValue();
 }
 
 async function travel(page, district, destination, { keepGreeting = false } = {}) {
@@ -385,6 +392,53 @@ async function session(page) {
   assert.equal(reply.status(), 200);
   return (await reply.json()).snapshot;
 }
+
+test('simultaneous weekly notices stay in front of the map at phone and desktop sizes',{
+  timeout:35_000,skip:!lanOrigin && 'Set FASTLANE_LAN_URL to a running game',
+},async()=>{
+  const browser = await openBrowser();
+  try {
+    const baseURL = new URL(lanOrigin).origin;
+    const options = {baseURL,ignoreHTTPSErrors:true,reducedMotion:'reduce'};
+    const host = await browser.newPage(options);
+    const headers = {Origin:baseURL};
+    const portrait = {width:390,height:844};
+    for (const openingProfile of ['fresh','classic']) {
+      const player = await browser.newPage({...options,viewport:portrait,isMobile:true,hasTouch:true});
+      const created = await host.request.post('/api/rooms',{headers,data:{capacity:1,openingProfile}});
+      assert.equal(created.status(),201);
+      const {snapshot:{code}} = await created.json();
+      assert((await player.request.post('/api/join',{headers,data:{code,name:'Weekly map notices'}})).ok());
+      await player.goto('/lan');
+      assert((await host.request.post('/api/host/start',{headers,data:{code}})).ok());
+      await btn(player,'End Week').click();
+      const overlay = openingProfile === 'classic' ? dialog(player,'Start Week') : player.locator('.weekly-notice-window');
+      await overlay.waitFor();
+      await see(weekend(overlay), 'What You Did This Weekend');
+      assert.equal(await hours(overlay).count(),0);
+      const dismiss = btn(weekend(player),'Dismiss weekend');
+      for (const viewport of [portrait,{width:844,height:390},{width:1366,height:768}]) {
+        await player.setViewportSize(viewport);
+        const [art,notices] = await visibleBoxes(player,'.map-frame','.week-start-panel, .weekly-notice-window');
+        assert(Math.abs(art.x + art.width/2 - notices.x - notices.width/2) < 2,`Notices are centered horizontally at ${viewport.width}px`);
+        assert(Math.abs(art.y + art.height/2 - notices.y - notices.height/2) < 2,`Notices are centered vertically at ${viewport.height}px`);
+        await fitsBoard(player,weekend(player));
+        assert(await dismiss.isVisible());
+      }
+      await dismiss.click();
+      await weekend(player).waitFor({state:'detached'});
+      await see(hours(overlay), /lost (?:6h|6 hours).*eat enough/i);
+      await btn(hours(overlay),'Dismiss hours notice').click();
+      await hours(player).waitFor({state:'detached'});
+      if (openingProfile === 'classic') await btn(overlay,'Start Week').click();
+      await overlay.waitFor({state:'detached'});
+      await HUD(player,'54h');
+      await player.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
 
 function ending(page) {
   return page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/action' &&

@@ -423,6 +423,36 @@ test('an evicted player sees current travel options at camp and a fresh road quo
   });
 });
 
+test('host and TV show End of Week when a player spends their last minutes at a venue',{timeout:35_000},async()=>{
+  const fixture = savedGame({});
+  fixture.at('hospital');
+  fixture.room.match.seats[0].minutes = 30;
+  await throughBrowser(fixture,async ({owner,peer,host})=>{
+    await button(host,'Enable TV display').click();
+    const opened = host.context().waitForEvent('page');
+    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    const screen = await opened;
+    const row = page=>page.locator('.room-roster [data-seat="1"]');
+    const location = page=>row(page).locator('[data-public-location]');
+    await location(screen).getByText('Please Wait General',{exact:true}).waitFor();
+    const venue = await enterHere(owner,'Campus & Civic','Please Wait General');
+    await button(venue,'See doctor').click();
+    for (const page of [host,screen]) {
+      await location(page).getByText('End of Week',{exact:true}).waitFor();
+      await row(page).getByText('Out of time',{exact:true}).waitFor();
+      await page.locator('[data-pawn="1"] .public-pawn-end').getByText('END',{exact:true}).waitFor();
+      assert.equal(await page.locator('[data-pawn="2"] .public-pawn-end').count(),0);
+    }
+    assert(await venue.isVisible());
+    await button(screen,'Hide players').click();
+    assert(await screen.locator('[data-pawn="1"] .public-pawn-end').isVisible());
+    await button(venue,'Close venue').click();
+    await row(host).getByText('Finished',{exact:true}).waitFor();
+    await button(peer,'End Week').click();
+    await screen.locator('[data-pawn="1"] .public-pawn-end').waitFor({state:'detached'});
+  });
+});
+
 test('host and TV show the same named stop and preserve the other seat’s active route after interruption',{
   timeout:55_000,
 },async()=>{

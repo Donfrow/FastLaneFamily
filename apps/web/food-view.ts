@@ -140,7 +140,7 @@ function applianceRepairNotice(message:string|undefined) {
 export function playerNotices(player:Player,dismissed:{
   food:boolean;housing:boolean;bank:boolean;pawn:boolean;repair:boolean;delivery:boolean;retail:boolean;
   weekend:boolean;cbc:boolean;health:boolean;rent:boolean;hours:boolean;employment:boolean;chauffeur:boolean;lottery:boolean;
-},reducedMotion:boolean,showComprehensiveInfo:boolean) {
+},reducedMotion:boolean,showComprehensiveInfo:boolean,weeklyWindow = false) {
   const notice = (!dismissed.weekend && weekendCard(player.weekend))
     || (!dismissed.cbc && cbcNewsCard(player,showComprehensiveInfo))
     || (!dismissed.health && healthCard(player))
@@ -156,7 +156,7 @@ export function playerNotices(player:Player,dismissed:{
     || (!dismissed.delivery && deliveryNotices(player.delivery))
     || (!dismissed.retail && privateRetailNotice(player.retail.notices))
     || (!dismissed.lottery && lotteryCard(player,reducedMotion))
-  return notice ? `<div class="private-notices">${notice}</div>` : ''
+  return notice ? `<div class="private-notices${weeklyWindow ? ' weekly-notice-window' : ''}">${notice}</div>` : ''
 }
 
 function storageStatus(player:Player) {

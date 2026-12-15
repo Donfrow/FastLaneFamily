@@ -32,12 +32,17 @@ export function publicWeekLabel(view:BoardView|null|undefined) {
   return `Week ${view.week}${view.phase === 'briefing' ? ' briefing' : ''}`
 }
 
-export function publicVenueLabel(seat:PublicSeat|undefined) {
+function showWeekEnd(seat:PublicSeat|undefined, phase:BoardView['phase']|undefined) {
+  return phase === 'active' && (seat?.phase === 'finished' || seat?.outOfTime)
+}
+
+export function publicVenueLabel(seat:PublicSeat|undefined, phase:BoardView['phase']|undefined) {
+  if (showWeekEnd(seat,phase)) return 'End of Week'
   return seat && !seat.trip ? locationById.get(seat.location)?.label ?? '' : ''
 }
 
 export function publicSeatStatusMarkup(seat:PublicSeat|undefined,presence:string) {
-  const phase = seat?.phase === 'finished' ? 'Finished' : seat?.phase === 'playing' ? 'Playing' : seat ? 'Waiting' : ''
+  const phase = seat?.phase === 'finished' ? 'Finished' : seat?.outOfTime ? 'Out of time' : seat?.phase === 'playing' ? 'Playing' : seat ? 'Waiting' : ''
   const connection = presence === 'dropped' ? 'Disconnected' : presence === 'recovering' ? 'Recovering' : presence === 'connected' ? 'Connected' : ''
   const parts = [phase,connection].filter(Boolean).map(label=>`<span>${label}</span>`)
   return parts.length ? `<span data-public-seat-status>${parts.join(' · ')}</span>` : ''
@@ -47,11 +52,6 @@ const tripStatus = (seat:PublicSeat) => seat.trip ? seat.trip.hold ? 'paused' : 
 export function publicClosureMarkup(view:BoardView|null|undefined) {
   const count = view?.town.closed.length ?? 0
   return count ? `<p class="public-closures">${roadSummary(count)}</p>` : ''
-}
-
-export function publicNewsMarkup(view:BoardView|null|undefined) {
-  const story = view?.town.news ?? view?.eventNews
-  return story ? `<aside class="room-news" aria-label="Public news"><h2>${escape(story.title)}</h2><p>${escape(story.info)}</p></aside>` : ''
 }
 
 export function publicTravelMarkup(seat:PublicSeat|undefined) {
@@ -211,7 +211,7 @@ function protestMarkup(map:string, frame:Frame, view?:BoardView) {
 }
 
 export function mapMarkup(map: string, view?: BoardView, interactive = false, workplace?:string, showPublicRoutes = false,
-    controls?:{shortcuts:string;endWeek:string;status:string;clocks:string},privatePawn?:{seatId:number;clubOutfit?:string}) {
+    controls?:{shortcuts:string;endWeek:string;status:string;clocks:string;notices?:string},privatePawn?:{seatId:number;clubOutfit?:string}) {
   const frame = atlas[map] ?? atlas.city
   const [width,height] = frame.size
   const pieces = frame.pieces.map(({sprite,box:[x,y,w,h]}) => (
@@ -255,8 +255,9 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     if (!point && !seat.trip) return []
     const [x,y] = point ?? [0,0]
     const number = showPublicRoutes ? `<b class="public-pawn-number">${seat.id}</b>` : ''
+    const end = showPublicRoutes && showWeekEnd(seat,view?.phase) ? '<b class="public-pawn-end">END</b>' : ''
     const outfit = privatePawn?.seatId === seat.id ? privatePawn.clubOutfit : undefined
-    return `<span class="pawn" data-pawn="${seat.id}" title="${escape(seat.name)}" style="left:${x}%;top:${y}%;--pawn:${seatColors[(seat.id-1)%6]}">${portraitImage(seat.portrait,'pawn','',outfit)}${number}</span>`
+    return `<span class="pawn" data-pawn="${seat.id}" title="${escape(seat.name)}" style="left:${x}%;top:${y}%;--pawn:${seatColors[(seat.id-1)%6]}">${portraitImage(seat.portrait,'pawn','',outfit)}${number}${end}</span>`
   }) ?? []
   const routeSeats = view?.seats.filter(seat=>showPublicRoutes || privatePawn?.seatId === seat.id) ?? []
   return `<section class="map-viewport" aria-label="Town board"><div class="map-shell" style="--map-ratio:${width}/${height};--map-art-image:url('${asset('graphics/map/'+frame.background)}')">
@@ -264,7 +265,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     <div class="map-frame" data-map="${map}" style="background-image:var(--map-art-image)">
     <div class="map-art" aria-hidden="true">${pieces.join('')}</div>${closures.join('')}${protestMarkup(map,frame,view)}${targets.join('')}${interactive ? districtLinks(map,frame.points) : ''}<div class="pawns" aria-hidden="true"${showPublicRoutes ? ' data-public-pawns' : ''}>
       ${routeMarkup(routeSeats,frame)}${paws.join('')}</div>
-    </div>${controls?.clocks ?? ''}
+    ${controls?.notices ?? ''}</div>${controls?.clocks ?? ''}
   </div>${controls ? `<div class="map-end-actions">${controls.endWeek}</div>` : ''}</section>`
 }
 

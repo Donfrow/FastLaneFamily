@@ -1,11 +1,11 @@
-FROM node:22-alpine
+FROM node:24.24.0-alpine
 
 WORKDIR /app
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY dist/ ./dist/
 COPY apps/server/ ./apps/server/
 COPY packages/game-core/ ./packages/game-core/
-COPY node_modules/ws/ ./node_modules/ws/
 
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

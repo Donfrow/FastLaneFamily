@@ -164,7 +164,8 @@ test('map HUD leaves the lower venue, district signs, and End Week reachable on 
       await button(board, 'Show City Map').tap();
     }
     for (const [label,key] of [['Music','music'],['Sound effects','sound']]) {
-      const toggle = button(town(page), label);
+      assert.equal(await button(town(page),label).count(),0);
+      const toggle = button(page.locator('header.hud'),label);
       await toggle.tap();
       assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
       assert.equal(await page.evaluate(key => localStorage.getItem('flf-' + key), key), 'off');

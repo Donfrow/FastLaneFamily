@@ -2,7 +2,7 @@
 import {defaultTargets,portraitForSeat} from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
-import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicNewsMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,updatePublicTravel,type BoardView} from './map-view.ts'
+import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,updatePublicTravel,type BoardView} from './map-view.ts'
 import {action,availableHomeSite,faces,heading,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player,type VenueState} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
 import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
@@ -35,6 +35,8 @@ import {weeklyRecapBody} from './recap-view.ts'
 import {noticeState} from './player-notices.ts'
 import {weekStartView} from './week-start-view.ts'
 import {newspaperView} from './newspaper-view.ts'
+import {publicNews} from './public-news.ts'
+import {screenAwake} from './screen-awake.ts'
 import {diagnosticsView} from './diagnostics-view.ts'
 import {venueEntryQuip} from './venue-quip.ts'
 import {pickClubStageCostume} from './club-stage-view.ts'
@@ -53,7 +55,8 @@ type Snapshot = {
   game:BoardView|null; seats:Seat[]; seat?:number; player?:Player|null;
   pending?:PendingRejoin[];
 }
-type Admission = {code:string;capacity:number;open:boolean;openSeats:number;mode?:RoomMode;dropped:{id:number;name:string}[]}
+type Admission = {code:string;capacity:number;open:boolean;ended?:boolean;openSeats:number;mode?:RoomMode;dropped:{id:number;name:string}[];
+  portraits?:{taken:string[];automatic:string}}
 type Reply = {snapshot?:Snapshot;receipt?:Receipt;recoverySecret?:string;pending?:boolean}
 type Form = 'home'|'host'|'host-turn-based'|'join'|'recover'
 type Prompt = {kind:'travel';destination:string} |
@@ -71,6 +74,8 @@ type Payload = Command extends infer C ? C extends Command ? Omit<C,'id'|'week'|
 const board = document.querySelector<HTMLElement>('#board')!
 const travelFocus = reviewFocus(board)
 const sound = gameAudio(board)
+const awake = screenAwake(board)
+const hostNews = publicNews(board,sound,render)
 const weekendMusic = weekendPlayback()
 const presentation = devicePresentation()
 const small = matchMedia('(max-width: 720px), (max-height: 520px)')
@@ -92,7 +97,8 @@ let joinName = ''
 let joinPortrait = ''
 let joinTargets = {...defaultTargets}
 let hostCapacity = 3
-let opening = {...defaultOpening}
+const simultaneousOpening = {...defaultOpening,openingProfile:'fresh' as const}
+let opening = screen === 'host' ? {...simultaneousOpening} : {...defaultOpening}
 let advancedFood = false
 let setupTransport:TransportProfile = 'starter'
 let learningOptions = defaultLearning
@@ -100,8 +106,10 @@ let intro = true
 let approval = false
 let rejected = false
 let notice = ''
+let admissionTimer:number|undefined
 let recoverySecret = ''
 let tvRoom: string|undefined
+let hostInfoMinimized = false
 let socket:WebSocket|undefined
 let reconnectTimer:number|undefined
 let approvalTimer:number|undefined
@@ -444,36 +452,82 @@ function followApproval() {
   },850)
 }
 
+const unavailablePortrait = 'That portrait has become unavailable. Choose another portrait.'
+
+function watchAdmission() {
+  clearTimeout(admissionTimer)
+  if (snapshot || screen !== 'join' || !admission || admission.ended || approval || rejected) return
+  admissionTimer = window.setTimeout(async () => {
+    const previous = admission
+    try {
+      if (snapshot || screen !== 'join' || !previous || busy || approval || rejected || document.hidden) return
+      const next = await request<Admission>('/api/admission',{code:previous.code})
+      if (snapshot || screen !== 'join' || admission !== previous || busy || approval || rejected) return
+      const canJoin = next.open && next.openSeats > 0
+      const couldJoin = previous.open && previous.openSeats > 0
+      const seatsChanged = JSON.stringify(next.dropped) !== JSON.stringify(previous.dropped)
+      admission = next
+      if (chosenSeat !== null && !next.dropped.some(seat=>seat.id === chosenSeat)) chosenSeat = null
+      if (couldJoin !== canJoin || (!canJoin && (seatsChanged || previous.open !== next.open || previous.ended !== next.ended))) {
+        render()
+        return
+      }
+      if (seatsChanged) {
+        board.querySelector('[data-dropped-seats]')!.innerHTML = droppedSeatPicker(next.dropped)
+      }
+      const form = board.querySelector<HTMLFormElement>('form[data-form="join"]')
+      const picker = form?.querySelector<HTMLSelectElement>('select[name="portrait"]')
+      if (!form || !picker || !next.portraits) return
+      const taken = new Set(next.portraits.taken)
+      for (const option of picker.options) option.disabled = taken.has(option.value)
+      const status = form.querySelector<HTMLElement>('[data-portrait-status]')!
+      const message = taken.has(picker.value) && notice !== unavailablePortrait ? unavailablePortrait : ''
+      if (status.textContent !== message) status.textContent = message
+      if (!picker.value && next.portraits.automatic !== previous.portraits?.automatic) {
+        const portrait = next.portraits.automatic
+        const preview = form.querySelector('.portrait-picker img')
+        if (preview) preview.outerHTML = portraitImage(portrait,'setup',portraitName(portrait))
+      }
+    } catch {
+      // Joining and rejoining still check the current roster when a refresh fails.
+    } finally {
+      watchAdmission()
+    }
+  },5000)
+}
+
 function seatForm(kind:'join'|'create-turn-based', fallback:string) {
   const portrait = joinPortrait || fallback
+  const taken = new Set(kind === 'join' ? admission?.portraits?.taken : [])
   return `<form data-form="${kind}">
     <label>Player name <input name="name" maxlength="24" value="${escape(joinName)}" required autocomplete="off"></label>
     <div class="portrait-picker">${portraitImage(portrait,'setup',portraitName(portrait))}
-      <select name="portrait" aria-label="Player portrait"><option value="">Automatic</option>${portraitOptions(joinPortrait)}</select></div>
+      <select name="portrait" aria-label="Player portrait"><option value="">Automatic</option>${portraitOptions(joinPortrait,taken)}</select></div>
+    ${kind === 'join' ? `<p class="room-notice" data-portrait-status role="status">${taken.has(joinPortrait) && notice !== unavailablePortrait ? unavailablePortrait : ''}</p>` : ''}
     ${targetControls('target',joinTargets)}
     ${kind === 'create-turn-based' ? startingRules(opening,true)+advancedFoodControl(advancedFood)+transportSettings(setupTransport)+learningControls(learningOptions) : ''}
     <div class="setup-buttons"><button class="primary" type="submit">${kind === 'join' ? 'Join room' : 'Create room'}</button>${action('intro-music','Play intro music')}</div>
     </form>`
 }
 
-function roomAdmission() {
-  const seats = admission?.dropped ?? []
-  if (!admission) return ''
-  const joinable = admission.open && admission.openSeats > 0
-  const title = joinable ? 'Join room ' : 'Rejoin room '
-  let details = admission.open ? '<p>This lobby is full.</p>' : '<p>No dropped seats are available.</p>'
-  if (joinable) {
-    const nextPortrait = portraitForSeat(admission.capacity-admission.openSeats+1)
-    details = seatForm('join',nextPortrait)
-  } else if (seats.length) {
-    details = `<section aria-label="Select a dropped seat">
+function droppedSeatPicker(seats:Admission['dropped']) {
+  if (!seats.length) return ''
+  return `<section aria-label="Select a dropped seat">
       <h3>Select a dropped seat</h3><div class="seat-picker">${seats.map(({id,name}) =>
         action('pick:'+id,`Seat ${id} · ${escape(name)}`,`aria-pressed="${chosenSeat === id}"`)).join('')}</div>
       ${chosenSeat !== null ? action('rejoin',`Rejoin Seat ${chosenSeat}`,'class="primary"') : ''}
       </section>`
-  }
+}
+
+function roomAdmission() {
+  if (!admission) return ''
+  const joinable = admission.open && admission.openSeats > 0
+  const title = joinable ? 'Join room ' : 'Rejoin room '
+  const nextPortrait = admission.portraits?.automatic ?? portraitForSeat(admission.capacity-admission.openSeats+1)
+  const status = admission.ended ? 'This game has ended.' : admission.open ? 'This lobby is full.' : 'No dropped seats are available.'
+  const details = joinable ? seatForm('join',nextPortrait) : admission.dropped.length ? '' : `<p role="status">${status}</p>`
   const style = admission.mode === 'turn-based' ? '<p>Two players take turns in separate browsers.</p>' : '<p>Players act at the same time. The host has a separate map screen.</p>'
-  return heading(title+escape(code),'home','Close room lookup')+style+details
+  return heading(title+escape(code),'home','Close room lookup')+style+`<section data-dropped-seats>${droppedSeatPicker(admission.dropped)}</section>`+details
 }
 
 function entryView() {
@@ -494,7 +548,7 @@ function entryView() {
       <p>This browser shows the host map. Each player joins from their own browser and plays at the same time.</p>
       <form id="host-room-setup" data-form="create">
         <label>Player capacity <select name="capacity">${[1,2,3,4,5,6].map(n => `<option ${n === hostCapacity ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        ${startingRules(opening,true)}
+        ${startingRules(opening,true,true)}
         ${advancedFoodControl(advancedFood)}
         ${learningControls(learningOptions)}
         ${transportSettings(setupTransport)}
@@ -555,25 +609,29 @@ function hostView(room:Snapshot) {
   const ended = game?.phase === 'over'
   const seatCards = room.seats.map(seat => {
     const current = game?.seats.find(entry => entry.id === seat.id)
-    const position = publicVenueLabel(current)
+    const position = publicVenueLabel(current,game?.phase)
     return `<li data-seat="${seat.id}"><div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong>Seat ${seat.id} · ${escape(seat.name)}</strong>
       ${publicSeatStatusMarkup(current,seat.presence)}${position ? `<span id="public-location-${seat.id}" data-public-location>${escape(position)}</span>` : ''}${publicTravelMarkup(current)}</div></div>
       ${!started || ended ? '' : action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"${position ? ` aria-describedby="public-location-${seat.id}"` : ''}`)}</li>`
   })
-  return `<section class="room-banner" aria-label="Host room controls"><div><span>Host</span><h1>Room <strong>${escape(room.code)}</strong></h1></div>
+  const hidden = hostInfoMinimized ? ' hidden' : ''
+  return `<div class="host-info"><section class="room-banner" aria-label="Host room controls"><h1>Room <strong>${escape(room.code)}</strong></h1>
+    ${action('toggle-host-info',hostInfoMinimized ? 'Show host info' : 'Minimize host info',`aria-expanded="${!hostInfoMinimized}" aria-controls="host-info-details host-info-controls"`)}
+    ${started && !ended ? action('end-game','End game') : ''}
+    ${ended ? '<a class="tv-launch" href="/lan">New game</a>' : ''}
+    <div class="tv-room-controls" id="host-info-controls"${hidden}>
     <p>${room.endedByHost ? 'Game ended by host' : ended ? (winner ? winner + ' won' : 'Room closed') : publicWeekLabel(game)} · ${room.seats.length}/${room.capacity} players</p>
     ${publicClosureMarkup(game)}
-    ${sound.musicControl()}
+    ${sound.musicControl()}${sound.soundControl()}${awake.markup()}
     ${started ? '' : action('start','Start game',room.seats.length ? 'class="primary"' : 'disabled')}
-    ${started && !ended ? action('end-game','End game') : ''}
     ${recoveryDownload()}
-    ${tvRoom === room.code ? `<a class="tv-launch" href="/display"${returningFromTV ? '' : ' target="fastlane-tv" rel="noopener"'}>Open TV display</a>` : action('enable-tv','Enable TV display')}
-    ${action('room-menu','Room menu')}
-    </section>
+    ${ended ? '' : tvRoom === room.code ? `<a class="tv-launch" href="/display"${returningFromTV ? '' : ' target="fastlane-tv" rel="noopener"'}>Open TV display</a>` : action('enable-tv','Enable TV display')}
+    ${ended ? '' : action('room-menu','Room menu')}
+    </div></section><div id="host-info-details"${hidden}>
     <section class="room-roster" aria-label="Room roster"><h2>Players</h2><ul>${seatCards.join('')}</ul>
     ${rejoinControls(room.pending ?? [])}
     </section>
-    ${publicNewsMarkup(game)}
+    ${hostNews.summary()}</div></div>${hostNews.alert()}
     ${kickoff()}${endGameReview(room)}`
 }
 
@@ -646,16 +704,19 @@ function displayedCash(player:Player) {
   return venue.casinoPendingCash ?? (stage && casinoStageRevealing(stage,presentation.reducedMotion) ? stage.previousCash : player.cash)
 }
 
-function controllerMapControls(player:Player,town:NonNullable<Snapshot['game']>['town'],week:number) {
+function controllerMapControls(player:Player,town:NonNullable<Snapshot['game']>['town'],week:number,weeklyWindow:boolean) {
   const disabled = Boolean(prompt || player.trip || phone || deliveryPage || hiringChannel || busy || signal || management)
   const travelDisabled = Boolean(prompt || player.trip?.hold || phone || deliveryPage || hiringChannel || busy || signal || management || newspaper)
-  return mapControls(player,town,Date.now()+revisionTime,{map:camera,week,cash:displayedCash(player),audio:sound.settings,
+  const updates = !prompt && !venue.pane && !player.trip && !phone && !deliveryPage && !management
+    ? notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,weeklyWindow) : ''
+  return mapControls(player,town,Date.now()+revisionTime,{map:camera,week,cash:displayedCash(player),
     showHealth:presentation.preferences.showStateValues,
     settleOnVenueExit:Boolean(venue.pane && player.settleOnVenueExit),
-    travelDisabled,phoneDisabled:disabled,cityDisabled:travelDisabled,endDisabled:disabled || Boolean(newspaper)})
+    travelDisabled,phoneDisabled:disabled,cityDisabled:travelDisabled,endDisabled:disabled || Boolean(newspaper),
+    notices:updates})
 }
 
-function controllerView(room:Snapshot,finder:string) {
+function controllerView(room:Snapshot,finder:string,clocks:string) {
   const {game,player} = room
   const seat = room.seats.find(entry => entry.id === room.seat)
   const turns = room.mode === 'turn-based'
@@ -672,6 +733,8 @@ function controllerView(room:Snapshot,finder:string) {
       : 'Waiting for other players'
     return `<section class="overlay gate" aria-label="Player waiting area"><p>Room ${escape(room.code)} · Seat ${room.seat}</p>
       <h2 data-waiting-summary tabindex="-1">${summary}</h2>${turns && game?.phase === 'active' ? `<p>Week ${game.week}</p>` : ''}
+      ${!turns && game?.phase === 'active' && player?.phase === 'finished' && seat?.presence === 'connected' && !signal
+        ? '<p>You’re connected. Your week is complete.</p>' : ''}
       ${turns && !game ? turnRoster(room) : `<p>${escape(seat?.name ?? '')}</p>`}
       ${creatorInLobby ? `${canStart ? '' : '<p>Share the room code with the second player. They can select Find room in their browser.</p>'}${action('start','Start game',canStart ? 'class="primary"' : 'disabled')}${recoveryDownload()}${rejoinControls(room.pending ?? [])}` : managerButton}
       ${action('room-menu','Room menu')}
@@ -682,10 +745,10 @@ function controllerView(room:Snapshot,finder:string) {
   if (player.startPending) return weekStartView(game.week,notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo))
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
-    <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}</div>
+    <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}${sound.toggleControls()}</div>
     <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${prompt?.kind === 'travel' ? '' : localMapControls()}${action('recenter','Recenter')}
-      ${finder}${managerButton}</div></header>
+      ${finder}${managerButton}</div></header>${clocks}
     ${venueView(player,{...venue,
       purchase:venue.pane && isRetailSubview(venue.pane,venue.category,bankOpen) ? venue.retail.receipt : venue.purchase,
       purchasedPreview:venue.retail.purchasedPreview,retailResult:venue.retail.outcome,retailError:venue.retail.error,
@@ -695,8 +758,7 @@ function controllerView(room:Snapshot,finder:string) {
       bankOpen,bankDraft,bankTickerPaused,arrearsInput,housingResult,pawnPreview,warehouseClosed:game.town.warehouseClosed,stageReducedMotion:presentation.reducedMotion,
       homeScene:{...venue.homeScene,campOccupied:game.town.parkOccupied}})}
     ${hiringChannel ? hiringPanel(player,hiringChannel,hiringDraft,hiringResult,presentation.preferences,
-      hiringChannel === 'computer' && venue.homeComputerOpen ? homeComputerNavigation('online',player) : '') : recapView(player)}${review(player)}${turnManagement(room)}${newspaperView(newspaper)}
-    ${!prompt && !venue.pane && !player.trip && !phone && !deliveryPage && !management ? notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''}`
+      hiringChannel === 'computer' && venue.homeComputerOpen ? homeComputerNavigation('online',player) : '') : recapView(player)}${review(player)}${turnManagement(room)}${newspaperView(newspaper)}`
 }
 
 function render() {
@@ -708,6 +770,8 @@ function render() {
   const previousPhoneMenu = Boolean(board.querySelector('.phone[aria-label="Phone"]'))
   const view = snapshot?.game ?? undefined
   const host = snapshot?.role === 'host'
+  awake.update(host && view?.phase !== 'over')
+  hostNews.update(host ? snapshot?.code : undefined,view)
   const playing = canPlay(snapshot)
   const map = host ? 'city' : camera
   const contentScroll = board.querySelector('.venue-content')?.scrollTop ?? 0
@@ -723,17 +787,20 @@ function render() {
   const recapScroll = board.querySelector('.weekly-recap .phone-content')?.scrollTop ?? 0
   const restoreSettingsSearch = preserveSettingsSearch(board)
   const oldRedirect = Boolean(board.querySelector('[aria-label="Review redirect"]'))
-  const rosterScroll = board.querySelector('.room-roster')?.scrollTop ?? 0
+  const hostInfoScroll = board.querySelector('.host-info')?.scrollTop ?? 0
   const focused = document.activeElement instanceof HTMLElement && board.contains(document.activeElement) ? document.activeElement : null
   const activeAction = venueCatalogRow(focused) || focused?.dataset.mapIcon ? undefined : focused?.dataset.action
   const activeName = focused instanceof HTMLInputElement ? focused.name : ''
   const activeValue = focused instanceof HTMLInputElement ? focused.value : ''
   const privatePlayer = snapshot?.player
-  const controls = playing && view && privatePlayer && !privatePlayer.startPending ? controllerMapControls(privatePlayer,view.town,view.week) : undefined
+  const controls = playing && view && privatePlayer && !privatePlayer.startPending
+    ? controllerMapControls(privatePlayer,view.town,view.week,snapshot?.mode !== 'turn-based' && view.week > 1) : undefined
+  const clocks = controls && snapshot?.mode !== 'turn-based' && small.matches ? controls.clocks : ''
+  if (controls && clocks) controls.clocks = ''
   const privatePawn = controls && privatePlayer ? {seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
   const world = mapMarkup(map,view,Boolean(controls && !newspaper),workplace(privatePlayer),host,controls,privatePawn)
   const content = !snapshot ? entryView() :
-    (host ? hostView(snapshot) : controllerView(snapshot,controls?.finder ?? '')) +
+    (host ? hostView(snapshot) : controllerView(snapshot,controls?.finder ?? '',clocks)) +
     (notice || signal ? `<p class="room-status" role="status">${escape(notice || signal)}</p>` : '')
   if (host) {
     let mapLayer = board.querySelector<HTMLElement>('.host-world')
@@ -760,7 +827,8 @@ function render() {
   const player = snapshot?.player
   const owner = player ? `lan:${snapshot?.code}:${player.id}:${view?.week}` : ''
   const weekendCue = weekendMusic(owner,Boolean(board.querySelector('.weekend-card')) && !signal)
-  if (!snapshot && !approval && !rejected && intro && (screen === 'host' || screen === 'host-turn-based' || (screen === 'join' && admission?.open && admission.openSeats))) {
+  if (host) hostNews.syncAudio()
+  else if (!snapshot && !approval && !rejected && intro && (screen === 'host' || screen === 'host-turn-based' || (screen === 'join' && admission?.open && admission.openSeats))) {
     sound.use({track:'introtheme',owner:'lan:setup'})
   } else if (view?.phase === 'briefing' && view.town.news) {
     sound.use({track:'cbcnews',owner:`lan:briefing:${snapshot?.code}:${view.week}`})
@@ -769,7 +837,7 @@ function render() {
       ? (venue.pane && !player.trip ? venueMusic(venue.pane,owner,player.home) : travelMusic(sound.settings.jones,owner)) : undefined
     sound.use(weekendCue ?? privateCbcMusic(board,owner) ?? locationCue)
   } else sound.use()
-  sound.turnNotices(owner,playing && !signal ? visibleTurnNoticeSounds(board) : [])
+  if (!host) sound.turnNotices(owner,playing && !signal ? visibleTurnNoticeSounds(board) : [])
   const startNotices = board.querySelector('.week-start-notices')
   if (startNotices) startNotices.scrollTop = startScroll
   if (playing && snapshot?.player?.startPending && !hadWeekStart) {
@@ -797,8 +865,8 @@ function render() {
   if (focused instanceof HTMLSelectElement && focused.name === 'news-target') {
     board.querySelector<HTMLSelectElement>('[name="news-target"]')?.focus({preventScroll:true})
   }
-  const roster = board.querySelector('.room-roster')
-  if (roster) roster.scrollTop = rosterScroll
+  const hostInfo = board.querySelector('.host-info')
+  if (hostInfo) hostInfo.scrollTop = hostInfoScroll
   if (activeAction) {
     Array.from(board.querySelectorAll<HTMLElement>('button[data-action]')).find(button => button.dataset.action === activeAction)?.focus({preventScroll:true})
   } else if (activeName === 'transport' || activeName === 'meal-destination') {
@@ -1005,13 +1073,25 @@ board.addEventListener('submit',event => {
       chosenSeat = null
       joinName = ''
       joinPortrait = ''
+      joinTargets = {...defaultTargets}
       screen = 'join'
+      watchAdmission()
     } else if (form.dataset.form === 'join' || form.dataset.form === 'create-turn-based') {
-      const portrait = String(params.get('portrait') ?? '')
+      const portrait = form.querySelector<HTMLSelectElement>('select[name="portrait"]')!.value
       joinName = String(params.get('name')).trim()
       joinPortrait = portrait
-      const identity = {name:joinName,portrait:portrait || undefined,targets:readTargets(params,'target')}
-      if (form.dataset.form === 'join') await host('/api/join',{code,...identity})
+      joinTargets = readTargets(params,'target')
+      const identity = {name:joinName,portrait:portrait || undefined,targets:joinTargets}
+      if (form.dataset.form === 'join') {
+        try {
+          await host('/api/join',{code,...identity})
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) {
+            admission = await request<Admission>('/api/admission',{code}).catch(()=>admission)
+          }
+          throw error
+        }
+      }
       else await host('/api/rooms',{mode:'turn-based',...identity,...readStartingRules(params),advancedFood:params.get('advanced-food') === 'on',transportProfile:readTransport(params),...readLearning(params)})
     } else if (form.dataset.form === 'create') {
       await host('/api/rooms',{capacity:Number(params.get('capacity')),...readStartingRules(params),advancedFood:params.get('advanced-food') === 'on',transportProfile:readTransport(params),...readLearning(params)})
@@ -1171,6 +1251,7 @@ board.addEventListener('change',event => {
     const fields = new FormData(input.form)
     joinName = String(fields.get('name') ?? '')
     joinPortrait = input.value
+    if (notice === unavailablePortrait) notice = ''
     joinTargets = readTargets(fields,'target')
     if (fields.has('startingCash')) opening = readStartingRules(fields)
     learningOptions = readLearning(fields)
@@ -1203,6 +1284,7 @@ board.addEventListener('click',event => {
   if (hiringChannel && !button.closest('.hiring,.confirm')) return
   const {action:name,item,owned,course,job,study,apply:application,bankAction,bankFull,bankTab,stock,pawnTab,pawnKey,repair,
     buyItem,chooseItem,storeItem,phoneService,deliveryPage:nextDeliveryPage,deliveryItem,deliveryPicker,serviceOption} = button.dataset
+  if (snapshot?.role === 'host' && hostNews.handle(name)) return
   const retailItem = buyItem ?? storeItem
   if (name === 'host-settings-up' || name === 'host-settings-down') {
     const settings = board.querySelector<HTMLElement>('.host-setup-settings')
@@ -1252,6 +1334,7 @@ board.addEventListener('click',event => {
     return
   }
   if (name === 'local') location.href = '/'
+  else if (name === 'toggle-host-info' && snapshot?.role === 'host') hostInfoMinimized = !hostInfoMinimized
   else if (name === 'room-menu') location.href = '/lan?menu=1'
   else if (name === 'resume-room') location.href = '/lan'
   else if (name === 'intro-music') intro = button.textContent === 'Play intro music'
@@ -1262,7 +1345,8 @@ board.addEventListener('click',event => {
     joinPortrait = ''
     advancedFood = false
     joinTargets = {...defaultTargets}
-    opening = {...defaultOpening}
+    opening = {...(name === 'host' ? simultaneousOpening : defaultOpening)}
+    setupTransport = 'starter'
     learningOptions = defaultLearning
     notice = ''
   } else if (name === 'home') {
@@ -1993,6 +2077,10 @@ function backFromStats() {
 document.addEventListener('keydown',event => {
   if (event.key !== 'Escape' || event.repeat || snapshot?.player?.startPending) return
   if (event.target instanceof Element && event.target !== document.body && !board.contains(event.target)) return
+  if (snapshot?.role === 'host' && !prompt && hostNews.handle('close-public-news')) {
+    event.preventDefault()
+    return
+  }
   if (newspaper) newspaper = undefined
   else if (prompt) {
     event.preventDefault()
@@ -2084,12 +2172,14 @@ window.setInterval(() => {
 },2400)
 
 presentation.watch(refreshPresentation)
+small.addEventListener('change',()=>{ if (snapshot?.role === 'player') render() })
 window.addEventListener('resize',()=>sizeHostSetup())
 render()
 if (!menuRequested) {
   void request<Reply>('/api/session').then(reply => {
     if (reply.snapshot) {
       const room = reply.snapshot
+      if (room.role === 'host' && room.game?.phase === 'over') return
       update(room)
       connect()
       if (returningFromTV && room.role === 'host') {

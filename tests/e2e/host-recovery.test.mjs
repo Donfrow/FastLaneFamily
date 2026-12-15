@@ -25,6 +25,7 @@ test('the downloaded host secret restores control exactly once and stays out of 
     await host.goto('/');
     await host.getByRole('link',{name:'Play at the same time',exact:true}).click();
     await host.getByLabel('Player capacity').selectOption('1');
+    await host.getByLabel('Opening profile').selectOption('guided');
     const created = host.waitForResponse(response=>new URL(response.url()).pathname === '/api/rooms');
     await button(host,'Create room').click();
     const {snapshot:{code}} = await (await created).json();

@@ -69,7 +69,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   background-size: 100% 100%;
   image-rendering: pixelated;
 }
-.map-frame img { display: block; position: absolute; pointer-events: none; }
+.map-frame :is(.map-art, .pawns, .road-protesters) img { display: block; position: absolute; pointer-events: none; }
 .map-frame[data-map=industry]::before {
   /* Extend the straight warehouse frontage with the existing road and curb tiles. */
   content: "";
@@ -134,16 +134,6 @@ h3 { font-size: 1rem; color: var(--gold); }
   width: 28px;
   height: 34px;
 }
-.pawn::before {
-  content: "";
-  position: absolute;
-  left: 7px;
-  bottom: -1px;
-  width: 12px;
-  height: 3px;
-  background: var(--pawn);
-  border: 1px solid #211c17;
-}
 .pawn > .portrait-pawn {
   position: absolute;
   left: 50%;
@@ -158,12 +148,22 @@ h3 { font-size: 1rem; color: var(--gold); }
   right: -4px;
   bottom: 1px;
   min-width: 11px;
-  border: 1px solid #161b17;
+  border: 1px solid var(--pawn);
   background: #1f342a;
   color: #fff1a5;
   font-size: 9px;
   line-height: 10px;
   text-align: center;
+}
+.public-pawn-end {
+  position: absolute;
+  right: 9px;
+  bottom: 1px;
+  padding-inline: 1px;
+  border: 1px solid #382f18;
+  background: #ffe5a6;
+  color: #29230e;
+  font: 700 9px/10px "Courier New", monospace;
 }
 .player-portrait { display: block; object-fit: contain; aspect-ratio: 3/2; }
 .portrait-hud { width: 40px; height: 28px; background: #253e37; border: 1px solid #ab9a63; }
@@ -184,6 +184,28 @@ h3 { font-size: 1rem; color: var(--gold); }
 }
 .who, .stats, .shortcuts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .who strong { color: var(--gold); }
+.hud-audio { display: inline-flex; gap: 4px; }
+.hud-audio .audio-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 30px;
+  padding: 0;
+  color: #ffeab8;
+}
+.audio-toggle > span {
+  position: relative;
+  font: bold 15px/16px "Segoe UI Symbol", sans-serif;
+}
+.audio-toggle[aria-pressed=false] > span::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 0;
+  width: 100%;
+  border-top: 2px solid #ff9f83;
+  transform: rotate(-45deg);
+}
 .stats span { white-space: nowrap; }
 .stats strong { color: #fff0a4; }
 .hud-vital { display: inline-flex; gap: 4px; align-items: center; }
@@ -542,14 +564,18 @@ h3 { font-size: 1rem; color: var(--gold); }
 .home-supplies ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .home-food-stock li { border-top: 1px solid var(--accent); }
 .private-notices {
-  position: absolute;
-  z-index: 6;
-  inset: auto 8px 8px auto;
   display: grid;
   gap: 6px;
-  width: min(400px, calc(100% - 16px));
-  max-height: 45%;
+}
+.map-frame > .private-notices {
+  position: absolute;
+  z-index: 6;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(400px, calc(100% - 12px));
+  max-height: calc(100% - 12px);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .food-notice, .housing-notices, .turn-notice-card {
   display: flex;

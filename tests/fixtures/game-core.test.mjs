@@ -10,6 +10,38 @@ import { tripProgress, tripRevision } from '../../packages/game-core/travel-redi
 import { weekendOutcome } from '../../packages/game-core/weekend.ts';
 import { prepareEventWeek, withWorkplaceProtest } from '../../packages/game-core/events.ts';
 
+test('Fresh simultaneous rooms roll normal road events and scripted opening protests become news', () => {
+  function play(openingProfile, seed, initialScene) {
+    return createMatch({names:['Cedar','Maple'],mode:'simultaneous',openingProfile,seed,initialScene});
+  }
+  function advance(state) {
+    state = beginWeek(state);
+    for (const seat of [1,2]) {
+      const result = apply(state,{id:`end-${state.week}-${seat}`,type:'endWeek',week:state.week,seat},0);
+      assert(result.receipt.settled);
+      state = result.state;
+    }
+    return state;
+  }
+  const freshWeekTwo = projectPublic(advance(play('fresh',42)));
+  assert.deepEqual(freshWeekTwo.town.closed,[]);
+  assert.equal(freshWeekTwo.town.news,null);
+  for (const view of [projectPublic(advance(play('guided',42))),projectPublic(advance(play('fresh',5))),
+    projectPublic(play('fresh',42,'protest'))]) {
+    assert.equal(view.town.news.title,'Main Street protest');
+    assert.deepEqual(view.town.news,view.eventNews);
+    assert.equal(view.newsWeek,view.week);
+    assert(view.town.closed.length);
+  }
+  const marketMatch = advance(play('fresh',59));
+  const firstIssue = projectPublic(marketMatch);
+  const continuingIssue = projectPublic(advance(marketMatch));
+  assert(firstIssue.town.news);
+  assert.equal(continuingIssue.town.news,null);
+  assert.deepEqual(continuingIssue.eventNews,firstIssue.town.news);
+  assert.equal(continuingIssue.newsWeek,firstIssue.week);
+});
+
 test('Only a finished one-screen match can project every participant’s scores and targets', () => {
   const targets = [{ money:1,comfort:1,education:1,career:1 },{ money:91,comfort:92,education:93,career:94 }];
   let state = createMatch({ names:['Winner','Waiting participant'],mode:'local',targets });

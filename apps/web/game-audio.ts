@@ -15,7 +15,7 @@ const tracks:Record<string,string> = {
 }
 
 export type Music = {track:string; owner:string; loop?:boolean; volume?:number}
-export type TurnNoticeSound = 'rentdue'|'hourslost'|'lottery'|'nojob'
+export type TurnNoticeSound = 'rentdue'|'hourslost'|'lottery'|'nojob'|'news'
 type Setting = 'music'|'sound'|'jones'
 const isSetting = (value:string | undefined): value is Setting => value === 'music' || value === 'sound' || value === 'jones'
 
@@ -218,11 +218,24 @@ export function gameAudio(root:HTMLElement) {
     return `<label><input type="checkbox" data-setting="music" ${settings.music ? 'checked' : ''}> Play music</label>`
   }
 
+  function soundControl() {
+    return `<label><input type="checkbox" data-setting="sound" ${settings.sound ? 'checked' : ''}> Enable sound effects</label>`
+  }
+
+  function toggleControls() {
+    const buttons = (['music','sound'] as const).map(setting => {
+      const label = setting === 'music' ? 'Music' : 'Sound effects'
+      return `<button type="button" class="audio-toggle" data-audio="${setting}" aria-label="${label}"
+        aria-pressed="${settings[setting]}" title="${label}"><span aria-hidden="true">${setting === 'music' ? '♫' : '🔊'}</span></button>`
+    }).join('')
+    return `<div class="hud-audio" role="group" aria-label="Audio">${buttons}</div>`
+  }
+
   function controls() {
     return `${musicControl()}
       <label><input type="checkbox" data-setting="jones" ${settings.jones ? 'checked' : ''}> Use Jones travel music</label>
-      <label><input type="checkbox" data-setting="sound" ${settings.sound ? 'checked' : ''}> Enable sound effects</label>`
+      ${soundControl()}`
   }
 
-  return {settings,use,fx,actionCue,turnNotices,stop,change,toggle,controls,musicControl}
+  return {settings,use,fx,actionCue,turnNotices,stop,change,toggle,controls,musicControl,soundControl,toggleControls}
 }

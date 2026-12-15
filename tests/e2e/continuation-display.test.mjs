@@ -75,10 +75,15 @@ async function snapshot(page,url='/api/display') {
   return (await response.json()).snapshot;
 }
 
-test('D001 finished and disconnected remain visible together while a peer is still playing',options,async()=>{
-  await runRoom(async({host,tv,players:[owner,peer]})=>{
+test('D001 a finished player can rejoin after leaving the room lookup open during disconnect',options,async()=>{
+  await runRoom(async({host,tv,players:[owner,peer],code})=>{
     await button(owner,'End Week').click();
     await status(tv,1,'Finished · Connected');
+    const returning = await owner.context().newPage();
+    await returning.goto('/lan?menu=1');
+    await returning.getByRole('textbox',{name:'Room code'}).fill(code);
+    await button(returning,'Find room').click();
+    await returning.getByText('No dropped seats are available.',{exact:true}).waitFor();
     await owner.close();
     await Promise.all([status(host,1,'Finished · Disconnected'),status(tv,1,'Finished · Disconnected')]);
     await Promise.all([status(host,2,'Playing · Connected'),status(tv,2,'Playing · Connected')]);
@@ -88,6 +93,13 @@ test('D001 finished and disconnected remain visible together while a peer is sti
     assert.equal(display.game.seats[0].phase,'finished');
     assert.equal(display.seats[0].presence,'dropped');
     assert(await button(peer,'End Week').isEnabled());
+    await button(returning,'Seat 1 · Display Cedar').click();
+    await button(returning,'Rejoin Seat 1').click();
+    await returning.getByText('You’re connected. Your week is complete.',{exact:true}).waitFor();
+    await status(tv,1,'Finished · Connected');
+    assert.equal(await button(returning,'End Week').count(),0);
+    await button(peer,'End Week').click();
+    await returning.locator('.hud').getByText('Week 2',{exact:true}).waitFor();
   });
 });
 

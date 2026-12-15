@@ -204,11 +204,17 @@ function closures(scene:RoadScene, warehouseClosed:boolean, workplaceRoad?:strin
   ])]
 }
 
+function roadNews(scene:Exclude<RoadScene,'clear'>):News {
+  const {title,info} = town.scenes[scene]
+  return {title:scene === 'picket' ? 'Picket Blocks Access to Fulfillment Centre #4' : title,info}
+}
+
 function eventWeek(week:number, previous:RoundEvents|undefined, options:EventOptions, random:Random):RoundEvents {
   if (week === 1) {
     const roadScene = options.initialScene ?? 'clear'
+    const news = roadScene === 'clear' ? null : roadNews(roadScene)
     return {week,market:null,roadScene,civic:null,warehouseClosed:false,warehouseClosedThisWeek:false,
-      closed:closures(roadScene,false),news:null,briefing:null,publicEvent:null}
+      closed:closures(roadScene,false),news,briefing:news,publicEvent:news ? 'road' : null}
   }
   const forced = options.forceRoad
   const market = forced ? null : rollMarketWeek(week,previous?.market ?? null,random)
@@ -230,8 +236,7 @@ function eventWeek(week:number, previous:RoundEvents|undefined, options:EventOpt
     news = {title:warehouseClosureHeadline,info:'Fulfillment Centre #4 and its service road have closed permanently.'}
   } else if (roadScene !== 'clear') {
     publicEvent = 'road'
-    const {title,info} = town.scenes[roadScene]
-    news = {title:roadScene === 'picket' ? 'Picket Blocks Access to Fulfillment Centre #4' : title,info}
+    news = roadNews(roadScene)
   } else if (civic) {
     publicEvent = 'civic'
     news = {title:civic.headline,info:'jobId' in civic ? 'An emergency job opening followed the scandal.' :

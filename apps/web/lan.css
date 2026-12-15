@@ -52,6 +52,7 @@
 .host-setup-settings :is(select, input:not([type=checkbox])) { width: 100%; min-width: 0; }
 .room-entry.host-setup > .room-notice { overflow-wrap: anywhere; margin: 6px 10px; }
 .seat-picker { margin: 8px 0; }
+.room-entry > [data-dropped-seats]:empty { display: none; }
 .room-banner, .room-news, .room-roster, .room-status {
   position: absolute;
   z-index: 4;
@@ -74,6 +75,7 @@
 .room-banner span { text-transform: uppercase; font-size: .83rem; color: #e4d39f; }
 .tv-launch { color: var(--gold); }
 .tv-room-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.screen-awake { display: grid; gap: 2px; }
 [data-exit-tv] { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 10px; border: 1px solid #9eaa78; }
 .tv-rejoin-status { margin-block: 6px; color: var(--gold); }
 .tv-end-dialog {
@@ -127,9 +129,11 @@
 .room-news { bottom: 8px; left: 8px; width: min(380px,43%); }
 .room-news h2 { color: var(--gold); font-size: 1rem; }
 .room-news p { font-size: .92em; margin-top: 3px; }
+.room-news button { margin-top: 4px; }
 .room-kick { top: auto; left: auto; right: 8px; bottom: 8px; transform: none; width: min(370px,46%); }
 .room-status { bottom: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92%; z-index: 8; }
 .room-notice { color: #f5d389; }
+[data-portrait-status]:empty { display: none; }
 .your-turn { color: var(--gold); }
 .turn-management {
   left: auto;
@@ -149,25 +153,6 @@
   padding: 5px 0;
 }
 .turn-roster span { display: block; text-transform: capitalize; font-size: .85em; }
-@media (min-width: 900px) and (min-height: 540px) {
-  [data-tv-display] {
-    --tv-inset: clamp(14px, 1.5vw, 32px);
-    --tv-panel: clamp(320px, 29vw, 500px);
-  }
-  [data-tv-display] :is(.room-banner,.room-roster,.room-news) {
-    padding: clamp(10px, 1vw, 20px);
-    font-size: clamp(17px, 1.3vw, 25px);
-  }
-  [data-tv-display] .room-banner { left: var(--tv-inset); top: var(--tv-inset); }
-  [data-tv-display] .room-roster {
-    right: var(--tv-inset);
-    top: var(--tv-inset);
-    width: var(--tv-panel);
-    max-height: calc(100% - 2 * var(--tv-inset));
-  }
-  [data-tv-display] .room-news { left: var(--tv-inset); bottom: var(--tv-inset); width: var(--tv-panel); }
-  [data-tv-display] .room-news h2 { font-size: 1.12em; line-height: 1.2; }
-}
 @media (max-width: 580px) {
   .room-banner,.room-roster,.room-news,.room-kick { font-size: 11px; }
   .room-banner { left: 3px; top: 3px; max-width: 51%; }
@@ -175,4 +160,112 @@
   .room-roster li { display: grid; }
   .room-roster li button { white-space: normal; }
   .room-news, .room-kick { width: 48%; }
+}
+#board:has(.host-info) {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+#board:has(.host-info) > :is(.host-world, .map-viewport) { position: relative; grid-row: 1; }
+.host-overlays:has(> .host-info) { display: contents; }
+.host-info {
+  grid-row: 2;
+  max-height: 55dvh;
+  overflow: auto;
+  margin: 0 6px 6px;
+  border: 2px solid #b8aa60;
+  background: #132f2e;
+  color: #fff4d5;
+}
+.host-info :is(.room-banner, .room-roster, .room-news) {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 5px 8px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: inherit;
+}
+.host-info .room-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+.host-info .room-banner h1 { font-size: clamp(16px, 2vw, 27px); letter-spacing: 0; }
+.host-info .room-banner :is(button, [data-exit-tv]) { min-height: 30px; padding: 3px 8px; }
+.host-info .tv-room-controls { flex: 1 1 auto; gap: 5px 8px; }
+.host-info .room-roster > h2 { margin-bottom: 4px; }
+.host-info .room-roster > ul { display: flex; overflow-x: auto; margin: 0; }
+.host-info .room-roster > ul > li {
+  flex: 1 0 10em;
+  align-items: start;
+  padding: 3px 8px;
+  border: 0;
+  border-inline-start: 1px solid #536a55;
+}
+.host-info .room-roster > ul > li:first-child { border-inline-start: 0; }
+.host-info .room-news { border-top: 1px solid #536a55; }
+[data-tv-display] .host-info {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 44px;
+  overflow: visible;
+  font-size: clamp(11px, 1.1vw, 16px);
+  line-height: 1.15;
+}
+[data-tv-display] .room-banner {
+  flex: none;
+  display: grid;
+  gap: 1px;
+  padding: 3px 6px;
+}
+[data-tv-display] .room-banner h1 { font-size: 1em; }
+[data-tv-display] #host-info-details,
+[data-tv-display] .tv-footer-actions { display: flex; align-items: center; gap: 4px; }
+[data-tv-display] #host-info-details { flex: 1; min-width: 0; }
+[data-tv-display] .tv-footer-actions { flex: none; margin-inline-start: auto; padding-inline-end: 4px; }
+[data-tv-display] .tv-footer-actions button { min-height: 32px; padding: 2px 6px; white-space: nowrap; }
+[data-tv-display] .tv-footer-actions a { padding: 2px 4px; white-space: nowrap; }
+[data-tv-display] .host-info .room-roster { flex: 1; min-width: 0; padding: 0; overflow: hidden; }
+[data-tv-display] .room-roster > ul { scrollbar-width: none; }
+[data-tv-display] .room-roster > ul > li { flex: 1 0 auto; padding: 2px 6px; }
+.tv-seat { display: grid; grid-template-columns: auto auto; gap: 1px 5px; align-items: center; white-space: nowrap; }
+.tv-seat-name { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 4px; }
+[data-tv-display] .tv-seat-name strong { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+[data-tv-display] .tv-seat [data-public-location] { color: var(--gold); }
+[data-tv-display] .tv-seat .public-travel { display: flex; align-items: center; gap: 4px; margin: 0; }
+[data-tv-display] .tv-seat .public-travel progress { width: 2.5em; }
+[data-tv-display] .host-info .room-news {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 30%;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+}
+[data-tv-display] .room-news h2 { font-size: .9em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-tv-display] .room-news p { display: none; }
+[data-tv-display] .room-news button { flex: none; margin: 0; min-height: 27px; padding: 2px 4px; }
+.tv-room-panel {
+  position: absolute;
+  inset: auto 0 calc(100% + 5px) auto;
+  width: min(500px, 100%);
+  max-height: 55dvh;
+  overflow: auto;
+  padding: 8px;
+  border: 2px solid #b8aa60;
+  background: #132f2e;
+}
+.tv-room-panel > * + * { margin-top: 6px; }
+.tv-room-panel ul { padding-inline-start: 18px; }
+@media (max-width: 600px) {
+  [data-tv-display] .room-news h2 { font-size: .8em; }
+  [data-tv-display] .room-banner p { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

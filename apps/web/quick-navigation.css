@@ -14,7 +14,7 @@
 }
 
 .map-shell:has(> .map-header) {
-  --map-chrome-height: calc(var(--map-header-height) + var(--map-clock-height));
+  --map-chrome-height: calc(var(--map-header-height) + var(--map-inline-clock-height, var(--map-clock-height)));
   position: relative;
 }
 .map-shell:has(> .map-header)::before {
@@ -154,27 +154,13 @@ button.map-shortcut {
   color: #ffeab8;
   pointer-events: auto;
 }
-.audio-toggle > span {
-  position: relative;
-  font: bold 15px/16px "Segoe UI Symbol", sans-serif;
-  white-space: nowrap;
-}
-.audio-toggle[aria-pressed=false] > span::after {
-  content: '';
-  position: absolute;
-  top: 7px;
-  left: 0;
-  width: 100%;
-  border-top: 2px solid #ff9f83;
-  transform: rotate(-45deg);
-}
 .map-end-actions {
   position: absolute;
   inset: auto 8px 4px auto;
   z-index: 4;
 }
 .map-end-actions button { min-height: 40px; padding: 4px 9px; }
-#board:has(> .map-viewport > .map-end-actions) > :is(.private-notices,.room-status) {
+#board:has(> .map-viewport > .map-end-actions) > .room-status {
   bottom: calc(var(--map-end-height) + 8px);
 }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -203,7 +189,7 @@ button.map-shortcut {
   .map-shell > .map-frame { order: 1; }
   .map-shell > :is(.map-header, .map-clocks) { flex: none; }
   #board:has(> .map-viewport > .map-end-actions) > :is(.venue, .phone, .confirm, .newspaper-reader) {
-    --map-controls-end: calc(12px + var(--map-header-height) + var(--map-clock-height));
+    --map-controls-end: calc(12px + var(--map-header-height) + var(--map-inline-clock-height, var(--map-clock-height)));
     --window-height: calc(100% - var(--map-controls-end) - 4px);
     top: var(--map-controls-end);
     bottom: auto;
@@ -211,6 +197,13 @@ button.map-shortcut {
     transform: translateX(-50%);
   }
 }
+#board:has(> .hud + .map-clocks) {
+  --map-inline-clock-height: 0px;
+  grid-template-rows: auto auto minmax(0, 1fr) var(--map-end-height);
+}
+#board > .map-clocks { grid-row: 2; margin: 4px 3px 0; }
+#board:has(> .map-clocks) > .map-viewport { grid-row: 3 / 5; }
+#board > .map-clocks ~ :is(.venue, .phone, .confirm, .newspaper-reader) { grid-row: 3 / 4; }
 @media (max-width: 720px) and (orientation: portrait), (orientation: landscape) and (max-height: 520px) {
   #board:has(> .map-viewport > .map-end-actions) > :is(.venue, .phone, .confirm) {
     transform: none;

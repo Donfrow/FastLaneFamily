@@ -79,6 +79,7 @@ async function createRoom(host, entry, capacity) {
   await host.goto(entry);
   await press(host, 'Play at the same time');
   await host.getByLabel('Player capacity').selectOption(String(capacity));
+  await host.getByLabel('Opening profile').selectOption('guided');
   const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms' && response.request().method() === 'POST');
   await press(host, 'Create room');
   return (await created).json();
@@ -188,6 +189,103 @@ test('short host setup can scroll, create, and start with remote-style clicks', 
   }
 });
 
+test('simultaneous rooms reserve portraits and start fresh with the player bar above the phone map', {
+  timeout: 30_000, skip: !base && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    const baseURL = new URL(base).origin;
+    const options = { baseURL, ignoreHTTPSErrors: true, reducedMotion: 'reduce' };
+    const host = await browser.newPage({...options,viewport:{width:1280,height:720}});
+    const first = await browser.newPage({...options,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const second = await browser.newPage(options);
+    const post = (page,path,data) => page.request.post(path,{data,headers:{Origin:baseURL}});
+    const old = await post(host,'/api/rooms',{capacity:1,openingProfile:'guided',transportProfile:'wheels'});
+    const oldCode = (await old.json()).snapshot.code;
+    assert((await post(first,'/api/join',{code:oldCode,name:'Bubbab',portrait:'brad'})).ok());
+    assert((await post(host,'/api/host/start',{code:oldCode})).ok());
+    const oldStats = await eventually(async ()=>(await session(first))?.player,Boolean,'The guided room starts');
+    assert.equal(oldStats.career.job,'poutine:crew');
+    assert(oldStats.transport.scooter);
+
+    await host.goto('/lan?menu=1&play=together');
+    assert.equal(await host.getByLabel('Opening profile').inputValue(),'fresh');
+    assert.equal(await host.getByLabel('Starting transport').inputValue(),'starter');
+    const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
+    await press(host,'Create room');
+    const {code} = (await (await created).json()).snapshot;
+    assert.notEqual(code,oldCode);
+    for (const [page,name,entry] of [[first,'Bubbab','/lan?menu=1'],[second,'Second','/lan']]) {
+      await page.goto(entry);
+      await page.getByLabel('Room code',{exact:true}).fill(code);
+      await press(page,'Find room');
+      await page.getByLabel('Player name',{exact:true}).fill(name);
+      await page.getByLabel('Player portrait').selectOption('brad');
+    }
+    await press(first,'Join room');
+    await display(first,/Waiting for host to start/i);
+    await eventually(()=>second.locator('option[value="brad"]').isDisabled(),Boolean,'The open portrait picker refreshes');
+    await display(second,'That portrait has become unavailable. Choose another portrait.');
+    const conflict = second.waitForResponse(response => new URL(response.url()).pathname === '/api/join');
+    await press(second,'Join room');
+    assert.equal((await conflict).status(),409);
+    await display(second,'That portrait has become unavailable. Choose another portrait.');
+    assert(await second.locator('option[value="brad"]').isDisabled());
+    await second.getByLabel('Player portrait').selectOption('');
+    await press(second,'Join room');
+    await display(second,/Waiting for host to start/i);
+
+    await press(host,'Minimize host info');
+    assert.equal(await host.getByRole('region',{name:'Room roster'}).isVisible(),false);
+    assert(await host.locator('.map-frame').isVisible());
+    await press(host,'Show host info');
+    await press(host,'Enable TV display');
+    const tvOpening = host.context().waitForEvent('page');
+    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    const tv = await tvOpening;
+    await press(tv,'Hide players');
+    await press(host,'Start game');
+    await first.getByRole('button',{name:'End Week',exact:true}).waitFor();
+    const fresh = await session(first);
+    assert.equal(fresh.game.week,1);
+    assert.equal(fresh.player.career.job,'unemployed');
+    assert(!fresh.player.transport.scooter);
+    assert.deepEqual(fresh.seats.map(seat=>seat.portrait),['brad','brent']);
+    const [hud,bar,map] = await Promise.all(['.hud','.map-clocks','.map-frame'].map(selector=>first.locator(selector).boundingBox()));
+    assert(hud && bar && map && hud.y + hud.height <= bar.y && bar.y + bar.height <= map.y);
+    const header = first.locator('header.hud');
+    const town = first.getByRole('region',{name:'Town board'});
+    for (const label of ['Music','Sound effects']) {
+      assert.equal(await town.getByRole('button',{name:label,exact:true}).count(),0);
+      const toggle = header.getByRole('button',{name:label,exact:true});
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+    }
+    await press(first,'Phone');
+    await press(first.getByRole('dialog',{name:'Phone',exact:true}),'Travel');
+    const scooter = first.getByRole('dialog',{name:'Travel',exact:true}).getByRole('option',{name:/E-scooter/});
+    assert(await scooter.isDisabled());
+    assert.match(await scooter.textContent(),/Buy an e-scooter/i);
+    await tv.locator('[data-pawn="1"]').waitFor();
+    assert.equal(await tv.getByRole('region',{name:'Players',exact:true}).isVisible(),false);
+    await press(tv,'Show players');
+    const [tvMap,info] = await Promise.all(['.map-frame','.host-info'].map(selector=>tv.locator(selector).boundingBox()));
+    assert(tvMap && info && tvMap.y + tvMap.height <= info.y);
+    for (const viewport of [{width:1920,height:1080},{width:1280,height:720},{width:640,height:360}]) {
+      await tv.setViewportSize(viewport);
+      const height = async () => (await tv.waitForFunction(()=>document.querySelector('.host-info')?.getBoundingClientRect().height)).jsonValue();
+      const compactHeight = await height();
+      assert(compactHeight <= 48,`TV footer is compact at ${viewport.width}px`);
+      await press(tv,'TV controls');
+      assert(await tv.getByRole('region',{name:'TV settings'}).isVisible());
+      assert.equal(await height(),compactHeight,'Opening the settings does not resize the footer');
+      await press(tv,'TV controls');
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('V2 LAN browser entry supports a dedicated map and three controllers for two weeks', {
   timeout: 120_000,
   skip: !base && 'Set FASTLANE_LAN_URL to the FastLaneFamily deployment URL',
@@ -217,7 +315,7 @@ test('V2 LAN browser entry supports a dedicated map and three controllers for tw
     const television = await tvPopup;
     await television.setViewportSize({width:1280,height:720});
     await television.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
-    assert.equal(await television.getByRole('button').count(),0);
+    assert.deepEqual(await television.getByRole('button').allTextContents(),['Hide players','TV controls']);
 
     for (let index = 0; index < controllers.length; index++) await join(controllers[index], entry, code, names[index]);
     await press(host, 'Start game');
@@ -231,18 +329,18 @@ test('V2 LAN browser entry supports a dedicated map and three controllers for tw
         await news.getByRole('heading',{name:/Main Street protest/i}).waitFor();
         for (const [width,height] of [[1280,720],[1920,1080]]) {
           await television.setViewportSize({width,height});
-          const boxes = await television.locator('.room-banner, .room-roster, .room-news').evaluateAll(panels=>panels.map(panel=>{
-            const {x,y,width,height} = panel.getBoundingClientRect();
-            return {x,y,width,height,font:parseFloat(getComputedStyle(panel).fontSize)};
-          }));
-          assert.equal(boxes.length,3);
-          assert(boxes.every(box=>box.x >= 12 && box.y >= 12 && box.x+box.width <= width-12 && box.y+box.height <= height-12 && box.font >= 17));
-          const [banner,roster,headline] = boxes;
-          assert(banner.x+banner.width < roster.x);
-          assert(banner.y+banner.height < headline.y);
-          assert(await television.getByRole('region',{name:'Town board'}).isVisible());
+          const [map,info] = await Promise.all([television.locator('.map-frame').boundingBox(),television.locator('.host-info').boundingBox()]);
+          assert(map && info && map.y + map.height <= info.y);
+          assert(info.width >= width - 20 && info.y + info.height <= height);
+          const rows = await television.locator('.room-roster li[data-seat]').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
+          assert.equal(new Set(rows).size,1);
           assert.equal(await television.locator('[data-pawn]').count(),3);
         }
+        await press(television,'Hide players');
+        assert.equal(await news.isVisible(),false);
+        assert.equal(await television.locator('[data-pawn]').count(),3);
+        await press(television,'Show players');
+        assert(await news.isVisible());
         await screenshot(host, 'lan-host-headline.png');
         await host.reload();
         await display(host, /Main Street protest/i);
@@ -438,7 +536,7 @@ test('V2 LAN accepts six controllers and serializes two Office applications for 
       assert.match(await hostSeat.innerText(),new RegExp(`Seat ${id} · ${name}`));
       assert.match(await televisionSeat.innerText(),new RegExp(`Seat ${id}\\b`));
     }
-    assert.equal(await television.getByRole('button').count(),0);
+    assert(await television.getByRole('button',{name:'Hide players',exact:true}).isVisible());
     await Promise.all(competing.map(async page => {
       await press(page,'Close venue');
       await page.getByRole('region',{name:'Dollarish venue',exact:true}).waitFor({state:'hidden'});
@@ -527,7 +625,7 @@ test('V2 LAN accepts six controllers and serializes two Office applications for 
       await page.locator('path[data-public-route]').first().waitFor({state:'hidden'});
       await verifyPawnCluster(page,6);
     }));
-    assert.equal(await television.getByRole('button').count(),0);
+    assert(await television.getByRole('button',{name:'Hide players',exact:true}).isVisible());
     const roster = (await session(host)).seats;
     for (const seat of roster) await kick(host, seat.id, seat.name);
     await display(host, /Room closed/i);

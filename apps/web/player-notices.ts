@@ -33,8 +33,8 @@ export function noticeState() {
       flags[dismissActions[action as keyof typeof dismissActions]] = true
       return true
     },
-    markup(player:Parameters<typeof playerNotices>[0],reducedMotion:boolean,showComprehensiveInfo:boolean) {
-      return playerNotices(player,flags,reducedMotion,showComprehensiveInfo)
+    markup(player:Parameters<typeof playerNotices>[0],reducedMotion:boolean,showComprehensiveInfo:boolean,weeklyWindow = false) {
+      return playerNotices(player,flags,reducedMotion,showComprehensiveInfo,weeklyWindow)
     },
   }
 }

@@ -10,6 +10,19 @@
   color: #242821;
 }
 
+.overlay.public-newspaper { z-index: 5; }
+
+[data-tv-display] > .overlay.public-newspaper {
+  grid-area: 1 / 1 / 2 / 2;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inset: 50% auto auto 50%;
+  width: min(550px, calc(100% - 22px));
+  transform: translate(-50%, -50%);
+}
+.newspaper-actions { display: flex; justify-content: center; padding: 6px; border-top: 1px solid #98866b; }
+.newspaper-actions button { min-width: 9em; }
+.newspaper-actions button:focus { outline: 3px solid #242821; outline-offset: 2px; }
+
 .newspaper-reader .newspaper-masthead-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

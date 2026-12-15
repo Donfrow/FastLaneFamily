@@ -374,20 +374,22 @@ function displayedCash(player:Player) {
 
 function playerMapControls(player:Player) {
   const busy = pending || player.trip || phone || deliveryPage || newspaper
-  return mapControls(player,state!.town,Date.now(),{map:pan,week:state!.week,cash:displayedCash(player),audio:audio.settings,
+  return mapControls(player,state!.town,Date.now(),{map:pan,week:state!.week,cash:displayedCash(player),
     showHealth:presentation.preferences.showStateValues,
     settleOnVenueExit:Boolean(pane && player.settleOnVenueExit),
     travelDisabled:Boolean(pending || player.trip?.hold || phone || deliveryPage || hiringChannel || newspaper),
     phoneDisabled:Boolean(pending || player.trip || phone || deliveryPage || hiringChannel),
     cityDisabled:Boolean(pending || player.trip?.hold || phone || deliveryPage || hiringChannel || newspaper),
-    endDisabled:Boolean(busy || hiringChannel)})
+    endDisabled:Boolean(busy || hiringChannel),
+    notices:!pending && !pane && !player.trip && !phone && !deliveryPage
+      ? notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''})
 }
 
 function hud(player: Player,finder:string) {
   const recenter = locationById.get(player.location)?.district
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
-    <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong></div>
+    <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
     <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${pending?.kind === 'travel' ? '' : cameraControls()}${action('recenter','Recenter',recenter ? '' : 'disabled')}
       ${finder}</div>
@@ -486,7 +488,6 @@ function render() {
           stageCostume,stageFlourishedAt,stageReducedMotion:presentation.reducedMotion})
         +(hiringChannel ? hiringPanel(player,hiringChannel,hiringDraft,hiringResult,presentation.preferences,
           hiringChannel === 'computer' && homeComputerOpen ? homeComputerNavigation('online',player) : '') : phoneView(player))+reviewView(player)+newspaperView(newspaper)
-        + (!pending && !pane && !player.trip && !phone && !deliveryPage ? notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : '')
       : ''
   ) + (state && setup ? setupView() : ''))
   if (state && setup) {

@@ -7,7 +7,6 @@ const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
 const first = 'QA Classic Cedar';
 const second = 'QA Classic Maple';
-const firstHeadline = 'Man Ignores Four Fraud Alerts, Asks Bank Why It Stopped at Four';
 const corner = 'Corner Stop Convenience';
 const issue = 'The CBC Town Edition';
 const opts = { ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
@@ -22,14 +21,14 @@ async function see(scope, text) {
   await scope.getByText(text, { exact: typeof text === 'string' }).first().waitFor();
 }
 
-async function classic(page, scene) {
+async function classic(page, scene, initialProfile = 'guided') {
   const profile = page.getByRole('combobox', { name: 'Opening profile', exact: true });
-  assert.equal(await profile.inputValue(), 'guided');
+  assert.equal(await profile.inputValue(), initialProfile);
   await profile.selectOption({ label: 'Classic V1' });
   await page.getByRole('combobox', { name: 'Demo event', exact: true }).selectOption({ label: scene });
 }
 
-async function readPaper(page, { lan = false, issueWeek = 1 } = {}) {
+async function readPaper(page, { lan = false, issueWeek = 1, headline } = {}) {
   await map(page).selectOption({ label: 'Main Street' });
   await btn(page, corner).click();
   const travel = dlg(page, 'Travel review');
@@ -49,7 +48,7 @@ async function readPaper(page, { lan = false, issueWeek = 1 } = {}) {
   const reply = lan && sent(page, 'buy');
   await buy.click();
   await paper(page).waitFor();
-  if (issueWeek === 1) await see(paper(page), firstHeadline);
+  if (headline) await see(paper(page), headline);
   await see(paper(page), new RegExp('Week ' + issueWeek + '\\b'));
   assert(await shop.isVisible());
   return reply ? await reply : null;
@@ -69,7 +68,7 @@ async function closePaper(page) {
 
 async function assertGate(page) {
   await gate(page).waitFor();
-  await see(gate(page), 'Week 2');
+  await see(gate(page), /^Week 2(?: - .+)?$/);
   assert.equal(await btn(page, 'Phone').count(), 0);
   assert.equal(await btn(page, 'End Week').count(), 0);
   assert.equal(await page.locator('[data-go]').count(), 0);
@@ -108,7 +107,7 @@ test('Local Classic V1 starts unemployed and keeps a private Week 2 gate and new
     await btn(page, 'Ready').click();
     await page.getByRole('img', { name: 'Road closed', exact: true }).first().waitFor();
     await see(page.locator('.hud'), '$2000.00');
-    await readPaper(page);
+    await readPaper(page, { headline: 'North Bridge closed' });
     await see(page.locator('.hud'), '$1998.00');
     await closePaper(page);
     await finishLocalWeek(page, second);
@@ -179,7 +178,7 @@ test('Published Classic LAN privately gates each controller on Week 2 across res
     await host.goto(baseURL);
     await host.getByRole('link', { name: 'Play at the same time', exact: true }).click();
     await host.getByLabel('Player capacity').selectOption('2');
-    await classic(host, 'Picket');
+    await classic(host, 'Picket', 'fresh');
     await host.getByRole('combobox', { name: 'CBC hiring penalty', exact: true }).selectOption({ label: 'High' });
     const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await btn(host, 'Create room').click();
@@ -204,10 +203,11 @@ test('Published Classic LAN privately gates each controller on Week 2 across res
     assert.equal(starter.job, 'unemployed');
     assert.equal(starter.minutes, 3_600);
     assert.equal(starter.cash, 200_000);
-    const reply = await readPaper(owner, { lan: true });
+    const headline = 'Picket Blocks Access to Fulfillment Centre #4';
+    const reply = await readPaper(owner, { lan: true, headline });
     const { receipt } = await reply.json();
     assert(receipt.ok);
-    assert.deepEqual(receipt.newspaper, { week: 1, headline: firstHeadline });
+    assert.deepEqual(receipt.newspaper, { week: 1, headline });
     await replay(owner, reply, receipt);
     assert.equal((await session(owner)).player.cash, 199_800);
     assert.equal((await session(peer)).player.cash, 200_000);

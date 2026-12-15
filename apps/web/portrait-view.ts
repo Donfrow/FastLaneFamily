@@ -73,8 +73,7 @@ function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Bust, [shirt,acce
     context.fillStyle=color
     context.fillRect(x,y,width,height)
   }
-  rect(24,35,17,2,'#251d2d99')
-  rect(21,36,23,1,'#251d2d66')
+  rect(x+6,y+32,12,1,'#251d2d80')
   // Warm edges and stepped highlights echo the board's sunlit pixel art.
   rect(x+3,y+2,13,11,ink)
   rect(x+5,y+1,9,3,ink)

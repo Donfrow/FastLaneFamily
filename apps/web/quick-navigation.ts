@@ -75,8 +75,8 @@ export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
 }
 
 export function mapControls(player:Player,town:BoardView['town'],now:number,options:{
-  map:string; week:number; cash:number; showHealth:boolean; audio:{music:boolean;sound:boolean};
-  travelDisabled:boolean; phoneDisabled:boolean; cityDisabled:boolean; endDisabled:boolean; settleOnVenueExit:boolean
+  map:string; week:number; cash:number; showHealth:boolean;
+  travelDisabled:boolean; phoneDisabled:boolean; cityDisabled:boolean; endDisabled:boolean; settleOnVenueExit:boolean; notices?:string
 }) {
   const food = nearestFastFood(player,town,now,player.fastFoodClosures)
   const buttons = [
@@ -92,15 +92,10 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
     return mapShortcut('quick-destination',key,name,`data-quick="${key}" ${key === 'food' || !destination ? '' : `data-go="${destination}"`}
       title="${escape(why)}"${unavailable ? ' disabled' : ''}`)
   }).join('')
-  const audio = (['music','sound'] as const).map(setting => {
-    const label = setting === 'music' ? 'Music' : 'Sound effects'
-    return `<button type="button" class="map-shortcut audio-toggle" data-audio="${setting}"
-      aria-label="${label}" aria-pressed="${options.audio[setting]}" title="${label}"><span aria-hidden="true">${setting === 'music' ? '♫' : '🔊'}</span></button>`
-  }).join('')
   const shortcuts = `<div class="map-shortcuts" role="group" aria-label="Map shortcuts">${buttons}
     ${mapShortcut('phone','phone','Phone',`title="Open phone" aria-haspopup="dialog"${options.phoneDisabled ? ' disabled' : ''}`)}
     ${mapShortcut('city-map','city','Show City Map',`title="Show City Map" data-camera="city" aria-pressed="${options.map === 'city'}"${options.cityDisabled ? ' disabled' : ''}`)}
-    ${audio}</div>`
+    </div>`
   const endWeek = action('end','End Week',options.endDisabled ? 'disabled' : 'class="primary"')
   const status = `<div class="map-status private"><span class="map-week">Week: ${options.week}</span>
     <span class="map-cash">Cash ${money(options.cash,{grouped:true})}</span></div>`
@@ -112,7 +107,7 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
     ${options.showHealth ? `<div class="map-clock map-clock-health"><span>Health</span>
       <progress aria-label="Health" aria-valuetext="${escape(formatHealth(player.health))}" max="100" value="${player.health}"></progress></div>` : ''}
     </div>`
-  return {shortcuts,endWeek,status,clocks,finder:destinationFinder(player,town,options.travelDisabled)}
+  return {shortcuts,endWeek,status,clocks,notices:options.notices,finder:destinationFinder(player,town,options.travelDisabled)}
 }
 
 export function preserveMapShortcutFocus(board:HTMLElement) {

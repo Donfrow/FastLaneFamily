@@ -57,9 +57,9 @@ export {studyPercents} from './education.ts'
 export const hasGarbage = (venue:string) => locationById.has(venue)
 export {garbageProfile}
 type Mode = 'local' | 'simultaneous' | 'turn-based'
-export type OpeningProfile = 'guided' | 'classic'
+export type OpeningProfile = 'guided' | 'classic' | 'fresh'
 export type InitialScene = keyof typeof source.scenes
-export const isOpeningProfile = (value:unknown):value is OpeningProfile => value === 'guided' || value === 'classic'
+export const isOpeningProfile = (value:unknown):value is OpeningProfile => value === 'guided' || value === 'classic' || value === 'fresh'
 export const isInitialScene = (value:unknown):value is InitialScene => typeof value === 'string' && Object.hasOwn(source.scenes,value)
 export type Targets = { money: number; comfort: number; education: number; career: number }
 export const defaultTargets:Readonly<Targets> = {money:60, comfort:60, education:12, career:40}
@@ -253,6 +253,7 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
   if (names.length < 1 || names.length > 6) throw new RangeError('Choose one to six seats.')
   const pawnMarket = initialPawnMarket()
   const guided = openingProfile === 'guided'
+  const classic = openingProfile === 'classic'
   const state: Match = {
     schemaVersion:1,
     seed,
@@ -260,7 +261,7 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
     advancedFood,
     studyPercent,
     careerTime,
-    starterRideshare:guided && starterRideshare,
+    starterRideshare:!classic && starterRideshare,
     openingProfile,
     cbcPenalty,
     pawnMarket,
@@ -415,11 +416,16 @@ export function projectPublic(state: Match) {
     town:structuredClone(publicTown),
     eventNews:structuredClone(events?.news ?? (scene !== 'clear'
       ? {title:source.scenes[scene].title,info:source.scenes[scene].info} : null)),
-    seats:state.seats.filter(seat => seat.phase !== 'removed').map(({id,name,portrait,phase,location,trip}) => ({
-      id,name,portrait:portrait ?? portraitForSeat(id),phase,location,
-      trip:trip ? {nodes:[...trip.nodes],weights:[...trip.weights],startedAt:trip.startedAt,endsAt:trip.endsAt,covered:trip.covered,
-        originFraction:trip.originFraction,hold:trip.hold ? {pausedAt:trip.hold.pausedAt} : undefined} : undefined,
-    })),
+    newsWeek:!town.news && events?.market && events.news?.title === events.market.headline ? events.market.startWeek : state.week,
+    seats:state.seats.filter(seat => seat.phase !== 'removed').map(seat => {
+      const {id,name,portrait,phase,location,trip} = seat
+      return {
+        id,name,portrait:portrait ?? portraitForSeat(id),phase,location,
+        ...(phase === 'playing' && endsOnVenueExit(seat) ? {outOfTime:true as const} : {}),
+        trip:trip ? {nodes:[...trip.nodes],weights:[...trip.weights],startedAt:trip.startedAt,endsAt:trip.endsAt,covered:trip.covered,
+          originFraction:trip.originFraction,hold:trip.hold ? {pausedAt:trip.hold.pausedAt} : undefined} : undefined,
+      }
+    }),
     winners:[...state.winners],
   }
 }
@@ -659,7 +665,7 @@ function finishWeek(match: Match) {
   match.week++
   const clerkHired = remaining.some(seat => seat.job === 'dollar:stock')
   const previous = match.town
-  match.town = roundTown(match.week,match.seed,match.town,!clerkHired,match.openingProfile !== 'classic')
+  match.town = roundTown(match.week,match.seed,match.town,!clerkHired,match.openingProfile === 'guided' || match.openingProfile === undefined)
   let bankHeadline:string|undefined
   if (!match.town.events?.news) {
     const incident = prepareBankIncident(remaining.map(seat => ({id:seat.id,bank:seat.bank ??= newBankAccount()})),match.seed,match.week)

@@ -250,6 +250,7 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     await host.goto(baseURL);
     await host.getByRole('link', { name: 'Play at the same time', exact: true }).click();
     await host.getByLabel('Player capacity').selectOption('2');
+    await host.getByLabel('Opening profile').selectOption('guided');
     const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await btn(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();

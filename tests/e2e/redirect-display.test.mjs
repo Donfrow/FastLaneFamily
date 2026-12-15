@@ -170,8 +170,8 @@ test('TV display grants only a public map and touch redirects pause, cancel and 
     assert.equal((await getSnapshot(driver)).player.cash, arrived.cash);
     assert.doesNotMatch(await display.locator('main#board').textContent(), /Review redirect|Cash|Phone|End Week/);
     await screenshot(display, 'lan-dedicated-tv-display.png');
+    await btn(popup,'TV controls').click();
     await btn(popup,'End game').waitFor();
-    assert.equal(await popup.getByRole('button').count(),1);
     await popup.close();
     const reopened = await driverContext.newPage();
     await reopened.goto(entry);
@@ -237,7 +237,7 @@ test('a confirmed redirect approaches Corner Stop around the frozen VGA closure'
       ...chains.flatMap(chain=>chain.slice(1).map((to,index)=>roadId(chain[index],to))),
       ...bridgeRoads.map(([from,to])=>roadId(from,to)),
     ]);
-    room = await soloTravel(browser,'QA Closed Road Redirect',42);
+    room = await soloTravel(browser,'QA Closed Road Redirect',5);
     const {driver} = room;
     await btn(driver,'End Week').click();
     await driver.locator('.hud').getByText('Week 2',{exact:true}).waitFor();

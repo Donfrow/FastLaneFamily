@@ -8,6 +8,9 @@ services:
     image: fastlanefamily:2-slice-local
     container_name: FastLaneFamily
     restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
       FASTLANE_BIND: 0.0.0.0
       FASTLANE_PORT: "8443"
@@ -16,10 +19,10 @@ services:
       FASTLANE_TLS_KEY: /app/certs/leaf.key
       FASTLANE_GRACE_MS: "${FASTLANE_GRACE_MS:-15000}"
       FASTLANE_BRIEFING_MS: "${FASTLANE_BRIEFING_MS:-3500}"
-    ports:
-      - "${FASTLANE_LAN_IP:?Set FASTLANE_LAN_IP to the private LAN interface}:${FASTLANE_LAN_PORT:-17442}:8443"
     networks:
-      - game
+      game:
+        ipv4_address: 172.30.252.2
+        aliases: [fastlanefamily]
     volumes:
       - data:/app/data
       - ./tls/ca.crt:/app/certs/ca.crt:ro
@@ -43,10 +46,83 @@ services:
       start_period: 5s
       retries: 4
 
+  tunnel:
+    build:
+      context: .
+      dockerfile: Tunnel.Dockerfile
+      target: tunnel
+    image: fastlanefamily-tunnel:local
+    container_name: fastlanefamily-tunnel
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETPCAP, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=0755,noexec,nosuid,nodev
+    environment:
+      XTABLES_LOCKFILE: /tmp/xtables.lock
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
+    dns: [1.1.1.1, 1.0.0.1]
+    networks:
+      game:
+        ipv4_address: 172.30.252.3
+      tunnel_egress:
+        gw_priority: 1
+    volumes:
+      - tunnel_token:/run/tunnel-token:ro
+      - ./tls/ca.crt:/run/fastlane/ca.crt:ro
+    command: [tunnel]
+
+  lan:
+    build:
+      context: .
+      dockerfile: Tunnel.Dockerfile
+      target: lan
+    image: fastlanefamily-lan:local
+    container_name: fastlanefamily-lan
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETPCAP, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=0700,noexec,nosuid,nodev
+    environment:
+      XTABLES_LOCKFILE: /tmp/xtables.lock
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
+    ports:
+      - "${FASTLANE_LAN_IP:?Set FASTLANE_LAN_IP to the private LAN interface}:${FASTLANE_LAN_PORT:-17442}:8443"
+    networks:
+      game:
+        ipv4_address: 172.30.252.4
+        interface_name: eth1
+      lan_ingress:
+        interface_name: eth0
+        gw_priority: 1
+    command: [lan]
+
 networks:
   game:
-    name: fastlanefamily_network
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 172.30.252.0/28
+  tunnel_egress:
+    enable_ipv6: false
+  lan_ingress:
+    enable_ipv6: false
 
 volumes:
   data:
     name: fastlanefamily_data
+  tunnel_token:
+    name: fastlanefamily_tunnel_token
+    external: true

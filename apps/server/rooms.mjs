@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { apply, beginWeek, createMatch, portraitForSeat, projectPlayer, projectPublic, removeSeat } from '../../packages/game-core/index.ts';
+import { apply, beginWeek, createMatch, portraitForSeat, portraits, projectPlayer, projectPublic, removeSeat } from '../../packages/game-core/index.ts';
 import { tripDeadline, tripRevision } from '../../packages/game-core/travel-redirect.ts';
 
 const roomAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -25,6 +25,13 @@ function requireRoom(condition, status, message) {
 
 function rosterEntry({ id, name, portrait, presence }) {
   return { id, name, portrait: portrait ?? portraitForSeat(id), presence };
+}
+
+function lobbyPortraits(room) {
+  const taken = room.seats.map(seat => seat.portrait ?? portraitForSeat(seat.id));
+  const preferred = portraitForSeat(room.seats.length + 1);
+  const automatic = taken.includes(preferred) ? portraits.find(({ id }) => !taken.includes(id))?.id : preferred;
+  return { taken, automatic };
 }
 
 export function canManage(room, session) {
@@ -162,15 +169,19 @@ export function openRooms(path, { grace, briefing, changed }) {
   function admission(room) {
     return {
       code: room.code, capacity: room.capacity, mode: room.mode ?? 'simultaneous', advancedFood: room.advancedFood ?? false, open: !room.match,
+      ended: room.match?.phase === 'over',
       openSeats: room.match ? 0 : room.capacity - room.seats.length,
+      ...(!room.match ? { portraits: lobbyPortraits(room) } : {}),
       dropped: room.match?.phase === 'over' ? [] : room.seats.filter(seat => seat.presence === 'dropped').map(({ id, name }) => ({ id, name })),
     };
   }
 
   function join(room, name, portrait, now, targets) {
+    const { taken, automatic } = lobbyPortraits(room);
+    requireRoom(room.match || !taken.includes(portrait), 409, 'That portrait has become unavailable. Choose another portrait.');
     requireRoom(!room.match && room.seats.length < room.capacity, 409, 'The lobby is full or the game has started.');
     const token = newToken();
-    const seat = makeSeat(room.seats.length + 1, name, portrait, token, now,targets);
+    const seat = makeSeat(room.seats.length + 1, name, portrait ?? automatic, token, now,targets);
     room.seats.push(seat);
     save(room);
     return { token, seat: seat.id };
@@ -219,6 +230,8 @@ export function openRooms(path, { grace, briefing, changed }) {
     const seat = request && room.seats[request.seat - 1];
     requireRoom(seat?.presence === 'dropped' && room.match?.phase !== 'over', 409, 'That recovery request is no longer available.');
     grant(room, seat, request.proof, now, request.id);
+    // A controller waiting in the background may not see approval within the disconnect grace period.
+    seat.dropAt = Math.max(seat.dropAt, request.expires);
     save(room);
   }
 

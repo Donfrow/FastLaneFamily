@@ -28,6 +28,36 @@ test('lobby codes expire at the exact boundary and credentials stay scoped to th
   assert.equal(rooms.authorize(first.room,second.token),null);
 });
 
+test('a claimed lobby portrait is unavailable and automatic assignment skips it', () => {
+  const rooms = openRooms(':memory:',{grace:500,briefing:300,changed:()=>{}});
+  const {room} = rooms.create({capacity:3,mode:'simultaneous'},100);
+  const code = room.code;
+  assert.deepEqual(rooms.admission(room).portraits.taken,[]);
+  rooms.join(room,'First','brad',110);
+  const latest = rooms.get(code,120);
+  assert.deepEqual(rooms.admission(latest).portraits,{taken:['brad'],automatic:'brent'});
+  assert.throws(()=>rooms.join(latest,'Second','brad',120),error=>error.status === 409 && /portrait has become unavailable/.test(error.message));
+  assert.equal(rooms.get(code,120).seats.length,1);
+  rooms.join(latest,'Second',undefined,130);
+  assert.deepEqual(rooms.get(code,130).seats.map(seat=>seat.portrait),['brad','brent']);
+});
+
+test('approved recovery remains claimable past the disconnect grace period', () => {
+  const {rooms,room} = roomFixture(2);
+  assert(rooms.action(room,{type:'endWeek',id:'before-disconnect',seat:1,week:1},510).settled);
+  rooms.setPresence(room,1,false,520);
+  const dropped = rooms.get(room.code,1020);
+  const {recoveryToken} = rooms.rejoin(dropped,1,null,1021);
+  rooms.approve(dropped,dropped.requests[0].id,1022);
+  const waiting = rooms.get(room.code,2000);
+  assert.deepEqual(rooms.recovery(waiting,recoveryToken,2000),{seat:1});
+  assert.equal(waiting.match.seats[0].phase,'finished');
+  assert.equal(waiting.seats[0].presence,'recovering');
+  rooms.setPresence(waiting,1,true,2001);
+  rooms.setPresence(waiting,1,false,2010);
+  assert.equal(rooms.get(room.code,2510).seats[0].presence,'dropped');
+});
+
 test('kicking a buyer preserves the committed Pawn Again listing and reopens their vacancy next week', () => {
   const {rooms,room} = roomFixture();
   const seat = () => projectPlayer(room.match,1);

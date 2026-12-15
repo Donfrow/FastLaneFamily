@@ -209,7 +209,7 @@ test('public maps separate overlapping routes and keep a waiting player’s empl
     const tv = await browser.newPage({...options,reducedMotion:'no-preference'})
     const controllers = await Promise.all(names.map(()=>browser.newPage(options)))
     for (const page of [host,tv,...controllers]) page.setDefaultTimeout(10_000)
-    const created = await host.request.post('/api/rooms',{headers,data:{capacity:5,mode:'simultaneous',seed:42}})
+    const created = await host.request.post('/api/rooms',{headers,data:{capacity:5,mode:'simultaneous',seed:42,openingProfile:'guided'}})
     assert.equal(created.status(),201)
     const {code} = (await created.json()).snapshot
     for (const [index,controller] of controllers.entries()) {
