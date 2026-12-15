@@ -1,0 +1,12 @@
+.delivery-inputs input[type="search"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.prime-address {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px;
+}
+.prime-address p { margin: 0; }
+.delivery-catalog [data-prime-pending] { color: #fff1a2; }

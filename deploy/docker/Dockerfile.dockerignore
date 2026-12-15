@@ -1,0 +1,13 @@
+**
+!package.json
+!dist/
+!dist/**
+!apps/
+!apps/server/
+!apps/server/**
+!packages/
+!packages/game-core/
+!packages/game-core/**
+!node_modules/
+!node_modules/ws/
+!node_modules/ws/**

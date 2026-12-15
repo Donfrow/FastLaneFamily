@@ -1,0 +1,369 @@
+{
+  "tracks": {
+    "technology": "Technology",
+    "engineering": "Engineering",
+    "science": "Science",
+    "healthcare": "Healthcare",
+    "management": "Management",
+    "arts": "Arts & Communications"
+  },
+  "courses": [
+    {
+      "id": "course-programming",
+      "subject": "Programming Fundamentals",
+      "track": "technology",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "book-web",
+      "subject": "Web Development",
+      "track": "technology",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-data-structures",
+      "subject": "Data Structures",
+      "track": "technology",
+      "prerequisites": [
+        "Programming Fundamentals"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-databases",
+      "subject": "Databases",
+      "track": "technology",
+      "prerequisites": [
+        "Programming Fundamentals"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-software-testing",
+      "subject": "Software Testing",
+      "track": "technology",
+      "prerequisites": [
+        "Programming Fundamentals"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-operating-systems",
+      "subject": "Operating Systems",
+      "track": "technology",
+      "prerequisites": [
+        "Programming Fundamentals"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-networks",
+      "subject": "Computer Networks",
+      "track": "technology",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-cybersecurity",
+      "subject": "Cybersecurity",
+      "track": "technology",
+      "prerequisites": [
+        "Computer Networks"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-cloud",
+      "subject": "Cloud Computing",
+      "track": "technology",
+      "prerequisites": [
+        "Computer Networks"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-architecture",
+      "subject": "Software Architecture",
+      "track": "technology",
+      "prerequisites": [
+        "Data Structures",
+        "Databases"
+      ],
+      "levels": 5
+    },
+    {
+      "id": "course-devops",
+      "subject": "DevOps",
+      "track": "technology",
+      "prerequisites": [
+        "Operating Systems",
+        "Software Testing"
+      ],
+      "levels": 5
+    },
+    {
+      "id": "course-ui-design",
+      "subject": "User Interface Design",
+      "track": "technology",
+      "prerequisites": [
+        "Web Development"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "book-circuits",
+      "subject": "Electronics",
+      "track": "engineering",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "book-urban",
+      "subject": "Urban Planning",
+      "track": "engineering",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-drawing",
+      "subject": "Engineering Drawing",
+      "track": "engineering",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-mechanical",
+      "subject": "Mechanical Systems",
+      "track": "engineering",
+      "prerequisites": [
+        "Engineering Drawing"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-maintenance",
+      "subject": "Industrial Maintenance",
+      "track": "engineering",
+      "prerequisites": [
+        "Mechanical Systems"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-process-control",
+      "subject": "Process Control",
+      "track": "engineering",
+      "prerequisites": [
+        "Electronics"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-safety",
+      "subject": "Plant Safety",
+      "track": "engineering",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "book-environment",
+      "subject": "Environmental Science",
+      "track": "science",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-general-chemistry",
+      "subject": "General Chemistry",
+      "track": "science",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-organic-chemistry",
+      "subject": "Organic Chemistry",
+      "track": "science",
+      "prerequisites": [
+        "General Chemistry"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-industrial-chemistry",
+      "subject": "Industrial Chemistry",
+      "track": "science",
+      "prerequisites": [
+        "General Chemistry"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-biology",
+      "subject": "Biology",
+      "track": "science",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-materials",
+      "subject": "Materials Science",
+      "track": "science",
+      "prerequisites": [
+        "General Chemistry"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "book-nutrition",
+      "subject": "Nutrition",
+      "track": "healthcare",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-anatomy",
+      "subject": "Anatomy",
+      "track": "healthcare",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-physiology",
+      "subject": "Physiology",
+      "track": "healthcare",
+      "prerequisites": [
+        "Anatomy"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-patient-care",
+      "subject": "Patient Care",
+      "track": "healthcare",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-pharmacology",
+      "subject": "Pharmacology",
+      "track": "healthcare",
+      "prerequisites": [
+        "Physiology"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-health-records",
+      "subject": "Health Records",
+      "track": "healthcare",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-clinical-assessment",
+      "subject": "Clinical Assessment",
+      "track": "healthcare",
+      "prerequisites": [
+        "Physiology",
+        "Patient Care"
+      ],
+      "levels": 5
+    },
+    {
+      "id": "course-community-health",
+      "subject": "Community Health",
+      "track": "healthcare",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-healthcare-operations",
+      "subject": "Healthcare Operations",
+      "track": "healthcare",
+      "prerequisites": [
+        "Health Records"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "book-accounting",
+      "subject": "Accounting",
+      "track": "management",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "book-logistics",
+      "subject": "Logistics",
+      "track": "management",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-leadership",
+      "subject": "Team Leadership",
+      "track": "management",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-project-management",
+      "subject": "Project Management",
+      "track": "management",
+      "prerequisites": [
+        "Team Leadership"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-operations",
+      "subject": "Operations Management",
+      "track": "management",
+      "prerequisites": [
+        "Logistics"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-budgeting",
+      "subject": "Budgeting",
+      "track": "management",
+      "prerequisites": [
+        "Accounting"
+      ],
+      "levels": 4
+    },
+    {
+      "id": "course-human-resources",
+      "subject": "Human Resources",
+      "track": "management",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "book-writing",
+      "subject": "Creative Writing",
+      "track": "arts",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-communications",
+      "subject": "Communications",
+      "track": "arts",
+      "prerequisites": [],
+      "levels": 3
+    },
+    {
+      "id": "course-editing",
+      "subject": "Editing",
+      "track": "arts",
+      "prerequisites": [
+        "Creative Writing"
+      ],
+      "levels": 4
+    }
+  ]
+}

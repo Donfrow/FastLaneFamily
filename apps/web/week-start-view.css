@@ -1,0 +1,54 @@
+.overlay.week-start-panel {
+  top: 50%;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  width: min(500px, calc(100% - 18px));
+  overflow: hidden;
+}
+
+.week-start-panel > .panel-header,
+.week-start-panel > .week-start-footer {
+  flex: none;
+}
+
+.week-start-panel > .week-start-notices {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px;
+}
+
+.week-start-panel .private-notices {
+  position: static;
+  z-index: auto;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.week-start-panel .week-start-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 7px 9px;
+}
+
+.week-start-panel .week-start-notices + .week-start-footer {
+  border-top: 1px solid #ad985e;
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .overlay.week-start-panel {
+    inset: auto 3px var(--window-margin);
+    width: auto;
+    transform: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .overlay.week-start-panel {
+    inset: 50% 5px auto auto;
+    width: min(53%, 480px);
+    transform: translateY(-50%);
+  }
+}

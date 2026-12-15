@@ -1,0 +1,71 @@
+body:not(:has(#show-comprehensive-info:checked)) .comprehensive-info {
+  display: none;
+}
+
+:is(.location-work-row, .location-relax-row):not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  gap: 4px;
+  min-height: 28px;
+  container-type: inline-size;
+}
+
+.shop-purchase-sidebar :is(.location-work-row, .location-relax-row) {
+  min-height: 36px;
+}
+
+:is(.location-work-row, .location-relax-row) .action {
+  width: 100%;
+  min-width: 0;
+}
+
+#shop-dialog .location-work-row #shop-work {
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+
+:is(.location-work-row, .location-relax-row) :is(#shop-work-week, #shop-full-relax) {
+  padding-inline: 0;
+}
+
+.location-relax-row:has(#shop-full-relax[hidden]) #shop-relax {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 159px) {
+  .location-work-duration {
+    display: none;
+  }
+}
+
+.work-week-icon {
+  position: relative;
+  display: inline-block;
+  width: 15px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-top-width: 4px;
+  vertical-align: middle;
+}
+
+.work-week-icon::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 1px;
+  width: 2px;
+  height: 4px;
+  background: currentColor;
+  box-shadow: 7px 0 currentColor;
+}
+
+.work-week-icon::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 1px;
+  width: 2px;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 3px 0 currentColor, 6px 0 currentColor;
+}

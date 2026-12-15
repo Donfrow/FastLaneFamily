@@ -1,0 +1,316 @@
+﻿import maps from './map-data.json'
+import {locationById, locations, roads, projectPublic, travelDestinationBlock} from '../../packages/game-core/index.ts'
+import {tripProgress} from '../../packages/game-core/travel-redirect.ts'
+import {portraitImage} from './portrait-view.ts'
+import {asset,escape} from './ui-assets.ts'
+import {districtLinks} from './district-links.ts'
+
+export {asset,escape} from './ui-assets.ts'
+export type BoardView = ReturnType<typeof projectPublic>
+type PublicSeat = BoardView['seats'][number]
+type Point = number[]
+type Frame = {
+  size:number[];background:string;points:Record<string,Point>;lots:Record<string,number[]>;
+  paths?:Record<string,Point[]>;
+  pieces:{sprite:string;box:number[]}[];
+}
+const atlas:Record<string,Frame> = maps
+const seatColors = ['#e85647','#53b4e2','#fddb6d','#b783db','#87bf4a','#f395bf']
+
+const roadSummary = (count:number) => count === 1 ? '1 road closed' : `${count} roads closed`
+
+export function needsCityRoute(map:string,nodes:readonly string[]) {
+  const frame = atlas[map]
+  return map !== 'city' && nodes.some(node=>{
+    const location = locationById.get(node)
+    return !frame?.points[node] || Boolean(location && location.district !== map)
+  })
+}
+
+export function publicWeekLabel(view:BoardView|null|undefined) {
+  if (!view) return 'Lobby'
+  return `Week ${view.week}${view.phase === 'briefing' ? ' briefing' : ''}`
+}
+
+export function publicVenueLabel(seat:PublicSeat|undefined) {
+  return seat && !seat.trip ? locationById.get(seat.location)?.label ?? '' : ''
+}
+
+export function publicSeatStatusMarkup(seat:PublicSeat|undefined,presence:string) {
+  const phase = seat?.phase === 'finished' ? 'Finished' : seat?.phase === 'playing' ? 'Playing' : seat ? 'Waiting' : ''
+  const connection = presence === 'dropped' ? 'Disconnected' : presence === 'recovering' ? 'Recovering' : presence === 'connected' ? 'Connected' : ''
+  const parts = [phase,connection].filter(Boolean).map(label=>`<span>${label}</span>`)
+  return parts.length ? `<span data-public-seat-status>${parts.join(' · ')}</span>` : ''
+}
+const tripStatus = (seat:PublicSeat) => seat.trip ? seat.trip.hold ? 'paused' : 'traveling' : 'stopped'
+
+export function publicClosureMarkup(view:BoardView|null|undefined) {
+  const count = view?.town.closed.length ?? 0
+  return count ? `<p class="public-closures">${roadSummary(count)}</p>` : ''
+}
+
+export function publicNewsMarkup(view:BoardView|null|undefined) {
+  const story = view?.town.news ?? view?.eventNews
+  return story ? `<aside class="room-news" aria-label="Public news"><h2>${escape(story.title)}</h2><p>${escape(story.info)}</p></aside>` : ''
+}
+
+export function publicTravelMarkup(seat:PublicSeat|undefined) {
+  if (!seat?.trip) return ''
+  return `<div class="public-travel" data-public-travel="${seat.id}">
+    <span>${seat.trip.hold ? 'Travel paused' : 'Traveling'} <span data-travel-percent aria-hidden="true">0%</span></span>
+    <progress max="100" value="0" aria-label="${escape(seat.name)} travel progress"></progress>
+  </div>`
+}
+
+export function updatePublicTravel(container:HTMLElement,view:BoardView,now:number) {
+  for (const seat of view.seats) {
+    const trip = seat.trip
+    if (!trip) continue
+    const display = container.querySelector<HTMLElement>(`[data-public-travel="${seat.id}"]`)
+    const progress = display?.querySelector('progress')
+    const label = display?.querySelector('[data-travel-percent]')
+    if (!progress || !label) continue
+    const at = trip.hold?.pausedAt ?? now
+    const fraction = Math.max(0,Math.min(1,(at-trip.startedAt)/Math.max(1,trip.endsAt-trip.startedAt)))
+    const percent = Math.floor(fraction*20)*5
+    if (progress.value !== percent) {
+      progress.value = percent
+      label.textContent = percent+'%'
+    }
+  }
+}
+
+type PublicAnnouncement = {node:HTMLElement;room:string;closed:string;seats:Map<number,ReturnType<typeof tripStatus>>}
+const publicAnnouncements = new WeakMap<HTMLElement,PublicAnnouncement>()
+
+export function announcePublicTravel(container:HTMLElement,room:string|undefined,view:BoardView|null|undefined) {
+  let announcer = publicAnnouncements.get(container)
+  if (!room || !view) {
+    if (announcer) announcer.node.remove()
+    publicAnnouncements.delete(container)
+    return
+  }
+  if (!announcer || announcer.room !== room) {
+    announcer?.node.remove()
+    const node = document.createElement('div')
+    node.className = 'public-travel-announcer'
+    node.setAttribute('role','status')
+    container.after(node)
+    announcer = {node,room,closed:'',seats:new Map()}
+    publicAnnouncements.set(container,announcer)
+  }
+  const changes:string[] = []
+  const closed = view.town.closed.join(',')
+  if (closed !== announcer.closed) changes.push(closed ? roadSummary(view.town.closed.length)+'.' : 'Roads reopened.')
+  announcer.closed = closed
+  for (const seat of view.seats) {
+    const state = tripStatus(seat)
+    const before = announcer.seats.get(seat.id)
+    if (before !== state) {
+      if (state === 'paused') changes.push(seat.name+' paused travel.')
+      if (state === 'traveling') changes.push(seat.name+(before === 'paused' ? ' resumed travel.' : ' is traveling.'))
+      if (state === 'stopped' && before) changes.push(seat.name+' finished traveling.')
+    }
+    announcer.seats.set(seat.id,state)
+  }
+  if (changes.length) announcer.node.textContent = changes.join(' ')
+}
+
+function interpolate(start:Point,finish:Point,fraction:number) {
+  return start.map((coordinate,axis)=>coordinate+(finish[axis]-coordinate)*fraction)
+}
+
+type RoadSegment = {start:Point;end:Point}
+
+function roadLength({start,end}:RoadSegment,[width,height]:number[]) {
+  return Math.hypot((end[0]-start[0])*width,(end[1]-start[1])*height)
+}
+
+function roadSegments(frame:Frame,from:string,to:string,begin:number,finish:number):RoadSegment[] {
+  const start = frame.points[from]
+  const end = frame.points[to]
+  if (!start || !end || begin >= finish) return []
+  const bends = frame.paths?.[[from,to].sort().join(':')] ?? []
+  const points = [start,...(from < to ? bends : bends.toReversed()),end]
+  const legs = points.slice(1).map((end,index)=>({start:points[index],end}))
+  const lengths = legs.map(leg=>roadLength(leg,frame.size))
+  const total = lengths.reduce((sum,length)=>sum+length,0)
+  let distance = 0
+  return legs.flatMap(({start,end},index)=>{
+    const length = lengths[index]
+    const first = Math.max(0,begin*total-distance)
+    const last = Math.min(length,finish*total-distance)
+    distance += length
+    return first < last ? [{start:interpolate(start,end,first/length),end:interpolate(start,end,last/length)}] : []
+  })
+}
+
+function routeMarkup(seats:readonly PublicSeat[],frame:Frame) {
+  type Segment = {road:string;start:Point;end:Point;forward:boolean}
+  const usersByRoad = new Map<string,Set<number>>()
+  const routes = seats.flatMap(({id,trip})=>{
+    if (!trip) return []
+    let remaining = trip.covered
+    const segments:Segment[] = []
+    for (const [index,weight] of trip.weights.entries()) {
+      if (remaining <= 0) break
+      const fromNode = trip.nodes[index]
+      const toNode = trip.nodes[index+1]
+      const offset = index === 0 ? trip.originFraction ?? 0 : 0
+      const used = Math.min(remaining,weight*(1-offset))
+      remaining -= used
+      if (used <= 0 || weight <= 0) continue
+      const forward = fromNode < toNode
+      const road = forward ? `${fromNode}:${toNode}` : `${toNode}:${fromNode}`
+      const pieces = roadSegments(frame,fromNode,toNode,offset,offset+used/weight)
+      if (!pieces.length) continue
+      if (!usersByRoad.has(road)) usersByRoad.set(road,new Set())
+      usersByRoad.get(road)!.add(id)
+      segments.push(...pieces.map(piece=>({...piece,road,forward})))
+    }
+    return segments.length ? [{id,segments}] : []
+  })
+  const seatsByRoad = new Map([...usersByRoad].map(([road,ids])=>[road,[...ids].sort((a,b)=>a-b)]))
+  const [width,height] = frame.size
+  const aspect = width/height
+  const paths = routes.map(({id,segments})=>({id,path:segments.map(({road,start,end,forward})=>{
+    const sharing = seatsByRoad.get(road)!
+    // Use the same perpendicular for traffic traveling in either direction.
+    const lane = (sharing.indexOf(id)-(sharing.length-1)/2) * (forward ? 0.8 : -0.8)
+    const dx = end[0]-start[0]
+    const dy = (end[1]-start[1])/aspect
+    const length = Math.hypot(dx,dy)
+    const x = length ? -dy*lane/length : 0
+    const y = length ? dx*lane*aspect/length : 0
+    return `M${start[0]+x},${start[1]+y} L${end[0]+x},${end[1]+y}`
+  }).join(' ')}))
+  if (!paths.length) return ''
+  const outlines = paths.map(({path})=>`<path class="public-route-edge" d="${path}" vector-effect="non-scaling-stroke"/>`)
+  const colors = paths.map(({id,path})=>`<path data-public-route="${id}" d="${path}" style="--route-color:${seatColors[(id-1)%6]}" vector-effect="non-scaling-stroke"/>`)
+  return `<svg class="public-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${outlines.join('')}${colors.join('')}</svg>`
+}
+
+function protestMarkup(map:string, frame:Frame, view?:BoardView) {
+  const protest = view?.town.protest
+  if (!protest) return ''
+  const lot = protest.venue ? frame.lots[protest.venue] : undefined
+  const road = roads.find(road => road.id === protest.road)
+  let position:Point | undefined
+  let below = false
+  if (lot) {
+    const [x,y,,height] = lot
+    below = y + height / 2 < 88
+    position = [x,y + (below ? height : -height) / 2]
+  } else if (road) {
+    below = map === 'city' && (road.a === 'warehouse' || road.b === 'warehouse')
+    position = roadSegments(frame,road.a,road.b,0,0.5).at(-1)?.end
+  }
+  if (!position) return ''
+  const [x,y] = position
+  return `<span class="road-protesters" aria-hidden="true"${below ? ' data-below-marker' : ''} style="left:${x}%;top:${y}%"><img src="${asset('graphics/map/protester-frames.png')}" alt=""></span>`
+}
+
+export function mapMarkup(map: string, view?: BoardView, interactive = false, workplace?:string, showPublicRoutes = false,
+    controls?:{shortcuts:string;endWeek:string;status:string;clocks:string},privatePawn?:{seatId:number;clubOutfit?:string}) {
+  const frame = atlas[map] ?? atlas.city
+  const [width,height] = frame.size
+  const pieces = frame.pieces.map(({sprite,box:[x,y,w,h]}) => (
+    `<img class="building-art" src="${asset('graphics/map/'+sprite)}" alt="" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">`
+  ))
+  const targets = interactive ? locations.filter(location => map === 'city' || location.district === map).flatMap(location => {
+    const lot = frame.lots[location.id]
+    if (!lot) return []
+    const [x,y,w,h] = lot
+    const workingHere = location.id === workplace
+    const blocked = view && travelDestinationBlock(view.town,location.id)
+    const description = [blocked,workingHere ? 'Your workplace' : ''].filter(Boolean).join(' ')
+    return `<button type="button" class="destination" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"
+      data-go="${location.id}" aria-label="${escape(location.name)}" title="${escape(location.name)}"${workingHere ? ' data-workplace' : ''}${description ? ` aria-description="${escape(description)}"` : ''}>
+      <span>${escape(location.label)}</span>${workingHere ? '<span class="workplace-marker" aria-hidden="true">Work</span>' : ''}</button>`
+  }) : []
+  const closures = roads.filter(road => view?.town.closed.includes(road.id)).flatMap(road => {
+    // Clear the open streets at each junction, as on the VGA map.
+    const corner = road.id === 'corner:ring-west'
+    const approach = corner || road.id === 'industry-lower-east:warehouse'
+    const segments = roadSegments(frame,road.a,road.b,corner ? 0.4 : 0.25,approach ? 1 : 0.75)
+    let marker = segments.sort((a,b)=>roadLength(b,frame.size)-roadLength(a,frame.size))[0]
+    if (map === 'city' && road.kind === 'bridge') {
+      const river = roadSegments(frame,road.a,road.b,0,1).find(({start,end})=>
+        Math.min(start[0],end[0]) <= 67.2 && Math.max(start[0],end[0]) > 67.2)
+      if (river) {
+        const {start,end} = river
+        const left = interpolate(start,end,(67.2-start[0])/(end[0]-start[0]))
+        const right = interpolate(start,end,(Math.min(73.4,Math.max(start[0],end[0]))-start[0])/(end[0]-start[0]))
+        marker = {start:left,end:right}
+      }
+    }
+    if (!marker) return []
+    const {start,end} = marker
+    const x = end[0] - start[0], y = (end[1] - start[1]) * height/width
+    const angle = Math.atan2(y,x) * 180/Math.PI
+    return `<span class="closure" data-closed-road="${road.id}" role="img" aria-label="Road closed" style="left:${start[0]}%;top:${start[1]}%;width:${Math.hypot(x,y)}%;transform:rotate(${angle}deg)"></span>`
+  })
+  const paws = view?.seats.flatMap(seat => {
+    const point = frame.points[seat.location]
+    if (!point && !seat.trip) return []
+    const [x,y] = point ?? [0,0]
+    const number = showPublicRoutes ? `<b class="public-pawn-number">${seat.id}</b>` : ''
+    const outfit = privatePawn?.seatId === seat.id ? privatePawn.clubOutfit : undefined
+    return `<span class="pawn" data-pawn="${seat.id}" title="${escape(seat.name)}" style="left:${x}%;top:${y}%;--pawn:${seatColors[(seat.id-1)%6]}">${portraitImage(seat.portrait,'pawn','',outfit)}${number}</span>`
+  }) ?? []
+  const routeSeats = view?.seats.filter(seat=>showPublicRoutes || privatePawn?.seatId === seat.id) ?? []
+  return `<section class="map-viewport" aria-label="Town board"><div class="map-shell" style="--map-ratio:${width}/${height};--map-art-image:url('${asset('graphics/map/'+frame.background)}')">
+    ${controls ? `<header class="map-header">${controls.status}<div class="map-week-controls">${controls.shortcuts}</div></header>` : ''}
+    <div class="map-frame" data-map="${map}" style="background-image:var(--map-art-image)">
+    <div class="map-art" aria-hidden="true">${pieces.join('')}</div>${closures.join('')}${protestMarkup(map,frame,view)}${targets.join('')}${interactive ? districtLinks(map,frame.points) : ''}<div class="pawns" aria-hidden="true"${showPublicRoutes ? ' data-public-pawns' : ''}>
+      ${routeMarkup(routeSeats,frame)}${paws.join('')}</div>
+    </div>${controls?.clocks ?? ''}
+  </div>${controls ? `<div class="map-end-actions">${controls.endWeek}</div>` : ''}</section>`
+}
+
+export function placePawns(container: HTMLElement, map: string, view: BoardView, now: number, motion: boolean) {
+  container.querySelector('.road-protesters')?.toggleAttribute('data-still',!motion)
+  const frame = atlas[map] ?? atlas.city
+  const publicMap = Boolean(container.querySelector('[data-public-pawns]'))
+  const stacks = new Map<string,{point:Point;pawns:HTMLElement[]}>()
+  for (const seat of view.seats) {
+    const pawn = container.querySelector<HTMLElement>(`[data-pawn="${seat.id}"]`)
+    if (!pawn) continue
+    const trip = seat.trip
+    let point = frame.points[seat.location]
+    if (trip && motion) {
+      const {from,to,fraction} = tripProgress(trip,now).anchor
+      const start = frame.points[from]
+      const finish = to && frame.points[to]
+      const progressed = to && roadSegments(frame,from,to,0,fraction).at(-1)?.end
+      point = progressed || start || finish || point
+    }
+    pawn.hidden = !point
+    if (!point) continue
+    const position = point.join(',')
+    const stack = stacks.get(position)
+    if (stack) stack.pawns.push(pawn)
+    else stacks.set(position,{point,pawns:[pawn]})
+  }
+  for (const {point,pawns} of stacks.values()) {
+    for (const [offset,pawn] of pawns.entries()) {
+      if (publicMap && pawns.length > 1) placePublicClusterPawn(pawn,point,offset,pawns.length)
+      else {
+        pawn.style.left = `calc(${point[0]}% + ${offset*18}px)`
+        pawn.style.top = point[1] + '%'
+      }
+    }
+  }
+}
+
+function placePublicClusterPawn(pawn:HTMLElement,point:Point,index:number,count:number) {
+  const columns = Math.min(3,count)
+  const row = Math.floor(index/columns)
+  const rowCount = Math.min(columns,count-row*columns)
+  const horizontal = (index%columns-(rowCount-1)/2)*38
+  const edge = 18+(columns-1)*19
+  const rowHeight = 35
+  const top = 34+(Math.ceil(count/columns)-1)*rowHeight
+  pawn.style.left = `calc(clamp(${edge}px, ${point[0]}%, calc(100% - ${edge}px)) + ${horizontal}px)`
+  pawn.style.top = `calc(clamp(${top}px, ${point[1]}%, calc(100% - 2px)) - ${row*rowHeight}px)`
+}

@@ -1,0 +1,406 @@
+@import './vga-venue-finishes.css';
+
+.venue[data-venue=dollar] {
+  --accent: #ad7758;
+  --finish-ink: #271d21;
+  --finish-card: #edd098;
+  --finish-card-selected: #ffe5b0;
+  --finish-card-border: #fbe2aa #7f4d37 #59342c #eeb978;
+  --finish-price: #643d2d;
+  --finish-selected: #427066;
+  --finish-inspector: #35272c;
+  --finish-detail-paper: #f4d89c;
+  --finish-detail-divider: #a66b49;
+  --finish-detail-bevel: inset 0 2px #ffe9b5;
+  --finish-detail-text: #ffe9bb;
+  --finish-detail-stats: #a9e6d0;
+  --finish-header:
+    linear-gradient(#ffe4a0 0 2px, #b77631 2px 4px, transparent 4px calc(100% - 8px),
+      #ffdc84 calc(100% - 8px) calc(100% - 6px), transparent calc(100% - 6px) calc(100% - 3px), #47282a calc(100% - 3px)),
+    url("../../assets/graphics/venues/dollarish-enamel.png") 0 0 / 64px 32px repeat #e0ac44;
+  --finish-rail: #54332f url("../../assets/graphics/venues/dollarish-brick.png") 0 0 / 72px 48px repeat;
+  --finish-shelf: #674033 url("../../assets/graphics/venues/dollarish-shelf.png") 0 0 / 64px 64px repeat;
+  border-color: #e7b283 #673a30 #50312b #d69264;
+  background-color: #342528;
+}
+
+.venue[data-venue=corner] {
+  --accent: #e1bc79;
+  --finish-ink: #202c20;
+  --finish-card: #e9d9a7;
+  --finish-card-selected: #f5e4a9;
+  --finish-card-border: #f9ebba #8f8055 #746a46 #c0b078;
+  --finish-price: #354a31;
+  --finish-selected: #647849;
+  --finish-inspector: #2b3d2a;
+  --finish-detail-paper: #eddca5;
+  --finish-detail-divider: #9e935e;
+  --finish-detail-bevel: inset 0 2px #fff1be;
+  --finish-detail-text: #fff1c9;
+  --finish-detail-stats: #d5e8a9;
+  --finish-header:
+    linear-gradient(#fff0bf 0 2px, #c9985e 2px 4px, transparent 4px calc(100% - 6px),
+      #ba935f calc(100% - 6px) calc(100% - 4px), #55633e calc(100% - 4px)),
+    url("../../assets/graphics/venues/corner-stop-enamel.png") 0 0 / 64px 32px repeat #efcf91;
+  --finish-rail: #4d613a url("../../assets/graphics/venues/corner-stop-tile.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: #354a31 url("../../assets/graphics/venues/corner-stop-shelf.png") 0 0 / 64px 64px repeat;
+  border-color: #fae2a9 #6b7750 #283528 #b39d64;
+  background-color: #28382a;
+}
+
+.venue[data-venue=liquor] {
+  --accent: #bd8055;
+  --finish-ink: #31212b;
+  --finish-header-ink: #ffe5a1;
+  --finish-header-shadow: 2px 2px #351d2a;
+  --finish-card: #eccc96;
+  --finish-card-selected: #ffe1a6;
+  --finish-card-border: #ffdfa6 #895541 #694034 #d69d69;
+  --finish-price: #5b352f;
+  --finish-selected: #954c46;
+  --finish-inspector: #402932;
+  --finish-detail-paper: #f0cc91;
+  --finish-detail-divider: #ad6e4b;
+  --finish-detail-bevel: inset 0 2px #ffe4aa;
+  --finish-detail-text: #fff0ca;
+  --finish-detail-stats: #bfdfb3;
+  --finish-header:
+    linear-gradient(#f1bb72 0 2px, #ac684a 2px 4px, transparent 4px calc(100% - 7px),
+      #f1bb72 calc(100% - 7px) calc(100% - 5px), #47252e calc(100% - 5px)),
+    url("../../assets/graphics/venues/hops-sign.png") 0 0 / 64px 32px repeat #6a3039;
+  --finish-rail: #713936 url("../../assets/graphics/venues/hops-brick.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: #5b352f url("../../assets/graphics/venues/hops-wood.png") 0 0 / 64px 64px repeat;
+  border-color: #f3bf81 #853d37 #552a34 #c77f56;
+  background-color: #412731;
+}
+
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) > .panel-header {
+  color: var(--finish-header-ink, var(--finish-ink));
+  background: var(--finish-header);
+  text-shadow: var(--finish-header-shadow, 1px 1px #fff1c3);
+}
+
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) .rail { background: var(--finish-rail); }
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) .catalog { background: var(--finish-shelf); }
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) .right-rail { background: var(--finish-inspector); }
+
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) .catalog-item {
+  color: var(--finish-ink);
+  background: var(--finish-card);
+  border-color: var(--finish-card-border);
+}
+
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) .catalog-item:is(:hover,[aria-pressed=true]) {
+  background: var(--finish-card-selected);
+  box-shadow: inset 4px 0 var(--finish-selected);
+}
+
+.venue:is([data-venue=dollar],[data-venue=corner],[data-venue=liquor]) .catalog-item strong { color: var(--finish-price); }
+
+.venue[data-venue=liquor] .panel-header .close {
+  color: #fff0ca;
+  background: #4c2833;
+  border-color: #c78a5b #33202d #33202d #b77853;
+  text-shadow: none;
+}
+
+.venue[data-venue=liquor] .rail nav button[aria-pressed=false] {
+  color: #fff0ca;
+  background: #422832;
+  border-color: #ad6d50 #442832 #442832 #ad6d50;
+}
+
+.venue[data-venue=liquor] .rail nav button:is(:hover,[aria-pressed=true]),
+.venue[data-venue=liquor] :is(.venue-actions button, .item-details .primary):not(:disabled) {
+  color: var(--finish-ink);
+  background: #edbf72;
+  border-color: #ffe4a8 #8e4d3c #8e4d3c #f8ca85;
+  box-shadow: inset 2px 2px #ffdc96, inset -2px -2px #c57d4a, 2px 2px #442732;
+}
+
+.venue[data-venue=poutine] {
+  --finish-ink: #432627;
+  --finish-card: #efd5a9;
+  --finish-card-selected: #ffe5b2;
+  --finish-card-border: #fff1c3 #965c45 #7d4639 #d09a73;
+  --finish-selected: #a44936;
+  --finish-inspector: #522d2e;
+  --finish-detail-paper: #f0ca98;
+  --finish-detail-divider: #b37653;
+  --finish-detail-bevel: inset 0 2px #ffe9bc;
+  --finish-detail-text: #fff0ce;
+  --finish-detail-stats: #dbe5b7;
+  --finish-control: #71302d;
+  --finish-action: #ffe0a2;
+  --finish-header-ink: #592e2d;
+  --finish-header-shadow: 1px 1px #fff0c4;
+  --finish-header:
+    linear-gradient(#fff0c7 0 2px, #d99e70 2px 4px, transparent 4px calc(100% - 7px),
+      #9f523e calc(100% - 7px) calc(100% - 6px), transparent calc(100% - 6px)),
+    repeating-linear-gradient(90deg, #a23c32 0 13px, #f9e3b9 13px 26px) bottom / 100% 6px no-repeat,
+    url("../../assets/graphics/venues/poutine-palace-sign.png") 0 0 / 64px 32px repeat #f0cb94;
+  --finish-rail: #853e31 url("../../assets/graphics/venues/poutine-palace-brick.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: #5a3930 url("../../assets/graphics/venues/poutine-palace-counter.png") 0 0 / 64px 64px repeat;
+  --accent: #d99b6d;
+  border-color: #ffe0ab #9b443b #4d2429 #e3a06b;
+  background-color: #4d292c;
+}
+
+.venue[data-venue=tom] {
+  --finish-ink: #392a33;
+  --finish-card: #f1dcb8;
+  --finish-card-selected: #ffe4b5;
+  --finish-card-border: #fff0cd #956b59 #755345 #c79d81;
+  --finish-selected: #944b46;
+  --finish-inspector: #403442;
+  --finish-detail-paper: #ebc69a;
+  --finish-detail-divider: #9d6b60;
+  --finish-detail-bevel: inset 0 2px #ffebc6;
+  --finish-detail-text: #fff3d5;
+  --finish-detail-stats: #dce7be;
+  --finish-control: #42404b;
+  --finish-action: #ffe0a2;
+  --finish-header-ink: #ffe8bc;
+  --finish-header-shadow: 2px 2px #45252e;
+  --finish-header:
+    linear-gradient(#f6d8ad 0 2px, #9c5b49 2px 4px, transparent 4px calc(100% - 7px),
+      #54272d calc(100% - 7px) calc(100% - 6px), transparent calc(100% - 6px)),
+    repeating-linear-gradient(90deg, #9b4940 0 2px, #d18a63 2px 13px, #edac7a 13px 15px) bottom / 100% 6px no-repeat,
+    url("../../assets/graphics/venues/tom-hurtins-sign.png") 0 0 / 64px 32px repeat #773631;
+  --finish-rail: #a66f55 url("../../assets/graphics/venues/tom-hurtins-brick.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: #4b4655 url("../../assets/graphics/venues/tom-hurtins-slate.png") 0 0 / 64px 64px repeat;
+  --accent: #d8a77d;
+  border-color: #ffe1b9 #8d5649 #34303c #c28a6e;
+  background-color: #373541;
+}
+
+.venue[data-venue=pizza] {
+  --finish-ink: #2b3025;
+  --finish-card: #ead7ad;
+  --finish-card-selected: #ffe6b1;
+  --finish-card-border: #ffedbe #8a6c4b #765840 #c5a277;
+  --finish-selected: #907246;
+  --finish-inspector: #364032;
+  --finish-detail-paper: #ead099;
+  --finish-detail-divider: #977e52;
+  --finish-detail-bevel: inset 0 2px #fff1ba;
+  --finish-detail-text: #fff1cf;
+  --finish-detail-stats: #d9eab6;
+  --finish-control: #324133;
+  --finish-action: #e7c386;
+  --finish-header-ink: #303a2b;
+  --finish-header-shadow: 1px 1px #fff1c9;
+  --finish-header:
+    linear-gradient(#fff1c1 0 2px, #cb985b 2px 4px, transparent 4px calc(100% - 8px),
+      #754c36 calc(100% - 8px) calc(100% - 6px), transparent calc(100% - 6px)),
+    repeating-linear-gradient(90deg, #ac553b 0 9px, #e4a65e 9px 20px, #f4ce8b 20px 22px) bottom / 100% 6px no-repeat,
+    url("../../assets/graphics/venues/high-ground-coffee-sign.png") 0 0 / 64px 32px repeat #e6c18b;
+  --finish-rail: #85513d url("../../assets/graphics/venues/high-ground-coffee-brick.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: #3b4735 url("../../assets/graphics/venues/high-ground-coffee-wood.png") 0 0 / 64px 64px repeat;
+  --accent: #d7aa69;
+  border-color: #ffe1aa #946448 #29342b #b88a58;
+  background-color: #323d31;
+}
+
+.venue[data-venue=wally] {
+  --finish-ink: #253344;
+  --finish-card: #f0d9ad;
+  --finish-card-selected: #ffe2a6;
+  --finish-card-border: #fff0c4 #8a6e55 #765740 #c49f72;
+  --finish-selected: #446b99;
+  --finish-inspector: #263b57;
+  --finish-detail-paper: #f0cf95;
+  --finish-detail-divider: #a38054;
+  --finish-detail-bevel: inset 0 2px #ffe8b9;
+  --finish-detail-text: #fff2d2;
+  --finish-detail-stats: #cce5d8;
+  --finish-control: #263f61;
+  --finish-action: #efca87;
+  --finish-header-ink: #ffe2a2;
+  --finish-header-shadow: 1px 1px #213752;
+  --finish-header:
+    linear-gradient(#f9d495 0 2px, #a98350 2px 4px, transparent 4px calc(100% - 8px),
+      #8c6940 calc(100% - 8px) calc(100% - 6px), transparent calc(100% - 6px)),
+    repeating-linear-gradient(90deg, #996839 0 9px, #d6a14f 9px 20px, #f1c678 20px 22px) bottom / 100% 6px no-repeat,
+    url("../../assets/graphics/venues/wallymart-sign.png") 0 0 / 64px 32px repeat #264b7a;
+  --finish-rail: #aa7859 url("../../assets/graphics/venues/wallymart-brick.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: #2e4261 url("../../assets/graphics/venues/wallymart-shelf.png") 0 0 / 64px 64px repeat;
+  --accent: #d5ad6b;
+  border-color: #f9d893 #4d628a #202d40 #b89062;
+  background-color: #233853;
+}
+
+.venue[data-venue=best] {
+  --showroom-sign: url("../../assets/graphics/venues/best-buyish-sign.png");
+  --showroom-wall: url("../../assets/graphics/venues/best-buyish-wall.png");
+  --showroom-shelf: url("../../assets/graphics/venues/best-buyish-shelf.png");
+  --showroom-dark: #263a56;
+  --showroom-edge: #58709a;
+  --showroom-light: #f4d393;
+  --finish-card: #f1dcaf;
+  --finish-ink: #23334a;
+  --finish-selected: #5076a5;
+  --accent: #d9af65;
+}
+
+.venue[data-venue=dave] {
+  --showroom-sign: url("../../assets/graphics/venues/dented-daves-sign.png");
+  --showroom-wall: url("../../assets/graphics/venues/dented-daves-wall.png");
+  --showroom-shelf: url("../../assets/graphics/venues/dented-daves-shelf.png");
+  --showroom-dark: #363738;
+  --showroom-edge: #706665;
+  --showroom-light: #e6c3a2;
+  --finish-card: #ded4c6;
+  --finish-ink: #302a2b;
+  --finish-selected: #984f43;
+  --accent: #b99e89;
+}
+
+.venue[data-venue=bud] {
+  --showroom-sign: url("../../assets/graphics/venues/budtenders-sign.png");
+  --showroom-wall: url("../../assets/graphics/venues/budtenders-wall.png");
+  --showroom-shelf: url("../../assets/graphics/venues/budtenders-shelf.png");
+  --showroom-dark: #365047;
+  --showroom-edge: #798c6d;
+  --showroom-light: #daebba;
+  --finish-card: #e8ecd0;
+  --finish-ink: #263831;
+  --finish-selected: #628255;
+  --accent: #a5b982;
+}
+
+.venue:is([data-venue=best],[data-venue=dave],[data-venue=bud]) {
+  --finish-header:
+    linear-gradient(var(--showroom-light) 0 2px, var(--accent) 2px 4px, transparent 4px calc(100% - 6px),
+      var(--accent) calc(100% - 6px) calc(100% - 4px), var(--showroom-dark) calc(100% - 4px)),
+    var(--showroom-sign) 0 0 / 64px 32px repeat var(--showroom-dark);
+  --finish-header-ink: var(--showroom-light);
+  --finish-header-shadow: 2px 2px #262631;
+  --finish-rail: var(--showroom-wall) 0 0 / 80px 56px repeat var(--showroom-edge);
+  --finish-shelf: var(--showroom-shelf) 0 0 / 64px 64px repeat var(--showroom-dark);
+  --finish-card-selected: var(--showroom-light);
+  --finish-card-border: #fff0cd #8b735e #705e54 var(--accent);
+  --finish-inspector: var(--showroom-dark);
+  --finish-detail-paper: var(--showroom-light);
+  --finish-detail-bevel: inset 0 2px #fff0ce;
+  --finish-detail-text: #fff3d9;
+  --finish-detail-stats: #d4e8cc;
+  --finish-control: var(--showroom-dark);
+  --finish-action: var(--showroom-light);
+  border-color: var(--showroom-light) var(--showroom-edge) var(--showroom-dark) var(--accent);
+  background-color: var(--showroom-dark);
+}
+
+.venue[data-venue=tavern] {
+  --finish-ink: #fff0c9;
+  --finish-card: #344747;
+  --finish-card-selected: #354f50;
+  --finish-card-border: #b39462 #694f39 #503e2e #947b54;
+  --finish-selected: #b89154;
+  --finish-inspector: #344747;
+  --finish-detail-paper: #e2c48b;
+  --finish-detail-ink: #293332;
+  --finish-detail-divider: #9c7e52;
+  --finish-detail-bevel: inset 0 2px #f6dcaa;
+  --finish-detail-text: #fff0c9;
+  --finish-detail-stats: #c3dfc4;
+  --finish-control: #2a484b;
+  --finish-action: #dfbe82;
+  --finish-action-ink: #293332;
+  --finish-header-ink: #ffe1a2;
+  --finish-header-shadow: 2px 2px #152c2e;
+  --finish-header:
+    linear-gradient(#eaca8e 0 2px, #ad864d 2px 4px, transparent 4px calc(100% - 7px),
+      #ad864d calc(100% - 7px) calc(100% - 5px), #233a3a calc(100% - 5px)),
+    url("../../assets/graphics/venues/bjs-tavern-sign.png") 0 0 / 64px 32px repeat #214643;
+  --finish-rail: #30575a url("../../assets/graphics/venues/bjs-tavern-panel.png") 0 0 / 80px 64px repeat;
+  --finish-shelf: #514037 url("../../assets/graphics/venues/bjs-tavern-oak.png") 0 0 / 80px 64px repeat;
+  --accent: #b89154;
+  border-color: #e4c285 #546869 #23373a #a99467;
+  background-color: #244047;
+}
+
+.venue[data-venue=south-market] {
+  --finish-ink: #30251e;
+  --finish-card: #f2d8ad;
+  --finish-card-selected: #ffe4ae;
+  --finish-card-border: #fff1d3 #826e64 #826e64 #e0b179;
+  --finish-selected: #a34832;
+  --finish-inspector: #343b47;
+  --finish-detail-bevel: inset 0 1px #fff0cf;
+  --finish-detail-text: #fff6e5;
+  --finish-detail-stats: #d3e6c5;
+  --finish-control: #343b47;
+  --finish-action: #ffe4ae;
+  --finish-header-ink: #30251e;
+  --finish-header-shadow: 1px 1px #fff0cc;
+  --finish-header:
+    repeating-linear-gradient(90deg, #9d432e 0 10px, #ffe8bc 10px 20px) bottom / 100% 7px no-repeat,
+    linear-gradient(#fff0cd 0 2px, #d8a66c 2px 4px, #f5d6a2 4px calc(100% - 10px), #9e583d calc(100% - 10px));
+  --finish-rail: #744034 url("../../assets/graphics/venues/poutine-palace-brick.png") 0 0 / 80px 56px repeat;
+  --finish-shelf: repeating-linear-gradient(0deg, #252b34 0 1px, transparent 1px 12px) #343b47;
+  --accent: #e0b179;
+  border-color: #ffe4ae #8c4b36 #242a34 #e0b179;
+  background-color: #343b47;
+}
+
+.venue[data-venue=news] {
+  --finish-ink: #392627;
+  --finish-card: #fff7e6;
+  --finish-card-selected: #f8e8cf;
+  --finish-card-border: #efbe99 #a77266 #a77266 #efbe99;
+  --finish-selected: #6b3942;
+  --finish-inspector: #312632;
+  --finish-control: #442c39;
+  --finish-action: #efbe99;
+  --finish-header-ink: #fff1e6;
+  --finish-header-shadow: 1px 1px #312632;
+  --finish-header: linear-gradient(#381c25bd, #3e222bba),
+    url("../../assets/graphics/venues/poutine-palace-brick.png") 0 0 / 80px 56px repeat;
+  --finish-rail: #312632;
+  --finish-shelf: repeating-linear-gradient(0deg, #66492a0a 0 1px, transparent 1px 5px) #f8e8cf;
+  --finish-catalog-ink: #392627;
+  --accent: #b3634b;
+  border-color: #d9916e #743d3d #502932 #ae5744;
+  background-color: #312632;
+}
+
+.venue:is([data-venue=poutine],[data-venue=tom],[data-venue=pizza],[data-venue=wally],[data-venue=best],
+  [data-venue=dave],[data-venue=bud],[data-venue=tavern],[data-venue=south-market],[data-venue=news]) {
+  > .panel-header {
+    color: var(--finish-header-ink);
+    background: var(--finish-header);
+    text-shadow: var(--finish-header-shadow);
+  }
+
+  .rail { background: var(--finish-rail); }
+  .catalog { background: var(--finish-shelf); color: var(--finish-catalog-ink, #f8edce); }
+  .catalog h3, .catalog .shift { color: var(--finish-catalog-ink, #f3dba4); }
+  .right-rail { background: var(--finish-inspector); }
+  .panel-header .close, .rail nav button[aria-pressed=false]:not(:hover) {
+    color: #fff3d9;
+    background: var(--finish-control);
+    border-color: var(--accent);
+    text-shadow: none;
+  }
+
+  .rail nav button:is(:hover,[aria-pressed=true]), .item-details .primary:not(:disabled) {
+    color: #2b2527;
+    background: var(--finish-action);
+    border-color: var(--accent);
+  }
+
+  .catalog-item {
+    color: var(--finish-ink);
+    background: var(--finish-card);
+    border-color: var(--finish-card-border);
+  }
+
+  .catalog-item:is(:hover,[aria-pressed=true]) {
+    background: var(--finish-card-selected);
+    box-shadow: inset 4px 0 var(--finish-selected);
+  }
+
+  .catalog-item strong { color: var(--finish-ink); }
+  button:focus-visible { outline: 2px solid #fff0ac; outline-offset: 1px; }
+}

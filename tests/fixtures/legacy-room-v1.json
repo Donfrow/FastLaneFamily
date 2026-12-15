@@ -1,0 +1,712 @@
+{
+  "description": "Synthetic schema-1 room with a legacy pantry, aggregate-only expenses, and pre-checkout-tracking deliveries. All credentials are test constants.",
+  "previous": {
+    "id": "archive-meal-1",
+    "seat": 1,
+    "week": 1,
+    "type": "buy",
+    "item": "garden-poutine",
+    "quoteVersion": 2
+  },
+  "room": {
+    "schemaVersion": 1,
+    "code": "ARCH2E",
+    "capacity": 2,
+    "seed": 3,
+    "created": 1768435200000,
+    "revision": 19,
+    "host": "bc054391e37006f6cee04155c30f53e1a6681d08d81af073203486dff178c005",
+    "requests": [],
+    "briefingUntil": null,
+    "seats": [
+      {
+        "id": 1,
+        "name": "Archive Cedar",
+        "portrait": "cali",
+        "token": "3a397971ec1a9c130aa8465cc7ea8917d9ea346a31d029d4e5941e164e77c323",
+        "presence": "connected",
+        "dropAt": null
+      },
+      {
+        "id": 2,
+        "name": "Archive Maple",
+        "portrait": "beanie",
+        "token": "4ae6c41c417433030ea7bfa9e43c841317dee20e522dfa136db3318ca29bbfe8",
+        "presence": "connected",
+        "dropAt": null
+      }
+    ],
+    "match": {
+      "schemaVersion": 1,
+      "seed": 3,
+      "mode": "simultaneous",
+      "advancedFood": false,
+      "studyPercent": 100,
+      "careerTime": "fast",
+      "starterRideshare": true,
+      "openingProfile": "guided",
+      "cbcPenalty": "standard",
+      "pawnMarket": {
+        "lastPreparedWeek": 2,
+        "nextId": 6,
+        "listings": [
+          {
+            "id": 1,
+            "item": {
+              "id": "bulk-large-freezer",
+              "name": "The Bunker Chest Freezer",
+              "category": "Appliances",
+              "price": 29500,
+              "kind": "appliance",
+              "description": "Big enough to hide a kayak or several bodies, hypothetically.",
+              "artPath": "./location-art/bulkco-products/bulk-large-freezer.png",
+              "diet": 0,
+              "happiness": 0,
+              "slot": "freezer",
+              "capacity": 10,
+              "breakChance": 0.08
+            },
+            "availableWeek": 1,
+            "expiresWeek": 3,
+            "price": 19175,
+            "version": 1
+          },
+          {
+            "id": 3,
+            "item": {
+              "id": "dave-computer",
+              "name": "Refurbished Desk Brick",
+              "category": "Computers",
+              "price": 18000,
+              "kind": "appliance",
+              "description": "Installable computer. Starts up in about the time it takes to make coffee.",
+              "artPath": "./location-art/dented-daves-products/dave-computer.png",
+              "diet": 0,
+              "happiness": 2,
+              "slot": "computer",
+              "breakChance": 0.27
+            },
+            "availableWeek": 1,
+            "expiresWeek": 3,
+            "price": 11700,
+            "version": 1
+          },
+          {
+            "id": 4,
+            "item": {
+              "id": "dave-large-freezer",
+              "name": "Wrestle the Lid Large Freezer",
+              "category": "Appliances",
+              "price": 21000,
+              "kind": "appliance",
+              "description": "Opens only after a negotiation.",
+              "artPath": "./location-art/dented-daves-products/dave-large-freezer.png",
+              "diet": 0,
+              "happiness": 0,
+              "slot": "freezer",
+              "capacity": 8,
+              "breakChance": 0.22
+            },
+            "availableWeek": 2,
+            "expiresWeek": 3,
+            "price": 13650,
+            "version": 1
+          },
+          {
+            "id": 5,
+            "item": {
+              "id": "best-laptop",
+              "name": "Forty Tabs Open Laptop",
+              "category": "Computers",
+              "price": 52000,
+              "kind": "appliance",
+              "description": "Portable enough to ignore your problems anywhere.",
+              "artPath": "./location-art/best-buyish-products/best-laptop.png",
+              "diet": 0,
+              "happiness": 4,
+              "slot": "computer",
+              "breakChance": 0.02
+            },
+            "availableWeek": 2,
+            "expiresWeek": 4,
+            "price": 33800,
+            "version": 1
+          }
+        ]
+      },
+      "week": 2,
+      "phase": "active",
+      "active": 1,
+      "seats": [
+        {
+          "id": 1,
+          "name": "Archive Cedar",
+          "home": "gated",
+          "location": "poutine",
+          "portrait": "cali",
+          "phase": "playing",
+          "cash": 412564,
+          "minutes": 3600,
+          "health": 100,
+          "happiness": 30,
+          "startedWeek": 2,
+          "nextPenalty": 0,
+          "target": {
+            "money": 60,
+            "comfort": 60,
+            "education": 12,
+            "career": 40
+          },
+          "job": "poutine:crew",
+          "hiredWeek": 1,
+          "version": 9,
+          "randomDraw": 1,
+          "inventory": {
+            "autoEat": true,
+            "nextId": 2,
+            "stock": [],
+            "appliances": [],
+            "spoiled": []
+          },
+          "housing": {
+            "rent": 130000,
+            "dueWeek": 4,
+            "arrears": 0,
+            "currentDebt": 0,
+            "deadline": null,
+            "wasEvicted": false,
+            "notices": []
+          },
+          "education": {
+            "levels": {}
+          },
+          "workHistory": [
+            {
+              "job": "poutine:crew",
+              "minutes": 480,
+              "week": 1,
+              "paid": 9000
+            }
+          ],
+          "bank": {
+            "savings": 0,
+            "holdings": {},
+            "loan": null,
+            "lastPreparedWeek": 2,
+            "notices": []
+          },
+          "retail": {
+            "gear": {},
+            "clothes": {
+              "threads-casual": [
+                5
+              ]
+            },
+            "books": [],
+            "weekly": {
+              "doses": {},
+              "alcoholDoses": 0,
+              "extraMeal": false,
+              "penalties": {},
+              "coffeeCups": 0,
+              "coffeeActions": 0,
+              "studyMinutesSaved": 0,
+              "newspaperRead": false,
+              "usedGear": []
+            },
+            "coffeeTolerance": 0,
+            "coffeeStreak": 0,
+            "lastPreparedWeek": 2,
+            "lastSettledWeek": 1
+          },
+          "transport": {
+            "demoBike": false,
+            "demoScooter": false,
+            "demoChauffeur": false,
+            "savedMode": "walk",
+            "activeDistance": 0,
+            "wearPreparedWeek": 2,
+            "renewalPreparedWeek": 2
+          },
+          "ledger": {
+            "purchases": 54500,
+            "fares": 0,
+            "wages": 0,
+            "minutesWorked": 0,
+            "meals": [],
+            "savingsInterest": 0,
+            "loanInterest": 0,
+            "weekendSpending": 7536
+          },
+          "pawn": {
+            "tickets": [],
+            "notices": []
+          },
+          "actionCarryover": 0,
+          "deliveryNotices": [],
+          "delivery": {
+            "phone": {
+              "itemId": "fewster-smart",
+              "active": true,
+              "dueWeek": 5,
+              "cracked": false,
+              "batteryDead": false,
+              "batteryDueWeek": null,
+              "copy": 1,
+              "paidPrice": 32000
+            },
+            "tips": {
+              "meals": 0,
+              "groceries": 0,
+              "snacks": 0
+            },
+            "zeroTipOrders": 0,
+            "packages": [
+              {
+                "id": 1,
+                "itemId": "wally-mini-fridge",
+                "dueWeek": 3,
+                "home": "gated",
+                "channel": "phone",
+                "total": 12900,
+                "paidPrice": 11400
+              },
+              {
+                "id": 2,
+                "itemId": "fewster-smart",
+                "dueWeek": 3,
+                "home": "gated",
+                "channel": "phone",
+                "total": 41600,
+                "paidPrice": 38400
+              }
+            ],
+            "nextPackageId": 3,
+            "hadService": true
+          },
+          "hiring": {
+            "pending": [
+              {
+                "job": "box-factory:folder",
+                "filedWeek": 1,
+                "filedVersion": 0,
+                "filedHireSerial": 0,
+                "channel": "computer",
+                "dueWeek": 3
+              }
+            ],
+            "offers": [],
+            "senior": [],
+            "officeResults": {},
+            "results": {
+              "box-factory:folder": {
+                "status": "Pending"
+              }
+            },
+            "watched": {},
+            "acceptedOnlineWeek": 0,
+            "lastReviewWeek": 2,
+            "lastAttendanceReviewWeek": 1
+          },
+          "recap": {
+            "purchases": 34400,
+            "fares": 0,
+            "wages": 9000,
+            "minutesWorked": 480,
+            "savingsInterest": 0,
+            "loanInterest": 0,
+            "week": 1,
+            "meals": 1,
+            "cash": 474600,
+            "health": 100,
+            "housing": {
+              "rentDue": 0,
+              "rentPaid": 0,
+              "evicted": false,
+              "arrears": 0,
+              "arrearsPaid": 0,
+              "prepaid": 0,
+              "leasePaid": 0
+            },
+            "bank": {
+              "loanPaid": 0,
+              "remainingDue": 0,
+              "message": ""
+            }
+          },
+          "eventNotices": [],
+          "weekend": {
+            "title": "The Pottery Workshop",
+            "detail": "You paid for a two-hour lesson. The instructor called your bowl a bold new interpretation of a spoon rest.",
+            "charge": 7536,
+            "remainingBudget": 87384
+          }
+        },
+        {
+          "id": 2,
+          "name": "Archive Maple",
+          "home": "gated",
+          "location": "dollar",
+          "portrait": "beanie",
+          "phase": "playing",
+          "cash": 502894,
+          "minutes": 3600,
+          "health": 100,
+          "happiness": 30,
+          "startedWeek": 2,
+          "nextPenalty": 0,
+          "target": {
+            "money": 60,
+            "comfort": 60,
+            "education": 12,
+            "career": 40
+          },
+          "job": "dollar:stock",
+          "hiredWeek": 1,
+          "version": 7,
+          "randomDraw": 0,
+          "housing": {
+            "rent": 130000,
+            "dueWeek": 4,
+            "arrears": 0,
+            "currentDebt": 0,
+            "deadline": null,
+            "wasEvicted": false,
+            "notices": []
+          },
+          "education": {
+            "levels": {}
+          },
+          "workHistory": [
+            {
+              "job": "dollar:stock",
+              "minutes": 480,
+              "week": 1,
+              "paid": 7200
+            }
+          ],
+          "bank": {
+            "savings": 0,
+            "holdings": {},
+            "loan": null,
+            "lastPreparedWeek": 2,
+            "notices": []
+          },
+          "retail": {
+            "gear": {},
+            "clothes": {
+              "threads-casual": [
+                5
+              ]
+            },
+            "books": [],
+            "weekly": {
+              "doses": {},
+              "alcoholDoses": 0,
+              "extraMeal": false,
+              "penalties": {},
+              "coffeeCups": 0,
+              "coffeeActions": 0,
+              "studyMinutesSaved": 0,
+              "newspaperRead": false,
+              "usedGear": []
+            },
+            "coffeeTolerance": 0,
+            "coffeeStreak": 0,
+            "lastPreparedWeek": 2,
+            "lastSettledWeek": 1
+          },
+          "transport": {
+            "demoBike": false,
+            "demoScooter": false,
+            "demoChauffeur": false,
+            "savedMode": "walk",
+            "activeDistance": 0,
+            "wearPreparedWeek": 2,
+            "renewalPreparedWeek": 2
+          },
+          "ledger": {
+            "purchases": 400,
+            "fares": 0,
+            "wages": 0,
+            "minutesWorked": 0,
+            "meals": [],
+            "savingsInterest": 0,
+            "loanInterest": 0,
+            "weekendSpending": 2006
+          },
+          "pawn": {
+            "tickets": [],
+            "notices": []
+          },
+          "actionCarryover": 0,
+          "deliveryNotices": [],
+          "hiring": {
+            "pending": [],
+            "offers": [],
+            "senior": [],
+            "officeResults": {},
+            "results": {},
+            "watched": {},
+            "acceptedOnlineWeek": 0,
+            "lastReviewWeek": 2,
+            "lastAttendanceReviewWeek": 1
+          },
+          "recap": {
+            "purchases": 1900,
+            "fares": 0,
+            "wages": 7200,
+            "minutesWorked": 480,
+            "savingsInterest": 0,
+            "loanInterest": 0,
+            "week": 1,
+            "meals": 1,
+            "cash": 505300,
+            "health": 100,
+            "housing": {
+              "rentDue": 0,
+              "rentPaid": 0,
+              "evicted": false,
+              "arrears": 0,
+              "arrearsPaid": 0,
+              "prepaid": 0,
+              "leasePaid": 0
+            },
+            "bank": {
+              "loanPaid": 0,
+              "remainingDue": 0,
+              "message": ""
+            }
+          },
+          "eventNotices": [],
+          "weekend": {
+            "title": "Sunday at the Flea Market",
+            "detail": "You haggled for an hour. The seller threw in a clock so you could see how long it took.",
+            "charge": 2006,
+            "remainingBudget": 99054
+          },
+          "pantry": [
+            {
+              "id": "dollar-beans",
+              "name": "Beans and Rocks",
+              "kind": "pantry",
+              "price": 400,
+              "diet": 0,
+              "happiness": 0
+            }
+          ]
+        }
+      ],
+      "town": {
+        "closed": [],
+        "news": null,
+        "warehouseClosed": false,
+        "events": {
+          "week": 2,
+          "market": null,
+          "roadScene": "clear",
+          "civic": null,
+          "warehouseClosed": false,
+          "warehouseClosedThisWeek": false,
+          "closed": [],
+          "news": null,
+          "briefing": null,
+          "publicEvent": null
+        },
+        "vacancy": {
+          "version": 3,
+          "available": false
+        },
+        "exchange": {
+          "week": 2,
+          "prices": {
+            "LEAK": 5645,
+            "TECH": 9413,
+            "FUL4": 4437,
+            "WAIT": 6691,
+            "WALY": 3513,
+            "BUYI": 4988,
+            "BULK": 2654
+          },
+          "previousPrices": {
+            "LEAK": 5500,
+            "TECH": 9500,
+            "FUL4": 4400,
+            "WAIT": 6800,
+            "WALY": 3500,
+            "BUYI": 5100,
+            "BULK": 2700
+          }
+        }
+      },
+      "winners": [],
+      "receipts": {
+        "1:archive-work-1": {
+          "key": "[[\"seat\",1],[\"type\",\"work\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Worked 8h and earned $90.00.",
+            "amount": 9000,
+            "exhausted": false
+          }
+        },
+        "1:archive-meal-1": {
+          "key": "[[\"item\",\"garden-poutine\"],[\"quoteVersion\",2],[\"seat\",1],[\"type\",\"buy\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Bought Garden Salad Poutine for $19.00. Eaten now.",
+            "amount": 1900
+          }
+        },
+        "1:archive-smart": {
+          "key": "[[\"itemId\",\"fewster-smart\"],[\"quoteVersion\",3],[\"seat\",1],[\"type\",\"buyPhone\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Bought Fewster Smart for $320.00.",
+            "amount": 32000,
+            "exhausted": false
+          }
+        },
+        "1:archive-application": {
+          "key": "[[\"channel\",\"computer\"],[\"job\",\"box-factory:folder\"],[\"quoteVersion\",4],[\"seat\",1],[\"type\",\"fileJobApplication\"],[\"vacancySerial\",0],[\"vacancyVersion\",0],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Applied for Box Folder. A decision takes one to three weeks.",
+            "amount": 500,
+            "hired": false,
+            "exhausted": false
+          }
+        },
+        "2:archive-hire-2": {
+          "key": "[[\"seat\",2],[\"type\",\"claimJob\"],[\"vacancyVersion\",1],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Hired as Stockroom Clerk.",
+            "hired": true,
+            "exhausted": false
+          }
+        },
+        "2:archive-work-2": {
+          "key": "[[\"seat\",2],[\"type\",\"work\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Worked 8h and earned $72.00.",
+            "amount": 7200,
+            "exhausted": false
+          }
+        },
+        "2:archive-meal-2": {
+          "key": "[[\"item\",\"garden-poutine\"],[\"quoteVersion\",3],[\"seat\",2],[\"type\",\"buy\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Bought Garden Salad Poutine for $19.00. Eaten now.",
+            "amount": 1900,
+            "exhausted": false
+          }
+        },
+        "1:archive-week-1": {
+          "key": "[[\"seat\",1],[\"type\",\"endWeek\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Week settled.",
+            "settled": true
+          }
+        },
+        "2:archive-week-1": {
+          "key": "[[\"seat\",2],[\"type\",\"endWeek\"],[\"week\",1]]",
+          "receipt": {
+            "ok": true,
+            "message": "Week settled.",
+            "settled": true
+          }
+        },
+        "1:archive-order-fridge": {
+          "key": "[[\"channel\",\"phone\"],[\"itemId\",\"wally-mini-fridge\"],[\"quoteVersion\",7],[\"seat\",1],[\"type\",\"orderPackage\"],[\"week\",2]]",
+          "receipt": {
+            "ok": true,
+            "message": "Ordered WallyCool Barely Cool Mini Fridge for Week 3.",
+            "amount": 12900,
+            "exhausted": false
+          }
+        },
+        "1:archive-order-spare": {
+          "key": "[[\"channel\",\"phone\"],[\"itemId\",\"fewster-smart\"],[\"quoteVersion\",8],[\"seat\",1],[\"type\",\"orderPackage\"],[\"week\",2]]",
+          "receipt": {
+            "ok": true,
+            "message": "Ordered Fewster Smart for Week 3.",
+            "amount": 41600,
+            "exhausted": false
+          }
+        },
+        "2:archive-pantry": {
+          "key": "[[\"item\",\"dollar-beans\"],[\"quoteVersion\",6],[\"seat\",2],[\"type\",\"buy\"],[\"week\",2]]",
+          "receipt": {
+            "ok": true,
+            "message": "Bought Beans and Rocks for $4.00. Stored in your pantry. Added 1 meal. Pantry space: 1/4.",
+            "amount": 400,
+            "exhausted": false
+          }
+        }
+      },
+      "hiringMarket": {
+        "week": 2,
+        "midLevel": {
+          "tavern:manager": 1,
+          "bank:manager": 1,
+          "south-market:manager": 1,
+          "techno:lead": 1,
+          "pizza:manager": 1,
+          "wally:assistant-manager": 1,
+          "leaky:maintenance": 1,
+          "warehouse:supervisor": 1,
+          "corner:manager": 1,
+          "threads:manager": 1,
+          "hospital:charge-nurse": 1,
+          "bulk:operations-manager": 1,
+          "bud:manager": 1,
+          "poutine:manager": 1,
+          "news:managing-editor": 1,
+          "casino:auditor": 1,
+          "tom:manager": 1,
+          "box-factory:plant-manager": 1,
+          "cracker-factory:chief-snacking": 1,
+          "bank:supervisor": 2,
+          "news:desk-editor": 2,
+          "techno:automation": 2,
+          "hospital:physician": 2,
+          "wally:manager": 2,
+          "leaky:cost-accountant": 2,
+          "warehouse:operations-manager": 2,
+          "tavern:assistant-manager": 2,
+          "pizza:assistant-manager": 2,
+          "bulk:general-manager": 2,
+          "leaky:finance-manager": 2,
+          "hospital:finance": 2,
+          "techno:platform": 2,
+          "warehouse:director": 2,
+          "bulk:depot-supervisor": 2,
+          "hospital:finance-manager": 2,
+          "techno:finance-manager": 2,
+          "leaky:engineer": 2,
+          "leaky:operator": 2
+        },
+        "starterOpen": []
+      },
+      "careerVersions": {
+        "poutine:crew": 1
+      },
+      "hireSerials": {
+        "dollar:stock": 1
+      },
+      "newsDesk": {
+        "employerTips": [],
+        "rivalTips": [],
+        "cases": [],
+        "nextCaseId": 1,
+        "lastPreparedWeek": 2
+      },
+      "emergencyOpenings": {},
+      "seniorReservations": {}
+    }
+  }
+}

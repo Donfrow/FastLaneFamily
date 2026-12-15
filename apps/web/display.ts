@@ -1,0 +1,205 @@
+import {announcePublicTravel,escape,mapMarkup,placePawns,publicClosureMarkup,publicNewsMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,updatePublicTravel,type BoardView} from './map-view.ts'
+import {action} from './ui-controls.ts'
+import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
+import './lan.css'
+
+type DisplaySnapshot = {code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;
+  seats:{id:number;name:string;presence:string}[]}
+const board = document.querySelector<HTMLElement>('#board')!
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+let snapshot:DisplaySnapshot|undefined
+let hostControls = false
+let pendingRejoins:PendingRejoin[] = []
+let approving:string|undefined
+let approvalStatus = ''
+let clockOffset = 0
+let stopped = false
+let polling = false
+let pollTimer:number|undefined
+let animationFrame:number|undefined
+let statusMessage:string|undefined
+let endDialog:HTMLDialogElement|undefined
+const exitLink = '<a class="tv-launch" data-exit-tv href="/lan?from=tv">Exit TV display</a>'
+
+function showStatus(message:string) {
+  if (statusMessage === message) return
+  statusMessage = message
+  endDialog?.close()
+  board.innerHTML = mapMarkup('city') + `<section class="room-banner"><p role="status">${escape(message)}</p>${exitLink}</section>`
+}
+
+function render(room:DisplaySnapshot) {
+  statusMessage = undefined
+  const {code,game:town,seats} = room
+  const winners = seats.filter(seat=>town?.winners.includes(seat.id)).map(seat=>escape(seat.name)).join(' and ')
+  const phase = room.endedByHost ? 'Game ended by host' :
+    town?.phase === 'over' ? (winners ? winners+' won' : 'Room closed') : publicWeekLabel(town)
+  const canEnd = hostControls && town && town.phase !== 'over'
+  const focused = document.activeElement
+  const focusedAction = focused instanceof HTMLButtonElement && board.contains(focused) ? focused.dataset.action : undefined
+  const exitFocused = focused?.matches('[data-exit-tv]')
+  if (!canEnd || snapshot?.code !== code) endDialog?.close()
+  const players = seats.map(seat=>{
+    const current = town?.seats.find(player=>player.id === seat.id)
+    const venue = publicVenueLabel(current)
+    return `<li data-seat="${seat.id}"><div><span class="public-seat-number">Seat ${seat.id}</span><strong>${escape(seat.name)}</strong>${publicSeatStatusMarkup(current,seat.presence)}
+      ${venue ? `<span data-public-location>${escape(venue)}</span>` : ''}
+      ${publicTravelMarkup(current)}</div></li>`
+  }).join('')
+  const requests = hostControls ? rejoinControls(pendingRejoins,Boolean(approving)) : ''
+  const status = hostControls && approvalStatus ? `<p class="tv-rejoin-status" role="status">${escape(approvalStatus)}</p>` : ''
+  board.innerHTML = mapMarkup('city',town ?? undefined,false,undefined,true) +
+    `<section class="room-banner" aria-label="TV room status"><div><span>TV display</span><h1>Room ${escape(code)}</h1></div>
+      <p>${phase} · ${seats.length}/${room.capacity} players</p>${publicClosureMarkup(town)}
+      <div class="tv-room-controls">${exitLink}${canEnd ? action('end-tv-game','End game') : ''}</div></section>` +
+    (players || requests || status ? `<section class="room-roster" aria-label="Players">${requests}${status}<ul>${players}</ul></section>` : '') +
+    publicNewsMarkup(town)
+  announcePublicTravel(board,room.endedByHost ? undefined : code,town)
+  if (focusedAction || exitFocused) {
+    const target = focusedAction && board.querySelector<HTMLElement>(`[data-action="${CSS.escape(focusedAction)}"]:not(:disabled)`)
+    const nextFocus = target || board.querySelector<HTMLElement>('[data-exit-tv]')
+    nextFocus?.focus({preventScroll:true})
+  }
+}
+
+board.addEventListener('click',event=>{
+  const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-action]') : null
+  if (!button || button.disabled) return
+  const room = snapshot
+  if (!hostControls || !room) return
+  if (button.dataset.action?.startsWith('approve:')) {
+    const request = pendingRejoins.find(({id})=>button.dataset.action === 'approve:'+id)
+    if (request && !approving) void approveRejoin(room,request)
+    return
+  }
+  if (button.dataset.action !== 'end-tv-game' || !room.game || room.game.phase === 'over' || endDialog?.open) return
+  const dialog = document.createElement('dialog')
+  endDialog = dialog
+  dialog.className = 'tv-end-dialog'
+  dialog.setAttribute('aria-labelledby','tv-end-title')
+  dialog.innerHTML = `<form method="dialog"><h2 id="tv-end-title">End game</h2>
+    <p>End the game in room ${escape(room.code)} for everyone? No winner will be declared.</p>
+    <p role="status" data-end-status></p>
+    <footer><button value="cancel" autofocus>Cancel</button><button type="submit" class="primary" value="end">End game for everyone</button></footer>
+  </form>`
+  dialog.addEventListener('close',()=>{
+    dialog.remove()
+    if (endDialog === dialog) endDialog = undefined
+    board.querySelector<HTMLButtonElement>('[data-action="end-tv-game"]')?.focus()
+  },{once:true})
+  dialog.addEventListener('submit',async event=>{
+    const confirm = event.submitter as HTMLButtonElement
+    if (confirm.value !== 'end') return
+    event.preventDefault()
+    confirm.disabled = true
+    const status = dialog.querySelector<HTMLElement>('[data-end-status]')!
+    status.textContent = ''
+    try {
+      const reply = await fetch('/api/host/end',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({code:room.code})})
+      if (!reply.ok) throw new Error((await reply.json()).error)
+      dialog.close()
+      clearTimeout(pollTimer)
+      await sync()
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : 'Could not end the game.'
+      confirm.disabled = false
+      confirm.focus()
+    }
+  })
+  document.body.append(dialog)
+  dialog.showModal()
+})
+
+async function approveRejoin(room:DisplaySnapshot,request:PendingRejoin) {
+  approving = request.id
+  approvalStatus = ''
+  render(room)
+  try {
+    const reply = await fetch('/api/host/approve',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code:room.code,requestId:request.id})})
+    if (!reply.ok) throw new Error((await reply.json()).error)
+    if (snapshot?.code === room.code && hostControls) {
+      pendingRejoins = pendingRejoins.filter(({id})=>id !== request.id)
+      approvalStatus = `Approved rejoin for ${request.name}.`
+    }
+  } catch (error) {
+    if (snapshot?.code === room.code && hostControls) {
+      approvalStatus = error instanceof Error ? error.message : 'Could not approve the rejoin request.'
+    }
+  } finally {
+    if (approving === request.id) approving = undefined
+    if (snapshot?.code === room.code && hostControls) render(snapshot)
+    clearTimeout(pollTimer)
+    void sync()
+  }
+}
+
+async function sync() {
+  if (stopped || polling) return
+  polling = true
+  try {
+    const reply = await fetch('/api/display',{cache:'no-store'})
+    if (stopped) return
+    if (!reply.ok) {
+      if (reply.status === 401 || reply.status === 403 || reply.status === 404 || reply.status === 410) {
+        snapshot = undefined
+        hostControls = false
+        pendingRejoins = []
+        approvalStatus = ''
+        announcePublicTravel(board,undefined,undefined)
+        showStatus('Open the TV display from the host controls.')
+      } else if (!snapshot) {
+        showStatus('Connecting to the host room…')
+      }
+      return
+    }
+    const {snapshot:next,hostControls:nextHostControls,pendingRejoins:requests} = await reply.json() as
+      {snapshot:DisplaySnapshot;hostControls:boolean;pendingRejoins?:PendingRejoin[]}
+    if (stopped) return
+    clockOffset = next.serverTime-Date.now()
+    const controlsChanged = hostControls !== nextHostControls
+    hostControls = nextHostControls
+    pendingRejoins = hostControls ? requests ?? [] : []
+    if (!hostControls || snapshot?.code !== next.code) approvalStatus = ''
+    if (controlsChanged || snapshot?.revision !== next.revision || snapshot?.code !== next.code) render(next)
+    snapshot = next
+  } catch {
+    if (!stopped && !snapshot) showStatus('Connecting to the host room…')
+  } finally {
+    polling = false
+    if (!stopped) pollTimer = window.setTimeout(sync,600)
+  }
+}
+
+function move() {
+  if (stopped) return
+  if (snapshot?.game) {
+    const now = Date.now()+clockOffset
+    placePawns(board,'city',snapshot.game,now,!motion.matches)
+    updatePublicTravel(board,snapshot.game,now)
+  }
+  animationFrame = window.requestAnimationFrame(move)
+}
+
+window.addEventListener('pagehide',()=>{
+  stopped = true
+  clearTimeout(pollTimer)
+  if (animationFrame !== undefined) cancelAnimationFrame(animationFrame)
+})
+window.addEventListener('pageshow',()=>{
+  if (!stopped) return
+  stopped = false
+  void sync()
+  move()
+})
+document.addEventListener('visibilitychange',()=>{
+  if (document.visibilityState !== 'visible' || stopped) return
+  clearTimeout(pollTimer)
+  void sync()
+})
+board.dataset.mode = 'lan'
+board.dataset.tvDisplay = ''
+board.innerHTML = mapMarkup('city')
+void sync()
+move()

@@ -1,0 +1,28 @@
+.map-destination-finder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.map-destination-finder :is(button, select) {
+  min-height: 38px;
+  padding: 3px 6px;
+  border: 2px outset #ad9464;
+  background: #252638;
+  color: #ffeab8;
+  white-space: nowrap;
+}
+
+.map-destination-finder select {
+  width: clamp(120px, 19vw, 185px);
+  text-overflow: ellipsis;
+}
+
+.map-destination-finder :is(button, select):not(:disabled):hover { background: #424b60; }
+
+@media (max-width: 720px) {
+  .map-destination-finder :is(button, select) { min-height: 34px; }
+}
+

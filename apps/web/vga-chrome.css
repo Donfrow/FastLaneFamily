@@ -1,0 +1,225 @@
+/* Shared chrome and control faces from the frozen VGA edition. */
+#board {
+  --vga-ink: #14162b;
+  --vga-panel: #222441;
+  --vga-frame: #8c93b8;
+  --vga-edge: #62698e;
+  --vga-text: #ffedce;
+  --vga-mint: #90e4c5;
+  --vga-amber: #ffd084;
+  border-color: var(--vga-ink);
+  background: repeating-linear-gradient(0deg, #15162d 0 3px, #171830 3px 4px);
+}
+
+#board .map-shell {
+  outline: 4px ridge #7c83aa;
+  box-shadow: 4px 4px #0c0d1f;
+}
+
+.destination:not(:hover, :focus-visible) > span:first-child { visibility: hidden; }
+.destination:is(:hover, :focus-visible) > span:first-child {
+  background: #28294b;
+  color: #fff2cf;
+}
+@media (hover: none) {
+  .destination:not(:focus-visible) > span:first-child { visibility: hidden; }
+}
+
+:is(.hud, .room-banner, .room-roster, .room-news, .room-status) {
+  border-color: var(--vga-frame);
+  background: var(--vga-panel);
+  color: var(--vga-text);
+  box-shadow: inset 1px 1px #62698e, 3px 4px #0c0d1f;
+}
+
+.hud :is(.who strong, .stats strong) { color: var(--vga-amber); }
+.hud .portrait-hud { border-color: #747d9e; background: #303451; }
+.room-roster li { border-top-color: var(--vga-edge); }
+
+.overlay:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick) {
+  --panel: var(--vga-panel);
+  --edge: #535980;
+  border-color: #9aa2c9;
+  color: var(--vga-text);
+  box-shadow: 4px 4px #11142c;
+}
+
+.overlay:is(.lobby, .room-entry, .gate, .confirm, .turn-management, .room-kick) > .panel-header {
+  border-color: #747aa4;
+  background: #393966;
+  color: var(--vga-amber);
+  box-shadow: inset 0 2px #6a6390;
+}
+
+:is(.lobby, .room-entry) .play-choices > div { background: #292d4a; border-color: #555d86; }
+:is(.lobby, .room-entry) .play-choices .play-choice { color: #f8edcf; }
+
+:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick) :is(button, select, input:not([type=radio], [type=checkbox])),
+:is(.camera, .map-destination-finder) :is(button, select),
+.hud button[data-action=recenter],
+:is(.lobby, .room-entry) .play-choices .play-choice {
+  border: 2px outset #68719a;
+  background: #303456;
+  color: #f8edcf;
+  font-family: "Courier New", monospace;
+}
+
+:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick) button.primary {
+  border-color: #a9e5d4;
+  background: var(--vga-mint);
+  color: #102d2b;
+  font-weight: 850;
+}
+
+:is(.lobby, .room-entry, .gate, .confirm, .transit) button:disabled,
+:is(.camera, .map-destination-finder) :is(button, select):disabled {
+  border-color: #535980;
+  background: #292d4a;
+  color: #bfc4da;
+  opacity: 1;
+}
+
+:is(.lobby, .room-entry, .gate, .confirm, .transit) button:enabled:hover,
+:is(.camera, .map-destination-finder) :is(button, select):enabled:hover,
+.hud button[data-action=recenter]:enabled:hover,
+:is(.lobby, .room-entry) .play-choice:hover { filter: brightness(1.12); }
+
+.map-end-actions button {
+  border: 2px outset #aa8862;
+  background: #39364e;
+  color: var(--vga-amber);
+  font: 850 13px "Courier New", monospace;
+}
+.map-end-actions button:enabled:hover { filter: brightness(1.12); }
+.map-end-actions button:disabled { border-color: #525a7b; color: #c6cce3; opacity: 1; }
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap) {
+  padding: 7px 9px 9px;
+  border-color: #737991 #393952 #393952 #a1a3bc;
+  border-style: solid;
+  border-radius: 5px;
+  background: linear-gradient(145deg, #55536e, #4b4b62 42%, #45455e);
+  color: var(--vga-text);
+  box-shadow: inset 1px 1px #a1a3bc, inset -2px -3px #484960, 3px 4px var(--vga-ink);
+  scrollbar-color: var(--vga-frame) #262a48;
+}
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap)::before {
+  display: block;
+  width: 42px;
+  height: 7px;
+  margin: 1px auto 8px;
+  border: 1px solid;
+  border-color: #303248 #595f79 #747992 #303248;
+  background: repeating-linear-gradient(90deg, #303248 0 3px, #53576e 3px 5px);
+  content: '';
+}
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap) > .panel-header {
+  border: 2px solid;
+  border-color: #25263f var(--vga-frame) #62698e #25263f;
+  background: #393966;
+  color: var(--vga-amber);
+  box-shadow: inset 0 2px #6a6390;
+}
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap) > .panel-header h2 {
+  font: 700 16px/1.2 "Courier New", monospace;
+  text-shadow: 2px 2px var(--vga-ink);
+}
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap) > .phone-content {
+  --edge: var(--vga-edge);
+  border: 2px solid;
+  border-color: #25263f var(--vga-frame) var(--vga-frame) #25263f;
+  border-top: 0;
+  background: #20233d;
+}
+
+.phone:where(:not(.current-stats, .delivery-store, .weekly-recap)) :is(.panel-header, .phone-content)
+  :where(button, select, input:not([type=radio], [type=checkbox])) {
+  border: 2px solid;
+  border-color: #8c93b8 #25263f #25263f #62698e;
+  background: #39364e;
+}
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap) button:enabled:hover { background: #4a4b66; }
+.phone:not(.current-stats, .delivery-store, .weekly-recap) :is(input[type=checkbox], input[type=radio]) { accent-color: #a9e6d0; }
+
+.phone[aria-label="Phone"] > .phone-content {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.phone[aria-label="Phone"] > .phone-content > :not(button) { grid-column: 1 / -1; }
+.phone[aria-label="Phone"] > .phone-content > button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 5px 4px;
+  border-color: #8c93b8 #30334e #30334e #62698e;
+  background: #393966;
+  color: #ffeab8;
+  box-shadow: inset 0 1px #6a6390, 2px 2px var(--vga-ink);
+  font: 700 13px/1.15 "Courier New", monospace;
+  overflow-wrap: anywhere;
+}
+.phone[aria-label="Phone"] > .phone-content > button:enabled:hover { background: #494976; }
+.phone[aria-label="Phone"] > .phone-content > button::before {
+  width: 24px;
+  height: 24px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(2px 2px 0 var(--vga-ink));
+  content: '';
+}
+.phone[aria-label="Phone"] [data-action=settings]::before {
+  background-image: linear-gradient(#ffe3a4,#ffe3a4), linear-gradient(#a9e6d0,#a9e6d0),
+    linear-gradient(#ffe3a4,#ffe3a4), repeating-linear-gradient(to bottom,#8c93b8 0 2px,transparent 2px 6px);
+  background-position: 6px 3px, 13px 9px, 8px 15px, 2px 5px;
+  background-size: 5px 6px, 5px 6px, 5px 6px, 20px 14px;
+}
+.phone[aria-label="Phone"] [data-action=phone-stats]::before {
+  background-image: linear-gradient(#edcb83,#edcb83), linear-gradient(#a9e6d0 2px,#60897e 2px),
+    linear-gradient(#a9e6d0 2px,#60897e 2px), linear-gradient(#a9e6d0 2px,#60897e 2px);
+  background-position: 2px 21px, 3px 14px, 10px 9px, 17px 3px;
+  background-size: 20px 2px, 4px 6px, 4px 11px, 4px 17px;
+}
+.phone[aria-label="Phone"] [data-action=housing]::before {
+  background: linear-gradient(#ffe3a4 45%, #bd905e 45%);
+  clip-path: polygon(1px 12px, 12px 3px, 23px 12px, 20px 12px, 20px 21px, 14px 21px,
+    14px 15px, 10px 15px, 10px 21px, 4px 21px, 4px 12px);
+}
+.phone[aria-label="Phone"] [data-action=travel-phone]::before {
+  background: linear-gradient(#ffe3a4 0 12px, #edcb83 12px 16px, #ad9464 16px);
+  clip-path: polygon(2px 20px, 2px 9px, 4px 9px, 4px 7px, 14px 7px, 14px 3px, 16px 3px,
+    16px 5px, 18px 5px, 18px 7px, 20px 7px, 20px 9px, 22px 9px, 22px 12px, 20px 12px,
+    20px 14px, 18px 14px, 18px 16px, 16px 16px, 16px 18px, 14px 18px, 14px 13px, 8px 13px, 8px 20px);
+}
+.phone[aria-label="Phone"] [data-action=new-game]::before {
+  background-image: linear-gradient(#ffe3a4,#ffe3a4), linear-gradient(#ffe3a4,#ffe3a4);
+  background-position: 10px 3px, 3px 10px;
+  background-size: 4px 18px, 18px 4px;
+}
+.phone[aria-label="Phone"] > .phone-content > button:not(:is([data-action=settings], [data-action=phone-stats],
+    [data-action=housing], [data-action=travel-phone], [data-action=new-game]))::before {
+  background-image: repeating-linear-gradient(#a9e6d0 0 2px, #60897e 2px 4px, transparent 4px 6px),
+    linear-gradient(#c6cce3, #8c93b8);
+  background-position: 7px 7px, 4px 2px;
+  background-size: 10px 12px, 16px 20px;
+}
+
+.phone:not(.current-stats, .delivery-store, .weekly-recap) button:enabled:active,
+.phone[aria-label="Phone"] > .phone-content > button:enabled:active {
+  border-color: #25263f #62698e #8c93b8 #30334e;
+  box-shadow: inset 1px 1px #25263f;
+}
+:is(.map-end-actions, .lobby, .room-entry, .gate, .confirm, .transit) button:enabled:active { border-style: inset; }
+
+@media (forced-colors: active) {
+  #board :is(button, select):focus-visible { outline-color: Highlight; }
+  .phone[aria-label="Phone"] > .phone-content > button::before {
+    background: ButtonText;
+    filter: none;
+  }
+}

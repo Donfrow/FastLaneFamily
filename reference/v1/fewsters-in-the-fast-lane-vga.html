@@ -1,0 +1,2782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fewsters in the Fast Lane · VGA Edition</title>
+<link rel="stylesheet" href="./fewsters-vga-tester.css?v=university-shortcut">
+<style>
+:root{color-scheme:dark;--ink:#101e29;--panel:#182a36;--edge:#314450;--text:#eef2ec;--muted:#aabac2;--mint:#a4efce;--amber:#efc273;font-family:"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#203744 0,transparent 60%),var(--ink);color:var(--text)}
+button,select{font:inherit}
+button,select{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{cursor:default}
+.shell{max-width:1540px;margin:auto;padding:18px 25px 15px}
+.mast{display:flex;justify-content:space-between;align-items:center;gap:20px;border-bottom:1px solid #41535b;padding-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:750}
+.brand-mark{width:29px;height:29px;display:grid;place-items:center;background:var(--mint);border-radius:4px;color:var(--ink);font-family:Georgia,serif;font-size:20px;font-weight:bold}
+.week{color:#d4e1e4;font-weight:700;font-size:13px}
+.week-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.state-toggle{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;white-space:nowrap}
+.state-toggle input{margin:0;accent-color:var(--mint)}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:18px;padding:13px 0 14px}
+h1,h2,p{margin:0}
+h1{font-family:Georgia,serif;font-size:clamp(33px,4vw,50px);line-height:.98;letter-spacing:-.045em;font-weight:700}
+.intro p{font-size:13px;color:var(--muted);margin-top:7px}
+.controls{display:flex;gap:12px}
+.controls label{display:grid;gap:4px;font-size:11px;font-weight:750;color:#c5d1d6}
+select{color:var(--text);background:#1c313e;border:1px solid #52636b;border-radius:5px;padding:6px 8px;font-size:12px;min-width:155px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 263px;gap:13px;align-items:stretch}
+.map-column{min-width:0;container-type:inline-size}
+.map-tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.map-tool{border:1px solid #4e646e;border-radius:4px;background:#213744;color:#e0ece8;padding:5px 8px;font-size:11px;font-weight:750}
+.map-tool:hover,.map-tool[aria-pressed=true]{background:#345751;color:#dcfff1;border-color:#679f8c}
+.map-tool:focus-visible{outline-offset:2px}
+.atlas{position:relative;height:calc(100cqw * 830 / 1500);margin:0;overflow:hidden;border-radius:8px;border:1px solid #9cae9e;background:#e5e6d4;scrollbar-color:#59736c #d1dcc9;scrollbar-width:thin}
+.atlas[data-zoomed=true]{overflow:auto;cursor:grab}
+.atlas[data-dragging=true]{cursor:grabbing;user-select:none}
+.map-world{position:relative;width:100%;aspect-ratio:1500/830;container-type:inline-size}
+.atlas[data-zoomed=true] .map-world{width:165%;min-width:1020px}
+#map{position:absolute;inset:0;width:100%;height:100%}
+.district{position:absolute;margin:0;color:#243e42;pointer-events:none;font-weight:900;letter-spacing:.11em;text-transform:uppercase;font-size:clamp(7px,1.25cqw,17px);left:var(--x);top:var(--y);white-space:nowrap;transform:translate(-50%,-50%)}
+.district::before{content:"";display:inline-block;width:.65em;height:.65em;margin-right:.55em;background:var(--tag);border-radius:2px;vertical-align:.06em}
+.stop{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:7.75%;min-height:6.2%;display:grid;grid-template-columns:23% minmax(0,1fr);align-items:center;gap:5%;padding:3px 4px;border:1px solid #687e70;border-radius:4px;box-shadow:0 2px #253b3a33;background:#f6f3de;color:#182f35;text-align:left;font-size:clamp(8px,1.07cqw,15px);line-height:1.08;font-weight:800;z-index:2}
+.stop canvas{width:100%;height:auto;image-rendering:pixelated}
+.stop span{min-width:0;overflow-wrap:anywhere}
+.stop[data-district=main]{grid-template-columns:22% minmax(0,1fr);gap:4%}
+.stop[data-district=west],.stop[data-district=retail]{width:7.4%}
+.stop[data-district=industry]{width:8.4%}
+.stop[data-district=campus]{width:4.7%}
+#stop-pawn,#stop-liquor{width:6.3%}
+#stop-bulk,#stop-bud{width:6.8%}
+#stop-warehouse{width:5.6%}
+.stop[data-compact]{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:1px;padding:2px;font-size:clamp(7px,.98cqw,14px)}
+.stop[data-compact] canvas{width:min(100%,clamp(13px,1.6cqw,24px))}
+.stop[data-compact] span{overflow-wrap:normal}
+@container (max-width:760px){
+  .atlas[data-zoomed=false] .stop[data-district=campus] canvas{display:block}
+  .atlas[data-zoomed=false] .stop[data-district=campus] span{display:none}
+}
+@container (max-width:620px){
+  .atlas[data-zoomed=false] .stop[data-compact]{padding:1px}
+  .atlas[data-zoomed=false] .stop[data-compact] canvas{display:block;width:min(100%,24px)}
+  .atlas[data-zoomed=false] .stop[data-compact] span{display:none}
+}
+.stop:hover,.stop:focus-visible{background:#fffaf0;z-index:4}
+.stop:focus-visible{outline-color:#194b65}
+.stop[data-type=park]{background:#e4efd3;border-color:#5d825e}
+.stop[data-home=true]{border-color:#815516;background:#ffefc7}
+.stop[data-selected=true]{outline:2px solid #057662;outline-offset:2px;background:#d8f6e3;z-index:3}
+.stop[data-blocked=true]{border-style:dashed;border-color:#923831;background:#f4ded0}
+.stop[data-current=true]::after,.stop[data-home=true]::after,.stop[data-blocked=true]::after{content:attr(data-marker);position:absolute;right:3px;top:-7px;border-radius:3px;background:#1a4754;color:white;font-size:clamp(7px,.75cqw,9px);font-weight:900;letter-spacing:.035em;padding:2px 4px;white-space:nowrap}
+.stop[data-home=true]::after{background:#7e4c09}
+.stop[data-current=true]:not([data-blocked=true])::after{background:#a51d2d;color:#fff9eb;border:1px solid #fff0d3;pointer-events:none}
+.stop[data-blocked=true]::after{background:#8b302b}
+#locations .stop .workplace-badge:not([hidden]){display:block;position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);padding:1px 3px;border:1px solid #ffe58a;background:#2d314c;color:#fff0ac;font:700 clamp(8px,1.2cqw,11px)/1.1 "Courier New",monospace;white-space:nowrap;pointer-events:none}
+body:has(:is(#handoff,#match-result)[open]) :is(#go-to-work,#go-to-fast-food,#go-home,#go-to-university,#locations .stop .workplace-badge){visibility:hidden}
+.panel{border:1px solid var(--edge);border-radius:8px;background:var(--panel);display:flex;min-width:0;flex-direction:column;padding:11px 12px;gap:7px}
+.eyebrow{color:#acc1c6;text-transform:uppercase;letter-spacing:.13em;font-size:10px;font-weight:850}
+.condition{display:flex;gap:8px;align-items:center;color:var(--amber);font-weight:800;font-size:12px;line-height:1.25;margin-top:4px}
+.condition::before{content:"";height:8px;width:8px;flex:none;border-radius:50%;background:currentColor}
+.subtext{font-size:12px;line-height:1.35;color:#b5c4c9;margin-top:4px}
+#diet-warning{color:var(--amber);margin-top:3px}
+body:has(#show-stat-info:not(:checked)) .stat-info{display:none}
+body:has(#show-action-times:not(:checked)) .action-time-info{display:none}
+.meter{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);padding:5px 0}
+#player-meter{grid-template-columns:minmax(0,1fr)}
+#player-meter:has(#happiness-meter[hidden]){display:none}
+.meter strong{display:block;font-size:19px;line-height:1.05;margin:3px 0;font-variant-numeric:tabular-nums}
+.meter .eyebrow{min-height:2.25em;display:flex;align-items:end;letter-spacing:.06em}
+.meter div+div{border-left:1px solid var(--edge);padding-left:6px}
+.mode-field{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;align-items:center}
+.mode-field select{min-width:0;width:100%}
+.activity{min-height:49px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;align-items:center;border:1px solid var(--edge);border-radius:5px;padding:4px 6px}
+.activity[data-moving=true]{background:#203d45}
+.activity canvas{width:32px;height:28px;image-rendering:pixelated}
+.activity-title{color:var(--mint);font-size:12px;font-weight:850}
+.activity .subtext{margin:0;font-size:11px}
+#pawn{position:absolute;left:0;top:0;width:clamp(23px,3.4cqw,35px);height:auto;transform:translate(-50%,-75%);image-rendering:pixelated;pointer-events:none;z-index:5;filter:drop-shadow(0 1px 2px #0b292b)}
+.destination h2{font-size:17px;line-height:1.13;margin:4px 0 5px}
+.path{font-size:11px;color:#c6d8de;line-height:1.35;min-height:2.7em;overflow-wrap:anywhere}
+#quote{font-size:12px;line-height:1.35;color:var(--mint);font-weight:700;margin:6px 0}
+#quote[data-blocked=true]{color:#ffad9d}
+.actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:auto}
+.actions .rest,.actions #relax,.actions #status,.venue-actions{grid-column:1/-1}
+.venue-actions:not([hidden]){display:grid;gap:5px}
+.venue-actions .subtext{margin:0}
+.recap{border-top:1px solid var(--edge);padding-top:6px;font-size:12px;line-height:1.35}
+.recap summary{cursor:pointer;color:var(--amber);font-weight:850}
+.recap p{margin:4px 0;color:var(--muted)}
+.recap dl{margin:5px 0 0}
+.recap dl div{display:grid;grid-template-columns:auto 1fr;gap:8px;padding:2px 0}
+.recap dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.shop-dialog{width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;color:var(--text);background:var(--panel);border:1px solid #678281;border-radius:8px;overflow:auto}
+.shop-dialog.has-shop-filters{width:min(920px,calc(100% - 24px))}
+.shop-dialog::backdrop{background:#101e29b8}
+.handoff-dialog{width:min(420px,calc(100% - 24px))}
+.handoff-dialog::backdrop{background:var(--ink)}
+.round-notices{padding-inline-start:20px;margin:12px 0;overflow-wrap:anywhere}
+.round-notices li+li{margin-top:7px}
+.banking-dialog section{border-top:1px solid var(--edge);margin-top:12px;padding-top:10px}
+.banking-dialog h3{margin:0 0 5px;font-size:14px;color:var(--mint)}
+.bank-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bank-controls[hidden]{display:none}
+.bank-controls input{width:100px;min-width:0;font:inherit;font-size:12px;color:var(--text);background:#1c313e;border:1px solid #52636b;border-radius:5px;padding:7px}
+.bank-stocks{margin-top:8px}
+.bank-stocks .shop-item p{margin:0}
+.bank-stocks .action{margin-top:0}
+.job-notice:empty{display:none}
+#job-notice,.job-application-history,#debug-jobs li,#auto-eat-preview{white-space:pre-line}
+.phone-panel,.housing-panel{display:grid;gap:5px}
+.phone-panel[hidden],.housing-panel[hidden]{display:none}
+#arrears-payment-form:not([hidden]){display:grid;gap:5px}
+#arrears-amount{width:100%;min-width:0}
+.phone-panel .state-toggle{white-space:normal}
+.phone-panel .state-toggle[hidden]{display:none}
+.phone-actions{display:flex;gap:6px;flex-wrap:wrap}
+.phone-actions[hidden]{display:none}
+.phone-jobs{padding-inline-start:16px;margin:0;overflow-wrap:anywhere}
+.settings-dialog{width:min(360px,calc(100% - 24px))}
+.settings-dialog .state-toggle+.state-toggle{margin-top:10px}
+.match-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0;margin:5px 0;list-style:none;font-size:12px}
+.match-scores li{padding:4px;border:1px solid var(--edge);border-radius:4px}
+.match-scores li[data-met=true]{color:var(--mint)}
+#debug-panel{grid-column:1/-1}
+#debug-panel>div{padding:6px 0;max-height:420px;overflow:auto}
+#debug-panel h3{font-size:13px;margin:8px 0 3px}
+#debug-panel ul:not(.match-scores){padding-inline-start:16px;margin:0}
+#debug-panel ul:not(.match-scores) li+li{margin-top:4px}
+.shop-dialog header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px}
+.shop-dialog h2{font-size:21px}
+.shop-dialog .action{padding-inline:10px}
+.shop-dialog .subtext{margin:8px 0}
+.shop-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.has-shop-filters .shop-body{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:14px;align-items:start}
+.has-shop-filters .shop-items{min-width:0}
+#shop-filters{position:sticky;top:0;max-height:min(52vh,440px);overflow:auto;scrollbar-gutter:stable;border:1px solid var(--edge);border-radius:5px;background:var(--panel)}
+#shop-filters ul{margin:0;padding:4px;list-style:none}
+#shop-filters li+li{margin-top:2px}
+.shop-filter{width:100%;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--text);padding:6px 7px;text-align:left;font-size:12px}
+.shop-filter:hover,.shop-filter[aria-pressed=true]{color:var(--mint);background:#203f43;border-color:#526e70}
+.shop-filter:focus-visible{outline-offset:-2px}
+.shop-item{display:flex;flex-direction:column;gap:5px;padding:9px;border:1px solid var(--edge);border-radius:5px}
+.shop-item h3{font-size:14px;margin:0;color:var(--mint)}
+.shop-item p{font-size:12px;line-height:1.4}
+.job-requirements{display:grid;gap:6px;margin:2px 0}
+.job-requirements h4{margin:0 0 2px;color:var(--amber);font-size:11px}
+.job-requirements section{border-top:1px solid var(--edge);padding-top:5px}
+.job-requirements p+p{margin-top:3px}
+.shop-item .item-effects{color:var(--mint)}
+.shop-item .item-storage{color:var(--muted)}
+.shop-item .item-price{font-weight:750}
+.shop-item .stock-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.shop-item .item-current{visibility:hidden;color:var(--amber)}
+.shop-item:hover .item-current,.shop-item:focus-within .item-current{visibility:visible}
+.shop-item:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.shop-item .action{margin-top:auto;align-self:start}
+#shop-status{min-height:1.35em;color:var(--amber)}
+@media(max-width:490px){.shop-items{grid-template-columns:1fr}}
+@media(max-width:650px){.has-shop-filters .shop-body{grid-template-columns:1fr}.has-shop-filters .shop-items{grid-template-columns:1fr}#shop-filters{position:static;max-height:180px}}
+.action{padding:8px 6px;border-radius:5px;border:1px solid transparent;background:var(--mint);font-weight:850;font-size:13px;color:#102d2b;min-height:36px}
+.action:disabled{background:#344854;color:#adbec6}
+.action.rest{background:#243948;border-color:#bd9659;color:#f4d7a2}
+.action.cancel{background:#243948;color:#e0ece8}
+.action:not(:disabled):hover{filter:brightness(1.12)}
+.mini-nav{display:grid;gap:4px}
+.mini-nav select{width:100%;min-width:0;padding:4px 6px}
+.minimap{aspect-ratio:3.15;position:relative;overflow:hidden;background:#e5e6d4;border:1px solid #70897e;border-radius:4px;cursor:crosshair}
+.minimap canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mini-stop{position:absolute;width:11px;height:11px;transform:translate(-50%,-50%);padding:0;border:1px solid #315056;border-radius:2px;background:#fcf2ca;z-index:1}
+.mini-stop:hover,.mini-stop:focus-visible,.mini-stop[data-selected=true]{background:#8fe7c1;outline:2px solid #16524c;outline-offset:0;z-index:2}
+.mini-stop[data-current=true]{background:#c72c42;border-color:#fff0d3}
+.mini-stop[data-blocked=true]{background:#b94d3e;border-color:#f2cbac}
+.mini-window{position:absolute;border:1px solid #09775e;background:#40af9216;pointer-events:none}
+.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#b8c8cc;font-size:11px;padding:8px 1px 0}
+.legend div{display:flex;gap:13px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.key{display:inline-block;width:17px;height:4px;border-radius:2px;background:#a3b4a2}
+.key.route{background:var(--mint)}.key.closed{background:repeating-linear-gradient(90deg,#ff9588 0 5px,transparent 5px 8px)}.key.home{background:repeating-linear-gradient(90deg,var(--amber) 0 3px,transparent 3px 6px)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:1050px){.shell{padding:12px 14px}.game{grid-template-columns:minmax(0,1fr) 215px}.panel{padding:11px;gap:9px}.intro{padding:10px 0}}
+@media(min-width:761px) and (max-height:800px){
+  .shell{padding-top:9px;padding-bottom:2px}
+  .mast{padding-bottom:6px}
+  .brand-mark{width:24px;height:24px;font-size:17px}
+  .intro{padding:7px 0 9px}
+  h1{font-size:38px}
+  .intro p{margin-top:4px}
+  .map-tools{margin-bottom:5px}
+  .panel{padding:8px 10px;gap:5px}
+  .path{max-height:2.7em;overflow:auto}
+  #quote{margin:4px 0}
+  .actions{gap:5px}
+  .action{min-height:30px;padding:5px}
+  .legend{padding-top:5px}
+}
+@media(max-width:760px){.intro{align-items:start;flex-direction:column;gap:10px}.controls{flex-wrap:wrap}.game{grid-template-columns:1fr}.atlas{width:100%;min-height:0}.atlas[data-zoomed=true]{min-height:240px}.panel{display:grid;grid-template-columns:1fr 1fr}.stop,.stop[data-district=main]{padding:2px}.atlas[data-zoomed=false] .stop canvas{display:none}.atlas[data-zoomed=false] .stop{grid-template-columns:1fr;white-space:normal}.legend{align-items:start;flex-direction:column}}
+@media(max-width:460px){.panel{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="./fewsters-vga-edition.css?v=building-contact-shadows">
+<link rel="stylesheet" href="./fewsters-road-protesters.css">
+<link rel="stylesheet" href="./fewsters-purchase-results.css">
+<link rel="stylesheet" href="./fewsters-location-actions.css?v=weekly-controls">
+<link rel="stylesheet" href="./fewsters-phone-menu.css">
+<link rel="stylesheet" href="./fewsters-repository-browser.css?v=employer-search">
+<link rel="stylesheet" href="./fewsters-job-offers.css?v=jobslurp-offers">
+<link rel="stylesheet" href="./fewsters-turn-start.css?v=chauffeur-notice">
+</head>
+<body>
+<main class="shell">
+  <header class="mast">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">F</span>Fewsters in the Fast Lane</div>
+    <div class="week-controls">
+      <button type="button" class="map-tool" id="open-job-offers" aria-controls="job-offers-dialog" hidden aria-haspopup="dialog">Job Offers</button>
+      <div class="week" id="week">Week 1</div>
+    </div>
+  </header>
+  <section class="intro" aria-label="Town map">
+    <div><h1 id="board-title">Town map</h1><p id="board-help">Choose a district or select a venue for travel and actions.</p></div>
+  </section>
+  <div class="game">
+    <div class="map-column">
+      <nav class="map-tools" aria-label="Map view" id="map-tools">
+        <button type="button" class="map-tool" id="overview" aria-pressed="true">Overview</button>
+        <button type="button" class="map-tool" id="focus-player">Current Location</button>
+        <select id="vga-district-view" aria-label="Map district"><option value="city" disabled>Choose district…</option></select>
+        <button type="button" class="map-tool" id="vga-open-venue" hidden>Venue actions</button>
+      </nav>
+      <p class="subtext" id="rent-due-notice" role="status" hidden></p>
+      <figure class="atlas" id="atlas" data-zoomed="false" data-dragging="false" aria-label="Town board with 31 locations in six districts" aria-describedby="pan-instructions" tabindex="0">
+        <span class="sr-only" id="pan-instructions">In a closer view, scroll, drag the background, or use arrow keys while the board has focus.</span>
+        <div class="vga-atlas-stage">
+          <div class="vga-background-viewport" aria-hidden="true">
+            <div id="vga-district-background" hidden></div>
+          </div>
+          <div class="map-world" id="map-world">
+            <canvas id="map" aria-hidden="true"></canvas>
+            <div id="district-labels" aria-hidden="true"></div>
+            <div id="locations" aria-label="Destinations"></div>
+            <canvas id="pawn" width="64" height="40" aria-hidden="true"></canvas>
+          </div>
+          <div id="map-week-controls" hidden>
+            <div class="map-status">
+              <span id="map-week"></span>
+              <span class="phone-cash" id="cash" hidden></span>
+            </div>
+            <div class="map-shortcuts">
+              <button type="button" class="map-shortcut" id="go-to-work" aria-label="Go to work" hidden><span class="map-work-icon" aria-hidden="true"></span></button>
+              <button type="button" class="map-shortcut" id="go-to-fast-food" aria-label="Fast Food" hidden><span class="map-food-icon" aria-hidden="true"></span></button>
+              <button type="button" class="map-shortcut" id="go-home" aria-label="Go home" hidden><span class="map-home-icon" aria-hidden="true"></span></button>
+              <button type="button" class="map-shortcut" id="go-to-university" aria-label="Go to Bovine University" title="Go to Bovine University" hidden><span class="map-university-icon" aria-hidden="true"></span></button>
+              <button type="button" class="phone-launcher" id="open-phone" aria-label="Open phone" aria-haspopup="dialog" aria-controls="game-phone" disabled><span aria-hidden="true"></span></button>
+              <button type="button" id="map-city" aria-label="Show City Map" title="Show City Map" aria-pressed="false"><span aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="map-clocks">
+          <div id="map-player">
+            <span id="map-player-portrait"></span>
+            <span id="map-player-name"></span>
+          </div>
+          <div class="map-clock hours-clock">
+            <label for="hours-progress" class="eyebrow">Time</label>
+            <progress id="hours-progress" max="120" value="0"></progress>
+          </div>
+          <div class="map-clock" id="map-health">
+            <label for="health-progress" class="eyebrow">Health</label>
+            <progress id="health-progress" max="100" value="100"></progress>
+          </div>
+        </div>
+      </figure>
+    </div>
+    <aside class="panel" aria-label="Travel and week controls">
+      <div class="sidebar-head">
+        <div class="meter" id="player-meter">
+          <div id="happiness-meter"><p class="eyebrow">Happiness</p><strong id="happiness">50</strong></div>
+        </div>
+        <section class="activity" aria-label="Active player" id="activity">
+          <div class="activity-portrait">
+            <canvas id="activity-icon" width="64" height="40" role="img" aria-label="Player portrait"></canvas>
+            <img id="activity-photo" class="vga-player-bust" width="192" height="128" alt="" aria-hidden="true" hidden>
+          </div>
+          <div><p class="activity-title" id="activity-title"></p><p class="subtext" id="activity-detail"></p><p class="subtext" id="activity-outfit" hidden></p></div>
+        </section>
+        <section class="win-targets" id="win-targets" aria-labelledby="win-targets-title" hidden>
+          <h2 class="eyebrow" id="win-targets-title">Win Targets</h2>
+          <ul id="win-target-bars"></ul>
+        </section>
+      </div>
+      <div class="sidebar-main" tabindex="0" aria-label="Game information">
+      <section id="road-closure" aria-label="Road closure" hidden><p class="condition" id="condition"></p><p class="subtext" id="event-info"></p></section>
+      <p class="subtext job-notice" id="turn-notice" role="status"></p>
+      <p class="subtext" id="market-notice" aria-live="polite" hidden></p>
+      <section class="housing-panel" id="housing-panel" aria-label="Housing">
+        <p class="subtext" id="housing-status"></p>
+        <form id="arrears-payment-form" hidden>
+          <label class="subtext" for="arrears-amount">Payment amount (optional)</label>
+          <input type="number" id="arrears-amount" min="0.01" step="0.01" inputmode="decimal" autocomplete="off">
+          <button type="submit" class="action cancel" id="pay-arrears">Pay arrears</button>
+        </form>
+      </section>
+      <div class="subtext"><p id="meal-status"></p><p id="auto-eat-preview" hidden></p><p id="diet-warning" hidden></p></div>
+      <section class="vga-employment" id="vga-employment" aria-labelledby="vga-employment-title" hidden>
+        <h2 class="eyebrow" id="vga-employment-title">Employer &amp; base wage</h2>
+        <p class="subtext" id="vga-no-employer">Unemployed</p>
+        <ul id="vga-positions" hidden></ul>
+      </section>
+      <section class="mini-nav" aria-label="Minimap destinations">
+        <label class="eyebrow" for="mini-destination">Minimap · go directly to a stop</label>
+        <select id="mini-destination"><option value="">Find a destination…</option></select>
+        <div class="minimap" id="minimap"><canvas id="mini-network" width="360" height="114" aria-hidden="true"></canvas><canvas id="mini-pawn" width="64" height="40" aria-hidden="true" hidden></canvas><div class="mini-window" id="mini-window" aria-hidden="true"></div></div>
+      </section>
+      <section class="destination" aria-label="Selected destination">
+        <p class="eyebrow" id="position"></p><h2 id="destination"></h2><p class="path" id="path"></p><p id="quote"></p>
+      </section>
+      <div class="actions">
+        <button type="button" class="action" id="travel" hidden>Travel</button>
+        <button type="button" class="action cancel" id="cancel-trip" hidden>Cancel</button>
+        <button type="button" class="action" id="relax" hidden>Relax</button>
+        <div class="venue-actions" role="group" aria-label="Venue actions" id="venue-actions" hidden>
+          <button type="button" class="action" id="work" hidden>Work</button>
+          <p class="subtext" id="takeout-label" hidden></p>
+          <button type="button" class="action" id="takeout" aria-describedby="takeout-label" hidden>Eat now</button>
+          <button type="button" class="action cancel" id="takeout-store" aria-describedby="takeout-label" hidden>Save for later</button>
+          <p class="subtext" id="takeout-storage-info" hidden></p>
+          <label for="grocery-pack" class="eyebrow" id="grocery-label" hidden>Grocery pack</label>
+          <select id="grocery-pack" hidden></select>
+          <p class="subtext" id="grocery-storage-info" hidden></p>
+          <button type="button" class="action" id="groceries" hidden>Buy groceries</button>
+          <button type="button" class="action" id="eat" hidden>Consume</button>
+          <button type="button" class="action" id="eat-garbage" hidden></button>
+          <button type="button" class="action cancel" id="banking" aria-haspopup="dialog" aria-controls="bank-dialog" hidden>Banking</button>
+          <button type="button" class="action cancel" id="banking-brokerage" aria-haspopup="dialog" aria-controls="bank-dialog" hidden>Online Brokerage</button>
+          <button type="button" class="action cancel" id="browse-shop" hidden></button>
+        </div>
+        <p class="subtext" id="status" role="status" aria-live="polite"></p>
+      </div>
+      <p class="subtext job-notice" id="job-notice" aria-live="polite"></p>
+      <details class="recap" id="debug-panel" hidden>
+        <summary>Debug details</summary>
+        <div tabindex="0" aria-label="Debug diagnostics">
+          <h3>Scores and targets</h3>
+          <ul class="match-scores" id="debug-scores"></ul>
+          <ul class="subtext" id="debug-score-details"></ul>
+          <h3>Work experience</h3>
+          <p class="subtext" id="debug-president-progress"></p>
+          <p class="subtext" id="debug-experience-weights"></p>
+          <ul class="subtext" id="debug-experience"></ul>
+          <h3>Education credits</h3>
+          <p class="subtext" id="debug-education"></p>
+          <h3>Event odds and conditions</h3>
+          <ul class="subtext" id="debug-odds"></ul>
+          <h3>Job vacancies and your qualifications</h3>
+          <ul class="subtext" id="debug-jobs"></ul>
+        </div>
+      </details>
+      <details class="recap" id="recap" hidden>
+        <summary id="recap-title"></summary>
+        <p id="recap-location"></p>
+        <dl id="recap-rows"></dl>
+        <p id="recap-next"></p>
+      </details>
+      </div>
+      <div class="sidebar-footer"><button type="button" class="action rest" id="rest">End Week</button></div>
+    </aside>
+  </div>
+  <footer class="legend" aria-label="Map legend"><div><span><i class="key"></i> Open road</span><span><i class="key route"></i> Proposed route</span><span><i class="key closed"></i> Closure</span><span><i class="key home"></i> Home access</span></div></footer>
+</main>
+<dialog class="shop-dialog location-window" id="shop-dialog" aria-labelledby="shop-title" data-map-interactive>
+  <header class="location-window-header">
+    <h2 id="shop-title"></h2>
+    <p class="location-cash" id="shop-cash" hidden></p>
+    <form method="dialog"><button type="submit" class="action cancel location-close" aria-label="Close location" autofocus>&times;</button></form>
+  </header>
+  <div id="bank-stock-ticker" hidden>
+    <div class="bank-ticker-window" id="bank-stock-ticker-quotes" role="region" aria-label="Share prices and changes since last week" tabindex="0">
+      <div class="bank-ticker-track">
+        <ul></ul>
+        <ul aria-hidden="true"></ul>
+      </div>
+    </div>
+    <button type="button" id="bank-ticker-toggle" aria-controls="bank-stock-ticker-quotes bank-holdings-quotes" aria-label="Pause stock ticker">Pause</button>
+    <div id="bank-holdings-ticker" hidden>
+      <span class="bank-ticker-label" id="bank-holdings-label">Your holdings</span>
+      <div class="bank-ticker-window" id="bank-holdings-quotes" role="region" aria-labelledby="bank-holdings-label" tabindex="0">
+        <div class="bank-ticker-track">
+          <ul></ul>
+          <ul aria-hidden="true"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="location-content">
+    <div class="shop-main">
+      <div class="location-scene-frame" hidden>
+        <div class="location-scene-art">
+          <img class="location-scenery" alt="">
+          <button type="button" class="location-scene-prop" id="shop-home-computer" data-home-prop="computer"
+            aria-label="Use computer" aria-controls="shop-inspector" aria-expanded="false" hidden><img alt=""></button>
+          <img class="location-scene-prop" data-home-prop="books" alt="" hidden>
+          <img class="location-scene-prop" data-home-prop="tv" alt="" hidden>
+        </div>
+      </div>
+      <div id="shop-catalog" role="region" aria-label="Venue details" tabindex="0">
+        <div id="repository-job-page" hidden>
+          <div class="repository-browser-address"><span class="repository-browser-icon" aria-hidden="true"></span><span class="repository-address-value">https://www.jobslurp.com</span></div>
+          <div class="repository-job-page-heading">
+            <h3>JobSlurp</h3>
+            <div class="repository-employer-filter">
+              <label for="repository-job-employer">Employer</label>
+              <select id="repository-job-employer" aria-controls="shop-items"></select>
+            </div>
+            <button type="button" id="repository-job-back" aria-controls="shop-items" hidden>Back to jobs</button>
+          </div>
+        </div>
+        <div id="home-delivery-page" hidden>
+          <div class="repository-job-page-heading"><h3 id="home-delivery-title" tabindex="-1">Order Goods</h3></div>
+        </div>
+        <section id="office-record" hidden></section>
+        <section id="office-education-record" hidden></section>
+        <p class="subtext" id="shop-context"></p>
+        <div id="shop-rent-controls" hidden>
+          <p class="subtext" id="shop-home-rent"><span id="shop-rent-week"></span></p>
+          <button type="button" class="action" id="shop-pay-rent" aria-controls="shop-inspector">Pay Rent</button>
+        </div>
+        <p class="subtext" id="club-costume-control" hidden><label for="club-costume">Costume for work</label> <select id="club-costume"></select></p>
+        <p class="subtext" id="club-role-control" hidden><label for="club-role">Shift</label> <select id="club-role"></select></p>
+        <p class="subtext" id="club-work-block" hidden></p>
+        <p class="subtext" id="job-weighting" hidden>The latest 80 hours worked count in full. The next 80 count half, and earlier hours count a quarter. Related jobs at other employers earn half of that credit.</p>
+        <p class="subtext" id="shop-status" role="status" tabindex="-1"></p>
+        <button type="button" class="action cancel" id="shop-job-offers" aria-haspopup="dialog" aria-controls="repository-job-offers" hidden>Applications</button>
+        <div class="shop-items" id="shop-items"></div>
+      </div>
+      <div class="repository-browser-popup" id="repository-application-receipt" hidden>
+        <div role="dialog" aria-label="JobSlurp" aria-describedby="repository-application-message">
+          <p id="repository-application-message">Application received. A decision will be made in 1-3 weeks.</p>
+          <button type="button" class="action" id="repository-application-ok">OK</button>
+        </div>
+      </div>
+      <div class="repository-browser-popup" id="repository-job-offers" hidden>
+        <div role="dialog" aria-labelledby="repository-job-offers-title">
+          <header>
+            <h3 id="repository-job-offers-title">Applications</h3>
+            <button type="button" class="action cancel" id="close-repository-job-offers">Close</button>
+          </header>
+          <p class="subtext"></p>
+          <p class="subtext job-notice" role="status"></p>
+          <ul id="repository-job-offer-list" aria-label="Online job applications"></ul>
+        </div>
+      </div>
+    </div>
+    <aside id="shop-rail" aria-label="Venue actions and filters" tabindex="0">
+      <div id="office-tools" role="group" aria-label="Employment Office views" hidden>
+        <button type="button" class="action cancel" id="office-jobs" aria-controls="shop-catalog" aria-pressed="true">Jobs</button>
+        <button type="button" class="action cancel" id="office-education" aria-label="My Education" aria-controls="shop-catalog" aria-pressed="false"><span class="office-control-full">My Education</span><span class="office-control-short" aria-hidden="true">Education</span></button>
+        <label class="state-toggle" id="office-hint-control"><input type="checkbox" id="office-hints" aria-label="Show job hints" autocomplete="off"><span class="office-control-full">Show job hints</span><span class="office-control-short" aria-hidden="true">Hints</span></label>
+      </div>
+      <div class="shop-tools" role="group" aria-label="Venue actions">
+        <button type="button" class="action cancel" id="shop-apply" hidden>Apply for jobs</button>
+        <button type="button" class="action cancel" id="shop-delivery" hidden>Order goods</button>
+        <button type="button" class="action cancel" id="shop-banking" aria-haspopup="dialog" aria-controls="bank-dialog" hidden>Banking</button>
+        <button type="button" class="action cancel" id="shop-banking-brokerage" aria-haspopup="dialog" aria-controls="bank-dialog" hidden>Online Brokerage</button>
+        <nav id="home-computer-nav" aria-label="Computer websites" hidden>
+          <button type="button" class="action cancel" data-home-computer-page="online" aria-controls="shop-catalog">Online Job Search</button>
+          <button type="button" class="action cancel" data-home-computer-page="delivery" aria-controls="shop-catalog">Order Goods</button>
+          <button type="button" class="action cancel" data-home-computer-page="payments" aria-controls="shop-catalog">Online Payments</button>
+          <button type="button" class="action cancel" data-home-computer-page="accounts" aria-controls="shop-catalog">Savings, Loans &amp; Stocks</button>
+        </nav>
+        <button type="button" class="action cancel" id="shop-venue" hidden>Back to location</button>
+      </div>
+      <nav id="shop-filters" aria-labelledby="shop-filter-title" hidden>
+        <h3 id="shop-filter-title" class="eyebrow"></h3>
+        <select id="office-job-tier" aria-label="Job level" aria-controls="shop-items" autocomplete="off" hidden>
+          <option value="all">All levels</option>
+        </select>
+        <select id="library-book-category" aria-labelledby="shop-filter-title" aria-controls="shop-items" hidden></select>
+        <ul id="shop-filter-list"></ul>
+      </nav>
+    </aside>
+    <div id="shop-location-actions" role="group" aria-label="Activities at this location">
+      <div class="shop-purchase-feedback" id="shop-purchase-feedback" hidden>
+        <p id="shop-purchase-message" role="status" aria-atomic="true"></p>
+        <p id="shop-purchase-quip" class="shop-purchase-quip" hidden></p>
+      </div>
+      <label id="office-work-role-control" hidden>Shift <select id="office-work-role"></select></label>
+      <button type="button" class="action" id="shop-eat-garbage" hidden></button>
+      <div class="location-work-row" hidden>
+        <button type="button" class="action" id="shop-work" hidden>Work</button>
+        <button type="button" class="action" id="shop-work-week" aria-label="Work For Week" title="Work For Week" hidden><span class="work-week-icon" aria-hidden="true"></span></button>
+      </div>
+      <button type="button" class="action" id="shop-pay-club-cover" hidden>Pay cover</button>
+      <div class="location-relax-row" hidden>
+        <button type="button" class="action" id="shop-relax" hidden>Relax</button>
+        <button type="button" class="action" id="shop-full-relax" aria-label="Relax for the rest of the week" hidden><span class="work-week-icon" aria-hidden="true"></span></button>
+      </div>
+      <button type="button" class="action" id="shop-belongings" aria-controls="shop-catalog" hidden>My Belongings</button>
+    </div>
+  </div>
+  <div class="location-player-rail">
+    <canvas class="location-player-portrait" width="64" height="40" role="img" aria-label="Player portrait"></canvas>
+    <div class="location-belongings-portrait" role="img" hidden></div>
+    <div class="location-portrait-scene" data-portrait-scene="employment" hidden>
+      <img class="location-portrait-background" src="./location-art/employment-office-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="employment" src="./location-art/employment-office-clerk.png"
+        width="192" height="128" alt="Employment Office clerk with glasses and a rust-colored cardigan" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="employment" src="./location-art/employment-office-clerk-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="pawn" hidden>
+      <img class="location-portrait-background" src="./location-art/pawn-again-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="pawn" src="./location-art/pawn-again-employee.png"
+        width="192" height="128" alt="Pawn Again clerk with short silver hair, oval glasses, and a plum cardigan" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="pawn" src="./location-art/pawn-again-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="dollar" hidden>
+      <img class="location-portrait-background" src="./location-art/dollarish-checkout-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="dollar" src="./location-art/dollarish-cashier.png"
+        width="192" height="128" alt="Dollarish cashier with wavy auburn hair, a pale blue shirt, and a teal work vest" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="dollar" src="./location-art/dollarish-cashier-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="liquor" hidden>
+      <img class="location-portrait-background" src="./location-art/hops-and-scotch-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="liquor" src="./location-art/hops-and-scotch-shopkeeper.png"
+        width="192" height="128" alt="Hops and Scotch shopkeeper with a gray mustache, a russet waistcoat, and a dark apron" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="liquor" src="./location-art/hops-and-scotch-shopkeeper-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="corner" hidden>
+      <img class="location-portrait-background" src="./location-art/corner-stop-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="corner" src="./location-art/corner-stop-employee-layer.png"
+        width="1536" height="1024" alt="Smiling Corner Stop clerk in a green cardigan" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="corner" src="./location-art/corner-stop-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="poutine" hidden>
+      <img class="location-portrait-background" src="./location-art/poutine-palace-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="poutine" src="./location-art/poutine-palace-employee-layer.png"
+        width="1536" height="1024" alt="Teenage Poutine Palace cashier with acne, a red visor, and an apron" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="poutine" src="./location-art/poutine-palace-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="tom" hidden>
+      <img class="location-portrait-background" src="./location-art/tom-hurtins-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="tom" src="./location-art/tom-hurtins-employee.png"
+        width="1536" height="1024" alt="Young Indian clerk in a plain burgundy apron at the drip coffee counter" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="tom" src="./location-art/tom-hurtins-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="pizza" hidden>
+      <img class="location-portrait-background" src="./location-art/high-ground-coffee-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="pizza" src="./location-art/high-ground-coffee-employee-layer.png"
+        width="1536" height="1024" alt="Bearded High Ground Coffee barista wearing a plain olive shirt and looking straight ahead" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="pizza" src="./location-art/high-ground-coffee-employee-talking.png?v=aligned-mouth"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="tavern" hidden>
+      <img class="location-portrait-background" src="./location-art/bjs-tavern-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="tavern" src="./location-art/bjs-tavern-employee-layer.png"
+        width="1536" height="1024" alt="Friendly bartender with short salt-and-pepper curls and a teal shirt" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="tavern" src="./location-art/bjs-tavern-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="library" hidden>
+      <img class="location-portrait-background" src="./location-art/library-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="library" src="./location-art/library-librarian.png"
+        width="192" height="128" alt="Librarian at the Magic Bullet Book Repository" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="library" src="./location-art/library-librarian-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="uni" hidden>
+      <img class="location-portrait-background" src="./location-art/bovine-university-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="uni" src="./location-art/bovine-university-professor.png?v=vga-portrait-2"
+        width="192" height="128" alt="Bovine University professor with tousled silver hair" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="uni" src="./location-art/bovine-university-professor-talking.png?v=vga-portrait-2"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="techno" hidden>
+      <img class="location-portrait-background" src="./location-art/techno-bros-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="techno" src="./location-art/techno-bros-receptionist.png?v=vga-portrait-3"
+        width="192" height="128" alt="Blonde Techno Bros receptionist in a navy blazer" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="techno" src="./location-art/techno-bros-receptionist-talking.png?v=vga-portrait-3"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="leaky" hidden>
+      <img class="location-portrait-background" src="./location-art/leaky-background.png"
+           alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="leaky" src="./location-art/leaky-employee.png"
+           alt="Leaky Valve shift supervisor in an amber hard hat" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="leaky" src="./location-art/leaky-employee-talking.png?v=mouth-redraw"
+           alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="box-factory" hidden>
+      <img class="location-portrait-background" src="./location-art/box-factory-background.png"
+           alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="box-factory" src="./location-art/box-factory-employee-v2.png"
+           alt="Box Factory supervisor in a burgundy work shirt" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="box-factory" src="./location-art/box-factory-employee-talking-v2.png?v=mouth-redraw"
+           alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="cracker-factory" hidden>
+      <img class="location-portrait-background" src="./location-art/cracker-factory-background.png"
+           alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="cracker-factory" src="./location-art/cracker-factory-employee.png"
+           alt="Cracker Factory line lead in a cream baker’s cap" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="cracker-factory" src="./location-art/cracker-factory-employee-talking.png?v=mouth-redraw"
+           alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="hernias-lumber" hidden>
+      <img class="location-portrait-background" src="./location-art/hernias-lumber-background.png"
+           alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="hernias-lumber" src="./location-art/hernias-lumber-employee-v2.png"
+           alt="Smiling lumber yard foreman in a green cap and wire-rim glasses" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="hernias-lumber" src="./location-art/hernias-lumber-employee-talking-v2.png?v=mouth-redraw"
+           alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="warehouse" hidden>
+      <img class="location-portrait-background" src="./location-art/warehouse-background.png"
+           alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="warehouse" src="./location-art/warehouse-employee-v2.png"
+           alt="Fulfillment Centre dispatch lead in a navy vest" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="warehouse" src="./location-art/warehouse-employee-talking-v2.png?v=mouth-redraw"
+           alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="hospital" hidden>
+      <img class="location-portrait-background" src="./location-art/hospital-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="hospital" src="./location-art/hospital-employee.png"
+        width="192" height="128" alt="Please Wait General clinician in light blue scrubs" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="hospital" src="./location-art/hospital-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="casino" hidden>
+      <img class="location-portrait-background" src="./location-art/casino-cage-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="casino" src="./location-art/casino-employee-forward.png"
+        width="192" height="128" alt="Lucky Strike cage attendant in a plum evening jacket" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="casino" src="./location-art/casino-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="bank" hidden>
+      <img class="location-portrait-background" src="./location-art/trustydollars-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="bank" src="./location-art/trustydollars-employee.png"
+        width="192" height="128" alt="Trusty Dollars Bank teller" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="bank" src="./location-art/trustydollars-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="news" hidden>
+      <img class="location-portrait-background" src="./location-art/cbc-news-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="news" src="./location-art/cbc-news-employee.png"
+        width="192" height="128" alt="CBC News anchor" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="news" src="./location-art/cbc-news-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="bare" hidden>
+      <img class="location-portrait-background" src="./location-art/bare-necessities-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="bare" src="./location-art/bare-necessities-employee.png"
+        width="192" height="128" alt="Bare Necessities host in a cream evening jacket" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="bare" src="./location-art/bare-necessities-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="threads" hidden>
+      <img class="location-portrait-background" src="./location-art/threads-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="threads" src="./location-art/threads-employee.png"
+        width="192" height="128" alt="Preppy Threads clothing store stylist" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="threads" src="./location-art/threads-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="cinema" hidden>
+      <img class="location-portrait-background" src="./location-art/cinemeh-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="cinema" src="./location-art/cinemeh-employee.png"
+        width="192" height="128" alt="Cinemeh usher with a thin mustache, red pillbox hat, and red double-breasted uniform" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="cinema" src="./location-art/cinemeh-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="bulk" hidden>
+      <img class="location-portrait-background" src="./location-art/bulkco-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="bulk" src="./location-art/bulkco-employee.png"
+        width="192" height="128" alt="Bulkco warehouse clerk in a navy work shirt" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="bulk" src="./location-art/bulkco-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="south-market" hidden>
+      <img class="location-portrait-background" src="./location-art/knechtels-background.png"
+        width="192" height="128" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="south-market" src="./location-art/knechtels-employee.png"
+        width="192" height="128" alt="Older white grocer with gray hair at Knechtel’s Market" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="south-market" src="./location-art/knechtels-employee-talking.png"
+        width="192" height="128" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="wally" hidden>
+      <img class="location-portrait-background" src="./location-art/wallymart-checkout-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="wally" src="./location-art/wallymart-employee.png"
+        width="1536" height="1024" alt="Wallymart employee with long hair and a blue work vest at a checkout counter" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="wally" src="./location-art/wallymart-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="best" hidden>
+      <img class="location-portrait-background" src="./location-art/best-buyish-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="best" src="./location-art/best-buyish-employee.png"
+        width="1536" height="1024" alt="Youthful Asian Best Buyish clerk in a blue polo" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="best" src="./location-art/best-buyish-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="dave" hidden>
+      <img class="location-portrait-background" src="./location-art/dented-daves-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="dave" src="./location-art/dented-daves-employee.png"
+        width="1536" height="1024" alt="Older Discount Dave's employee with black glasses, a white goatee, and a dark polo" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="dave" src="./location-art/dented-daves-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div class="location-portrait-scene" data-portrait-scene="bud" hidden>
+      <img class="location-portrait-background" src="./location-art/budtenders-background.png"
+        width="1536" height="1024" alt="" aria-hidden="true">
+      <img class="location-employee-portrait" data-employee-portrait="bud" src="./location-art/budtenders-employee.png"
+        width="1536" height="1024" alt="Laid-back young Budtenders clerk in a green beanie" hidden>
+      <img class="location-employee-mouth" data-employee-mouth="bud" src="./location-art/budtenders-employee-talking.png"
+        width="1536" height="1024" alt="" aria-hidden="true" hidden>
+    </div>
+    <div id="shop-greeting" hidden>
+      <span id="shop-greeting-text" role="status" aria-atomic="true"></span>
+      <button type="button" class="action cancel" id="shop-greeting-close" aria-label="Close greeting">×</button>
+    </div>
+    <div id="office-application-result" hidden>
+      <span id="office-application-text" role="status" aria-atomic="true"></span>
+      <button type="button" class="action cancel" id="office-application-close" aria-label="Close application result">×</button>
+    </div>
+    <canvas class="location-product-preview" width="32" height="32" role="img" hidden></canvas>
+    <aside id="shop-inspector" aria-labelledby="shop-inspector-title" hidden>
+      <header>
+        <h3 id="shop-inspector-title"></h3>
+        <button type="button" class="action cancel" id="shop-inspector-close" aria-label="Close item details">×</button>
+      </header>
+      <div id="shop-inspector-body" tabindex="0" role="region" aria-label="Item details"></div>
+    </aside>
+  </div>
+</dialog>
+<dialog class="shop-dialog banking-dialog location-window" id="bank-dialog" aria-labelledby="bank-title" data-map-interactive>
+  <header class="location-window-header">
+    <h2 id="bank-title">Trusty Dollars Bank</h2>
+    <form method="dialog"><button type="submit" class="action cancel location-close" aria-label="Close banking" autofocus>&times;</button></form>
+  </header>
+  <div class="location-window-body" role="region" aria-label="Banking services" tabindex="0">
+    <div id="bank-service">
+      <p class="subtext" id="bank-summary"></p>
+      <p class="subtext job-notice" id="bank-status" role="status"></p>
+      <section aria-labelledby="bank-savings-title">
+        <h3 id="bank-savings-title">Savings</h3>
+        <p class="subtext" id="bank-yield"></p>
+        <div class="bank-controls">
+          <label for="bank-amount" class="subtext">Amount</label>
+          <input id="bank-amount" type="number" min="0.01" step="0.01" inputmode="decimal">
+          <button type="button" class="action" id="bank-deposit">Deposit</button>
+          <button type="button" class="action cancel" id="bank-withdraw">Withdraw</button>
+        </div>
+      </section>
+      <section aria-labelledby="bank-loan-title">
+        <h3 id="bank-loan-title">Loan</h3>
+        <p class="subtext" id="bank-loan-terms"></p>
+        <div class="bank-controls" id="bank-borrow-controls">
+          <label for="bank-loan-amount" class="subtext">Loan amount</label>
+          <select id="bank-loan-amount"><option value="100">$100.00</option><option value="250">$250.00</option><option value="500">$500.00</option></select>
+          <button type="button" class="action" id="bank-borrow">Apply for loan</button>
+        </div>
+        <div class="bank-controls" id="bank-payment-controls" hidden>
+          <button type="button" class="action" id="bank-pay">Pay installment</button>
+          <button type="button" class="action cancel" id="bank-payoff">Pay off loan</button>
+        </div>
+      </section>
+      <section aria-labelledby="bank-stocks-title">
+        <h3 id="bank-stocks-title">Stock Exchange</h3>
+        <div class="shop-items bank-stocks" id="bank-stocks"></div>
+      </section>
+    </div>
+  </div>
+  <div class="location-player-rail">
+    <canvas class="location-player-portrait" width="64" height="40" role="img" aria-label="Player portrait"></canvas>
+  </div>
+</dialog>
+<dialog class="game-phone" id="game-phone" aria-label="Phone menu" closedby="any">
+  <div class="phone-hardware" aria-hidden="true"></div>
+  <div class="phone-screen">
+    <header class="phone-screen-header" id="phone-screen-header" hidden>
+      <button type="button" class="action cancel" id="phone-back">Back</button>
+      <h2 id="phone-title"></h2>
+    </header>
+    <nav class="phone-apps" id="phone-apps" aria-label="Phone apps">
+      <button type="button" class="phone-app" data-phone-app="travel"><span class="phone-app-icon" aria-hidden="true"></span>Travel</button>
+      <button type="button" class="phone-app" data-phone-app="stats"><span class="phone-app-icon" aria-hidden="true"></span>Current Stats</button>
+      <button type="button" class="phone-app" data-phone-app="services"><span class="phone-app-icon" aria-hidden="true"></span>Services</button>
+      <button type="button" class="phone-app" id="phone-rent-app" data-phone-app="rent" hidden><span class="phone-app-icon" aria-hidden="true"></span>Rent</button>
+      <button type="button" class="phone-app" id="phone-food" aria-haspopup="dialog" aria-controls="food-delivery-dialog" hidden><span class="phone-app-icon" aria-hidden="true"></span>Puber Eats</button>
+      <button type="button" class="phone-app" id="phone-prime" aria-haspopup="dialog" aria-controls="prime-delivery-dialog" hidden><span class="phone-app-icon prime-parcel-icon" aria-hidden="true"></span>Sherwood Prime</button>
+      <button type="button" class="phone-app" id="phone-job-search" hidden><span class="phone-app-icon" aria-hidden="true"></span>Jobs</button>
+      <button type="button" class="phone-app" id="open-settings" data-phone-app="settings"><span class="phone-app-icon" aria-hidden="true"></span>Game Settings</button>
+      <button type="button" class="phone-app" id="open-setup" aria-haspopup="dialog" aria-controls="match-setup"><span class="phone-app-icon new-game-icon" aria-hidden="true"></span>New Game</button>
+    </nav>
+    <section class="phone-page phone-settings-page" id="game-settings" aria-labelledby="phone-title" hidden>
+      <label class="phone-settings-search" for="settings-search">Search settings
+        <input id="settings-search" type="search" placeholder="e.g. show*values" autocomplete="off" aria-controls="phone-settings-groups">
+      </label>
+      <div class="phone-settings-groups" id="phone-settings-groups">
+        <section class="phone-settings-group" data-settings-group>
+          <h3>Display &amp; information</h3>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="show-state-values" checked autocomplete="off"> Show state values</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="show-stat-info" autocomplete="off"> Show stat info</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="show-comprehensive-info" autocomplete="off"> Show Comprehensive Info</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="show-action-times" autocomplete="off"> Show action times</label>
+          </div>
+        </section>
+        <section class="phone-settings-group" data-settings-group>
+          <h3>Travel &amp; interface</h3>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="confirm-travel-destination" autocomplete="off"> Confirm Travel Destination</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="start-turns-on-city-map" checked autocomplete="off"> Start weeks on the city map</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle">Chat bubble duration <select id="shop-greeting-duration" autocomplete="off"></select></label>
+          </div>
+        </section>
+        <section class="phone-settings-group" data-settings-group>
+          <h3>Audio</h3>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="play-building-music" checked autocomplete="off"> Enable Music</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="enable-sound-effects" checked autocomplete="off"> Enable Sound Effects</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="use-jones-travel-music" checked autocomplete="off"> Use Jones Travel Music</label>
+          </div>
+        </section>
+        <section class="phone-settings-group" data-settings-group>
+          <h3>Food &amp; groceries</h3>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="advanced-food-mode" autocomplete="off"> Advanced food mode</label>
+            <p class="subtext">Lets you save fast-food meals for later.</p>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle" title="Use food on hand to cover any missing meals at End Week"><input type="checkbox" id="auto-eat" checked autocomplete="off"> Auto Eat</label>
+          </div>
+        </section>
+        <section class="phone-settings-group" data-settings-group>
+          <h3>Jobs &amp; education</h3>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="show-job-requirements" autocomplete="off"> Show job requirements</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="show-job-descriptions" autocomplete="off"> Show job descriptions</label>
+          </div>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle">Education study time
+              <select id="education-study-time" aria-describedby="education-study-time-help" autocomplete="off">
+                <option value="25">25%</option>
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="100" selected>100% (default)</option>
+                <option value="125">125%</option>
+                <option value="150">150%</option>
+                <option value="200">200%</option>
+              </select>
+            </label>
+            <p class="subtext" id="education-study-time-help">Applies to all players before discounts.<span class="action-time-info"> At 100%, levels take 8, 10, or 12 hours.</span></p>
+          </div>
+        </section>
+        <section class="phone-settings-group" data-settings-group>
+          <h3>Developer</h3>
+          <div class="phone-setting" data-setting>
+            <label class="state-toggle"><input type="checkbox" id="debug-mode" autocomplete="off"> Enable debug mode</label>
+          </div>
+        </section>
+      </div>
+      <p class="phone-settings-empty" role="status" hidden>No settings match your search.</p>
+    </section>
+    <section class="phone-page" id="phone-travel" aria-labelledby="phone-title" hidden>
+      <div class="phone-travel-form">
+        <label for="mode">Travel mode</label>
+        <select id="mode"><option value="walk">Walk</option><option value="bike">Bike</option><option value="scooter">E-scooter</option><option value="rideshare">Rideshare</option><option value="chauffeur">Chauffeur</option></select>
+        <label class="state-toggle phone-travel-default"><input id="always-use-travel-mode" type="checkbox" autocomplete="off"> Always use this method.</label>
+        <p id="phone-travel-fallback" hidden></p>
+      </div>
+    </section>
+    <section class="phone-page" id="phone-current-stats" aria-labelledby="phone-title" hidden>
+      <div id="phone-stats" hidden>
+        <ul class="match-scores" id="phone-scores" aria-label="Scores and targets"></ul>
+        <ul class="subtext" id="phone-stat-details" aria-label="Player details"></ul>
+      </div>
+      <p class="subtext" id="phone-stats-unavailable" hidden>Current stats are unavailable.</p>
+    </section>
+    <section class="phone-page phone-rent-page" id="phone-rent" aria-labelledby="phone-title" hidden>
+      <div class="phone-rent-bill" id="phone-rent-bill" hidden>
+        <p id="phone-rent-home"></p>
+        <p class="subtext" id="phone-rent-due"></p>
+        <button type="button" class="action" id="phone-pay-rent">Pay next rent</button>
+      </div>
+      <form class="phone-rent-bill" id="phone-rent-arrears" hidden>
+        <p id="phone-rent-arrears-balance"></p>
+        <label for="phone-rent-amount">Arrears payment ($)</label>
+        <input type="number" id="phone-rent-amount" min="0.01" step="0.01" inputmode="decimal" aria-describedby="phone-rent-arrears-balance" required>
+        <button type="submit" class="action" id="phone-pay-rent-arrears">Pay arrears</button>
+      </form>
+      <p class="subtext" id="phone-rent-result" role="status"></p>
+    </section>
+    <section class="phone-page" id="phone-services" aria-labelledby="phone-title" hidden>
+      <section class="phone-panel" id="phone-panel" aria-label="Cell phone" hidden>
+        <p class="subtext" id="phone-status"></p>
+        <div class="phone-actions" id="phone-actions" hidden>
+          <button type="button" class="action cancel" id="phone-renew" hidden>Renew plan</button>
+          <button type="button" class="action cancel" id="phone-repair" hidden>Repair screen</button>
+          <button type="button" class="action cancel" id="phone-battery" hidden>Replace battery</button>
+        </div>
+        <label class="state-toggle" id="phone-alerts-label"><input type="checkbox" id="phone-alerts" autocomplete="off"> Better job alerts</label>
+        <p class="subtext" id="phone-jobs-hint" hidden>Apply at the Employment Office.</p>
+        <ul class="subtext phone-jobs" id="phone-jobs" aria-label="Open jobs you qualify for" hidden></ul>
+      </section>
+    </section>
+  </div>
+</dialog>
+
+<dialog class="game-phone phone-delivery-window phone-app-window" id="food-delivery-dialog" aria-labelledby="food-delivery-title">
+  <div class="phone-hardware" aria-hidden="true"></div>
+  <div class="phone-screen">
+    <header class="phone-screen-header">
+      <form method="dialog"><button type="submit" class="action cancel" id="food-delivery-back">Back</button></form>
+      <h2 id="food-delivery-title"><span class="phone-app-icon puber-eats-icon" aria-hidden="true"></span>Puber Eats</h2>
+      <output id="food-delivery-cash"></output>
+    </header>
+    <div class="phone-delivery-body">
+      <div class="phone-delivery-controls">
+        <label for="food-delivery-category">Menu
+          <select id="food-delivery-category" autofocus>
+            <option>All</option><option selected>Meals</option><option>Groceries</option><option>Snacks &amp; drinks</option>
+          </select>
+        </label>
+        <label for="food-delivery-search">Search
+          <input type="search" id="food-delivery-search" maxlength="80" autocomplete="off" placeholder="Name, store, or *">
+        </label>
+        <label id="food-delivery-tip-category-control" for="food-delivery-tip-category" hidden>Tip for
+          <select id="food-delivery-tip-category">
+            <option>Meals</option><option>Groceries</option><option>Snacks &amp; drinks</option>
+          </select>
+        </label>
+        <label id="delivery-tip-control" for="delivery-tip"><span id="delivery-tip-label">Meal tip</span>
+          <select id="delivery-tip">
+            <option value="0">0%</option><option value="5">5%</option><option value="10">10%</option>
+            <option value="15">15%</option><option value="20">20%</option><option value="25">25%</option>
+            <option value="30">30%</option><option value="40">40%</option>
+          </select>
+        </label>
+        <label id="delivery-serving-control" for="delivery-serving" hidden>Grocery amount
+          <select id="delivery-serving">
+            <option value="pack">Full pack</option><option value="single">1 week of food</option>
+          </select>
+        </label>
+      </div>
+      <p id="food-delivery-status" role="status"></p>
+      <div class="phone-delivery-plan">
+        <p id="food-delivery-recurring"></p>
+        <button type="button" class="action cancel" id="food-delivery-cancel" hidden>Cancel recurring order</button>
+      </div>
+      <p id="food-delivery-info" class="subtext" hidden></p>
+      <div id="food-delivery-items" class="phone-delivery-items"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="game-phone phone-delivery-window phone-app-window prime-delivery-window" id="prime-delivery-dialog" aria-labelledby="prime-delivery-title">
+  <div class="phone-hardware" aria-hidden="true"></div>
+  <div class="phone-screen">
+    <header class="phone-screen-header">
+      <form method="dialog"><button type="submit" class="action cancel" id="prime-delivery-back">Back</button></form>
+      <h2 id="prime-delivery-title"><span class="phone-app-icon prime-parcel-icon" aria-hidden="true"></span>Sherwood Prime</h2>
+      <output id="prime-delivery-cash"></output>
+    </header>
+    <div class="phone-delivery-body">
+      <div class="phone-delivery-controls">
+        <label for="prime-delivery-category">Browse
+          <select id="prime-delivery-category" autofocus>
+            <option>All</option><option>TVs &amp; computers</option><option>Phones</option>
+            <option>Bikes &amp; scooters</option><option>Appliances</option><option>Other gear</option>
+          </select>
+        </label>
+      </div>
+      <p class="subtext" id="prime-delivery-context"></p>
+      <div id="prime-delivery-items" class="phone-delivery-items"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="shop-dialog" id="job-offers-dialog" aria-labelledby="job-offers-title" closedby="any">
+  <header>
+    <h2 id="job-offers-title">Job Offers</h2>
+    <form method="dialog"><button class="action cancel" id="close-job-offers">Close</button></form>
+  </header>
+  <p class="subtext" id="job-offers-help"></p>
+  <p class="subtext job-notice" id="job-offers-status" role="status"></p>
+  <ul id="job-offer-list" aria-label="Open job offers"></ul>
+</dialog>
+<dialog class="shop-dialog setup-dialog" id="match-setup" aria-labelledby="setup-title">
+  <header class="setup-header">
+    <h2 id="setup-title">New game</h2>
+    <button type="button" class="action cancel" id="setup-music">Play intro music</button>
+  </header>
+  <form id="setup-form">
+    <div class="setup-body">
+      <fieldset class="setup-options">
+        <legend>Match settings</legend>
+        <div class="controls">
+          <label for="players">Players
+            <select id="players" autofocus>
+              <option value="1">Solo</option>
+              <option value="2">Two players</option>
+              <option value="3">Three players</option>
+              <option value="4">Four players</option>
+              <option value="5">Five players</option>
+              <option value="6">Six players</option>
+            </select>
+          </label>
+          <label for="starting-cash">Starting cash ($)<input id="starting-cash" type="number" inputmode="numeric" min="0" max="90071992547409" step="1" value="2000" required></label>
+          <label for="home">Starting home<select id="home"><option value="slum">Slum Lord Apartments</option><option value="gated">Gated Community</option></select></label>
+          <label for="career-time">Career Time
+            <select id="career-time">
+              <option value="slow">Slow</option>
+              <option value="standard">Standard</option>
+              <option value="fast" selected>Fast</option>
+            </select>
+          </label>
+          <label for="scenario">Demo event<select id="scenario"></select></label>
+          <label for="profile">Demo profile<select id="profile"><option value="starter">Starting player</option><option value="wheels">Owns bike &amp; e-scooter</option><option value="career">Chauffeur access</option></select></label>
+          <label for="cbc-penalty">CBC hiring penalty<select id="cbc-penalty"><option value="low">Low</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
+        </div>
+      </fieldset>
+      <section aria-labelledby="setup-players-title">
+        <div class="setup-section-heading">
+          <h3 id="setup-players-title">Player setup</h3>
+          <details class="setup-rules">
+            <summary>Win targets</summary>
+            <p>Set each target from 1 to 100. The first player to meet all four at the end of their week wins. Each $25.00 in net worth earns one Money point. Each completed university level earns one Education point. Each Career tier adds 10 points.</p>
+          </details>
+        </div>
+        <div class="setup-goals" id="setup-goals"></div>
+      </section>
+    </div>
+    <div class="setup-actions">
+      <button type="button" class="action cancel" id="cancel-setup" hidden>Cancel</button>
+      <button type="submit" class="action" id="start-match">Start game</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="shop-dialog appearance-dialog" id="appearance-picker" aria-labelledby="appearance-picker-title" closedby="any">
+  <header class="setup-header">
+    <h2 id="appearance-picker-title">Choose portrait</h2>
+    <form method="dialog"><button class="action cancel location-close" aria-label="Close portrait picker">&times;</button></form>
+  </header>
+  <div class="appearance-list" id="appearance-list"></div>
+</dialog>
+<dialog class="shop-dialog settings-dialog" id="match-result" aria-labelledby="match-title">
+  <h2 id="match-title"></h2>
+  <p class="subtext" id="match-result-week"></p>
+  <ul class="match-scores" id="match-result-scores" aria-label="Final scores and targets"></ul>
+  <button type="button" class="action" id="restart-match">New game</button>
+</dialog>
+<dialog class="shop-dialog handoff-dialog" id="handoff" aria-labelledby="handoff-title">
+  <h2 id="handoff-title" tabindex="-1"></h2>
+  <article class="round-newspaper" id="round-newspaper" aria-label="Newspaper" hidden>
+    <p class="newspaper-masthead" aria-hidden="true">CBC News</p>
+    <ul class="round-notices" id="round-notices"></ul>
+    <span class="newspaper-typeset" aria-hidden="true"></span>
+  </article>
+  <p id="turn-start-position" hidden></p>
+  <div class="turn-start-rows" id="turn-start-rows" role="region" aria-labelledby="handoff-title" tabindex="0" hidden></div>
+  <p class="turn-start-summary" id="turn-start-summary" hidden>
+    <span>Cash available <strong id="turn-start-cash"></strong></span>
+    <span>Time available <strong id="turn-start-time"></strong></span>
+  </p>
+  <button type="button" class="action" id="ready">Ready</button>
+</dialog>
+<script src="./fewsters-town.js?v=weekly-food"></script>
+<script src="./fewsters-protester-art.js"></script>
+<script src="./fewsters-road-protesters.js?v=closure-stripes"></script>
+<script src="./outputs/fewsters-board-art/vga-redrawn-v2/geometry.js?v=curbside-buildings"></script>
+<script src="./outputs/fewsters-board-art/vga-redrawn-v2/district-layouts.js?v=frontage-and-park-access"></script>
+<script src="./fewsters-vga-district-links.js?v=weekly-controls"></script>
+<script src="./fewsters-vga-portraits.js?v=brad-portrait"></script>
+<script src="./fewsters-vga-edition.js?v=cleared-roadside-trees"></script>
+<script src="./fewsters-shops.js?v=pawn-shop"></script>
+<script src="./fewsters-education.js?v=university-course-tree"></script>
+<script src="./fewsters-cinema.js"></script>
+<script src="./fewsters-casino.js?v=casino-actions"></script>
+<script src="./fewsters-club.js"></script>
+<script src="./fewsters-jobs.js?v=career-time"></script>
+<script src="./fewsters-hiring.js?v=application-reason-sentences"></script>
+<script src="./fewsters-job-market.js?v=mid-level-openings"></script>
+<script src="./fewsters-job-offers.js?v=qualification-details"></script>
+<script src="./fewsters-employment.js?v=application-reason-sentences"></script>
+<script src="./fewsters-housing.js?v=weekly-food-pawn-shop"></script>
+<script src="./fewsters-phone.js?v=weekly-controls-pawn-shop"></script>
+<script src="./fewsters-settings-search.js"></script>
+<script src="./fewsters-phone-menu.js?v=weekly-chauffeur"></script>
+<script src="./fewsters-economy.js?v=weekly-food"></script>
+<script src="./fewsters-exchange.js"></script>
+<script src="./fewsters-banking.js"></script>
+<script src="./fewsters-bank-ui.js?v=weekly-controls"></script>
+<script src="./fewsters-caffeine.js?v=study-taper"></script>
+<script src="./fewsters-action-time.js"></script>
+<script src="./fewsters-pawn-shop.js"></script>
+<script src="./fewsters-commerce.js?v=advanced-food-mode"></script>
+<script src="./fewsters-purchase-results.js"></script>
+<script src="./fewsters-food-delivery.js?v=weekly-food-study-taper"></script>
+<script src="./fewsters-prime-delivery.js?v=buffet-and-delivery"></script>
+<script src="./fewsters-round.js?v=drug-raid-delay-pawn-shop"></script>
+<script src="./fewsters-turn-start.js?v=weekend-spending-ranges"></script>
+<script src="./fewsters-match.js?v=career-time"></script>
+<script src="./fewsters-travel.js?v=weekly-chauffeur"></script>
+<script>
+// City geometry from fewsters-map-proposal.html, in board percentages.
+const cityStops = {
+  'west-nw':[3,45], slum:[7.3,45], dollar:[15,45], 'west-ne':[19,45],
+  'west-sw':[3,66], pawn:[7.5,66], liquor:[14,66], 'west-se':[19,66], 'west-park':[23,66],
+  'ring-west':[28,45], corner:[32.5,45], 'main-campus':[39,45], poutine:[48,45], tavern:[61,45], 'main-ne':[66.5,45],
+  'ring-east':[66.5,48], 'main-se':[66.5,68],
+  'main-sw':[28,68], threads:[34,68], cinema:[43,68], bank:[53,68], news:[61,68],
+  'south-sw':[28,92], 'south-market':[33.5,92], employment:[44,92], casino:[54,92], bare:[62,92], 'south-se':[66.5,92],
+  'campus-nw':[36,22], gated:[40,22], uni:[45,22], techno:[50,22], hospital:[55,22], 'campus-ne':[58.5,22],
+  'campus-sw':[36,30], 'campus-link':[39,30], library:[45,30], pizza:[53,30], 'campus-se':[58.5,30],
+  'campus-park-junction':[58.5,26], 'river-park':[61,26],
+  'retail-nw':[73,48], wally:[76.5,48], best:[85,48], dave:[94,48], 'retail-ne':[98,48], 'retail-se':[98,63],
+  'retail-sw':[73,63], tom:[75.5,63], 'retail-freight':[80,63], bulk:[87,63], bud:[94,63],
+  ...industryCityStops
+};
+const cityDistricts = {
+  west: {box:[2,32,24,37], title:[14,32.5]},
+  main: {box:[27,36,39.5,32], title:[50,53]},
+  night: {box:[27,68,40,27], title:[47,76]},
+  campus: {box:[34,8,33,25], title:[49,8]},
+  retail: {box:[74,40,25,26], title:[86.5,53.5]},
+  industry: {box:[79,68,20,28], title:[89.5,74]}
+};
+const riverX = 70.5;
+const streetChains = [
+  ['west-nw','slum','dollar','west-ne','ring-west','corner','main-campus','poutine','tavern','main-ne'],
+  ['west-nw','west-sw','pawn','liquor','west-se','west-park'],
+  ['west-ne','west-se'],
+  ['ring-west','main-sw','threads','cinema','bank','news','main-se'],
+  ['main-ne','ring-east','main-se'],
+  ['main-sw','south-sw','south-market','employment','casino','bare','south-se','main-se'],
+  ['campus-nw','gated','uni','techno','hospital','campus-ne','campus-park-junction','campus-se'],
+  ['campus-nw','campus-sw','campus-link','library','pizza','campus-se'],
+  ['campus-park-junction','river-park'], ['campus-link','main-campus'],
+  ['retail-nw','wally','best','dave','retail-ne','retail-se','bud','bulk','retail-freight','tom','retail-sw','retail-nw']
+];
+function streetRoad(a,b,kind = 'road') {
+  return {id:edgeId(a,b),a,b,kind};
+}
+const proposalRoads = [
+  ...streetChains.flatMap(street => street.slice(1).map((b,i) => streetRoad(street[i],b))),
+  streetRoad('ring-east','retail-nw','bridge'),
+  streetRoad('south-se','industry-corner','bridge'),
+  ...industryRoads.map(([a,b,,kind])=>streetRoad(a,b,kind)),
+  streetRoad('industry-middle-west','industry-corner','freight'),
+  streetRoad('industry-corner','leaky','service')
+];
+
+const stops = new Map(locations.map(place=>[place.id,place]));
+const nodes = new Map(Object.entries(cityStops).map(([id,[x,y]]) =>
+  [id,{x:x/100*WORLD.width,y:y/100*WORLD.height}]));
+const mapDistricts = districts.map(district=>{
+  const [x,y,width,height]=cityDistricts[district.id].box;
+  return {...district,x:x/100*WORLD.width,y:y/100*WORLD.height,width:width/100*WORLD.width,height:height/100*WORLD.height};
+});
+const originalRoads = new Map(roads.map(road=>[road.id,road]));
+const bridgeNames = new Map([
+  [edgeId('ring-east','retail-nw'),'North Bridge'],
+  [edgeId('south-se','industry-corner'),'South Bridge']
+]);
+const originalBridgeTicks = new Map(roads.filter(road=>road.name).map(({name,ticks})=>[name,ticks]));
+const mainStreetLoop = new Set(['ring-west','corner','main-campus','poutine','tavern','main-ne','ring-east',
+  'main-se','news','bank','cinema','threads','main-sw']);
+const testerRoads = proposalRoads.map(road=>{
+  const original=originalRoads.get(road.id);
+  const name=bridgeNames.get(road.id);
+  const a=nodes.get(road.a);
+  const b=nodes.get(road.b);
+  // A movement tick is half an hour. The typical original road covers 70 world units per tick.
+  const ticks=original?.ticks ?? originalBridgeTicks.get(name) ?? Math.max(1,Math.round(Math.hypot(a.x-b.x,a.y-b.y)/70));
+  const kind=road.kind==='road' && mainStreetLoop.has(road.a) && mainStreetLoop.has(road.b) ? 'ring' : original?.kind ?? road.kind;
+  return {...road,kind,ticks};
+});
+
+// Set closures in this page's town data so route drawing, trip planning, and briefings agree.
+scenes.bridge.closed=[edgeId('ring-east','retail-nw')];
+scenes.protest.info='The west entrance at Corner Stop is closed. Use the south side of the Main Street loop to go around.';
+const links = new Map([...nodes.keys()].map(id=>[id,[]]));
+for (const road of testerRoads) {
+  links.get(road.a).push({to:road.b,road});
+  links.get(road.b).push({to:road.a,road});
+}
+for (const neighbors of links.values()) neighbors.sort((first,second)=>first.to.localeCompare(second.to));
+function shortest(start,goal,scene) {
+  if (workplaceProtestBlock(goal)) return null;
+  const closed = activeRoadClosures(scene);
+  const distance = new Map([[start,0]]);
+  const previous = new Map();
+  const pending = new Set(nodes.keys());
+  while (pending.size) {
+    let at;
+    for (const id of pending) {
+      if (distance.has(id) && (!at || distance.get(id)<distance.get(at) || (distance.get(id)===distance.get(at) && id<at))) at=id;
+    }
+    if (!at) return null;
+    if (at===goal) {
+      const path=[at];
+      while (path[0]!==start) path.unshift(previous.get(path[0]));
+      return {ticks:distance.get(at),path};
+    }
+    pending.delete(at);
+    for (const {to,road} of links.get(at)) {
+      if (!pending.has(to) || closed.includes(road.id)) continue;
+      const next = distance.get(at)+road.ticks;
+      if (next<(distance.get(to)??Infinity)) {distance.set(to,next);previous.set(to,at);}
+    }
+  }
+  return null;
+}
+
+const $ = id=>document.getElementById(id);
+const showStateValues = ()=>$('show-state-values').checked;
+const showJobRequirements = ()=>$('show-job-requirements').checked;
+const showJobDescriptions = ()=>$('show-job-descriptions').checked;
+const debugEnabled = ()=>$('debug-mode').checked;
+const jobTierLabel = job=>debugEnabled()?` · Tier ${job.tier}`:'';
+const messageText = message=>typeof message==='function'?message():message;
+const format = ticks=>ticks>0 && ticks<0.02?'<0.01 h':`${(ticks/2).toLocaleString('en-CA',{maximumFractionDigits:2})} h`;
+const labels = id=>stops.get(id).label;
+const fullName = id=>stops.get(id).name;
+function routeDirections(path) {
+  const directions=[];
+  for (const [index,id] of path.entries()) {
+    const bridge=index>0 && bridgeNames.get(edgeId(path[index-1],id));
+    if (bridge) directions.push(bridge);
+    if (stops.has(id)) directions.push(labels(id));
+  }
+  return directions.join(' → ');
+}
+const board = $('map');
+const ctx = board.getContext('2d');
+const buttons = new Map();
+const miniButtons = new Map();
+const districtFocus = new Map();
+const atlas = $('atlas');
+const mapWorld = $('map-world');
+const placeRoadProtesters = createRoadProtesters(mapWorld);
+const minimap = $('minimap');
+const miniCanvas = $('mini-network');
+const miniContext = miniCanvas.getContext('2d');
+const movement = {
+  walk:{label:'Walk',activity:'Walking',percent:100},
+  bike:{label:'Bike',activity:'Biking',percent:75},
+  scooter:{label:'E-scooter',activity:'Riding an e-scooter',percent:60},
+  rideshare:{label:'Rideshare',activity:'Taking a rideshare',percent:45},
+  chauffeur:{label:'Chauffeur',activity:'Riding with a chauffeur',percent:40}
+};
+const profiles = {
+  starter:{wheels:false},
+  wheels:{wheels:true},
+  career:{wheels:false,demoChauffeur:true}
+};
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const WEEKLY_TICKS = 120;
+const money = formatGameMoney;
+const hourlyWage = job=>`${money(job.hourlyCents/100)}/h`;
+let state;
+let players=[];
+let hiringMarket;
+let matchWinner=null;
+let matchSetup=null;
+let lastPawn;
+let view='overview';
+const vgaTester = createVgaTester();
+function newLedger() {
+  return {
+    workTicks:0,workByJob:new Map(),gross:0,food:0,shopping:0,prizes:0,familyGift:0,fares:0,chauffeurFee:0,mugging:0,
+    meals:[],alcoholDoses:0,
+    spoiled:0,discarded:0,breakdowns:[],books:[],courses:[],courseLevels:new Map(),movies:[],movieHappiness:0,usedGear:new Set(),
+    casinoWager:null,casinoBuffetCompUsed:false,
+    nextWeekItemTicks:0,bikeRidden:null,scooterRidden:null,bikeNote:'',
+    clubWork:[],clubTips:0,clubFatigueTicks:0,clubDismissals:[],jobApplications:[],injuries:[],
+    phoneSpending:0,scamLoss:0,eventBonus:0,arrearsPayments:0,leasePayments:0,rentPrepaid:0,moveoutRent:0,theftLosses:[],newspaperRead:false,
+    loanProceeds:0,loanPayments:0,loanInterest:0,savingsInterest:0,bankLosses:[],
+    coffeeCups:0,coffeeStudyActions:0,studyMinutesSaved:0,deliveryRefunds:0,foodDeliveryRefunds:0,failedMealDeliveries:0
+  };
+}
+function createPlayer(seat,message) {
+  const {home,scenario,profile:profileName,startingCash,targets,appearances,names}=matchSetup;
+  const {wheels,...profile}=profiles[profileName];
+  return addStartingWorkClothes({
+    ...profile,cash:startingCash,seat,name:names?.[seat]??'',home,targets:targets[seat],demoBike:wheels,demoScooter:wheels,scene:scenario,current:home,
+    appearance:appearances[seat],rideshareTrips:0,
+    selected:home,mode:'walk',savedTravelMode:'walk',chauffeurPreference:null,travelSelection:null,ticks:WEEKLY_TICKS,happiness:25,week:1,trip:null,pendingFare:null,message,
+    ledger:newLedger(),arrears:0,currentRentDebt:0,contractRent:housingRules[home].rent,
+    rentDueWeek:housingRules.rentWeeks,rentDeadline:null,wasEvicted:false,
+    health:100,lastingDamage:0,
+    coffeeStreak:0,coffeeTolerance:0,
+    stock:[],autoEat:true,bikeFleet:null,bikeRiddenLastWeek:null,scooterRiddenLastWeek:null,brokenScooterId:null,gear:new Set(),studied:new Set(),completedCourses:new Set(),weeklyMovies:null,
+    packageOrders:[],deliveryRepairs:[],zeroTipOrders:0,deliveryTipPercent:0,recurringFoodDelivery:null,
+    courseProgress:new Map(),universityCategory:educationTracks.technology,
+    club:newClubState(),jobs:newPlayerJobs(),bank:newBankAccount(),recap:null,phone:newBasicPhone(),startedWeek:0,turnNotices:[],
+    lastClothesFreeWeek:null,familyGiftReceived:false,
+    appliances:{}
+  });
+}
+
+function reset(message='Choose a stop on the map.') {
+  stopGameMusic();
+  closeJobOffers();
+  closePhoneMenu();
+  closePurchaseResult();
+  closeShop();
+  closeBanking();
+  resetTurnStartDialog();
+  hiringMarket=newJobMarket();
+  resetMarket();
+  resetExchange();
+  resetRoundEvents();
+  matchWinner=null;
+  players=matchSetup.targets.map((_,seat)=>createPlayer(seat,message));
+  state=players[0];
+  $('debug-panel').open=false;
+  $('recap').hidden=true;
+  $('recap').open=false;
+  $('grocery-pack').selectedIndex=0;
+  setView(vgaTester && !$('start-turns-on-city-map').checked ? 'player' : 'overview');
+  if (!openRoundBriefing()) beginPlayerTurn();
+  render();
+}
+
+function beginPlayerTurn() {
+  if (state.startedWeek===state.week) return;
+  finishTravelSelection();
+  state.startedWeek=state.week;
+  resolvePackageOrders();
+  reportFoodDeliveryFailures();
+  reviewSeniorOfficeApplications();
+  reviewOnlineApplications();
+  refreshGroceryPackPrices();
+  applyActionTimeCarryover();
+  resolveWeeklyLottery();
+  resolveFamilyGift(state);
+  showPrivateTurnStart();
+  if (state.recap) {
+    state.recap.next=`Week ${state.week} at home\nTime left ${format(state.ticks)}\nCash ${money(state.cash)}`;
+  }
+}
+
+function startNextTurn() {
+  closePhoneMenu();
+  if (players.length>1) {
+    state=players[(state.seat+1)%players.length];
+    $('grocery-pack').selectedIndex=0;
+  }
+  if (state.seat===0 && openRoundBriefing()) return;
+  beginPlayerTurn();
+}
+function modeRestriction(mode) {
+  if (mode==='bike' && !state.demoBike && !state.bikeFleet) return 'Bike requires ownership. Bikes are sold at Wallymart and Bulkco.';
+  if (mode==='scooter') return scooterTravelRestriction();
+  if (mode==='rideshare') return smartPhoneServiceBlock();
+  if (mode==='chauffeur') return chauffeurTravelRestriction();
+  return '';
+}
+function quote(destination) {
+  const protest=workplaceProtestBlock(destination);
+  if (protest) return {reason:protest};
+  if (warehouseShutdownActive && destination==='warehouse') return {reason:warehouseJobClosed};
+  const route=shortest(state.current,destination,state.scene);
+  if (!route) return {reason:'No open route to this location.'};
+  if (destination===state.current) return {route,reason:'You’re already here.'};
+  return quoteTravelPlan(route);
+}
+function renderActivity() {
+  const trip=state.trip;
+  const outfit=$('activity-outfit');
+  outfit.textContent=state.current==='bare' && hasClubJob()?selectedClubCostume()?.name??'':'';
+  outfit.hidden=Boolean(trip) || !outfit.textContent;
+  const appearance=vgaAppearances.find(({id})=>id===state.appearance)??vgaAppearances[0];
+  $('activity-icon').setAttribute('aria-label',`${appearance.name} portrait`);
+  const photo=$('activity-photo');
+  photo.hidden=!appearance.portraitSrc || Boolean(trip || outfit.textContent);
+  if (!photo.hidden && photo.getAttribute('src')!==appearance.portraitSrc) photo.src=appearance.portraitSrc;
+  $('activity').dataset.moving=String(Boolean(trip));
+  if (trip) {
+    $('activity-title').textContent=movement[trip.mode].activity;
+    $('activity-detail').textContent=`Heading to ${labels(trip.destination)}`;
+    return;
+  }
+  const place=stops.get(state.current);
+  $('activity-title').textContent=place.name;
+  const park=parkRelaxation.parks[place.id];
+  if (park) {
+    $('activity-detail').textContent=!locationActionDuration() ? 'No time left to relax this week.'
+      : park.muggingChance && !showStatInfo() ? 'There’s a risk of mugging here.'
+      : park.muggingChance ? `Relaxing here has a ${park.muggingChance*100}% chance of a mugging. Lose up to ${money(park.cashLoss)}.`
+      : 'Relax by the river with no mugging risk.';
+    return;
+  }
+  const details={
+    home:'End your week here or at any venue.',
+    food:'Quick meals.\nEntry-level food work.',
+    shop:'Shop',
+    office:'Office',
+    school:'Campus destination',
+    hospital:'Hospital',
+    fun:'Entertainment',
+    depot:'Retail and freight',
+    convenience:'Snacks and shelf-stable food.\nEntry-level job. No education or experience required.',
+    liquor:'Beer and liquor store.',
+    industry:'Mid–high-tier job.\nA completed university degree is required.',
+    tavern:'Sit-down dining.\nAdvanced entry job. Requires 16 food-work hours at Tom Hurtin’s, Poutine Palace, or both.'
+  };
+  const playableDetails={
+    poutine:'Entry-level work and takeout.',
+    corner:'Entry-level work.',
+    warehouse:'Higher-paying freight work.',
+    bare:'Club work and costumes.',
+    threads:'A rotating selection of stage costumes.',
+    employment:'Job listings and education records.',
+    cinema:'Five films showing each week.',
+    'south-market':'Stock up on grocery packs.',
+    library:'Study books to save an hour on each matching course level.',
+    uni:'Study course levels. Progress carries across weeks.'
+  };
+  $('activity-detail').textContent=playableDetails[place.id]??place.activity??details[place.type];
+}
+function baseWorkPay(job,ticks) {
+  const previous=state.ledger.workByJob.get(job.id)??0;
+  // Round total pay per job so splitting the hours cannot change the base wages.
+  const centsFor=total=>Math.round(job.hourlyCents*total/2);
+  return (centsFor(previous+ticks)-centsFor(previous))/100;
+}
+
+function creditWork(job,ticks,tips=0) {
+  const gross=Math.round((baseWorkPay(job,ticks)+tips)*100)/100;
+  state.jobs.history.push({id:job.id,ticks,week:state.week,gross});
+  state.ledger.workTicks+=ticks;
+  state.ledger.workByJob.set(job.id,(state.ledger.workByJob.get(job.id)??0)+ticks);
+  state.ledger.gross=Math.round((state.ledger.gross+gross)*100)/100;
+  state.cash=Math.round((state.cash+gross)*100)/100;
+  spendActionTime(ticks);
+  renderWeekClock();
+  return gross;
+}
+
+function groceryOffer(weeks=Number($('grocery-pack').value)) {
+  const item=quickGroceries();
+  return {weeks,price:catalogPrice(item,1,weeks)};
+}
+
+function refreshGroceryPackPrices() {
+  for (const option of $('grocery-pack').options) {
+    const {weeks,price}=groceryOffer(Number(option.value));
+    option.text=foodWeeksLabel(weeks)+' · '+money(price);
+  }
+}
+
+function renderVenueActions() {
+  const blocked=Boolean(state.trip || state.pendingFare);
+  const work=$('work');
+  renderWorkButton(work);
+  const takeout=$('takeout');
+  const storeTakeout=$('takeout-store');
+  takeout.hidden=blocked || state.current!==foodRules.takeoutVenue;
+  const combo=quickTakeout();
+  const takeoutInfo=$('takeout-storage-info');
+  $('takeout-label').hidden=takeout.hidden;
+  takeoutInfo.hidden=storeTakeout.hidden=takeout.hidden || !advancedFoodModeEnabled();
+  if (!takeout.hidden) {
+    const price=catalogPrice(combo);
+    $('takeout-label').textContent=`Takeout ${money(price)}\n${foodCoverage(combo)} · ${mealHealthPreview(combo)}`;
+    takeoutInfo.textContent=[foodStorageStatus(),foodStorageWarning(1)].filter(Boolean).join('\n');
+    takeout.disabled=state.cash<price;
+    storeTakeout.disabled=storeTakeout.hidden || takeout.disabled;
+  }
+  const market=!blocked && state.current===foodRules.market;
+  const groceries=$('groceries');
+  const groceryInfo=$('grocery-storage-info');
+  $('grocery-label').hidden=$('grocery-pack').hidden=groceryInfo.hidden=groceries.hidden=!market;
+  if (market) {
+    refreshGroceryPackPrices();
+    const staples=quickGroceries();
+    const {weeks,price}=groceryOffer();
+    groceryInfo.textContent=[mealHealthPreview(staples),foodStorageStatus(),foodStorageWarning(weeks)].filter(Boolean).join('\n');
+    groceries.disabled=Boolean(purchaseBlock(staples,price,0));
+  }
+  const eat=$('eat');
+  eat.hidden=blocked || state.current!==state.home || !bestStoredMeal();
+  const garbage=$('eat-garbage');
+  renderGarbageFoodButton(garbage);
+  const browse=$('browse-shop');
+  const banking=$('banking');
+  const atApartment=state.current===state.home && housingRules[state.home]?.rent;
+  renderBankingLaunchers('banking',!atApartment && state.current!=='bank' && canUseBanking());
+  const venue=locationPanelVenue();
+  browse.hidden=blocked;
+  browse.textContent=venue==='supplies'?(housingRules[state.home]?.rent?'View apartment':'Browse food & equipment')
+    : venue==='employment'?'Browse jobs'
+    : canOfferLease(venue)?'See rental offer'
+    : venue==='news'?'Visit CBC News'
+    : venue==='bank'?'Banking'
+    : venue==='uni'?'Browse courses'
+    : venue==='techno'?'Visit reception'
+    : venue==='cinema'?'See showtimes'
+    : venue==='bare'?'View club'
+    : venue==='hospital'?'Visit hospital'
+    : venue==='threads'||shopCatalog[venue]?'Browse shop':'View location';
+  $('venue-actions').hidden=work.hidden && takeout.hidden && !market && eat.hidden && garbage.hidden && browse.hidden && banking.hidden;
+}
+
+function renderAutoEatPreview() {
+  const preview=$('auto-eat-preview');
+  const meals=plannedAutoMeals();
+  preview.hidden=$('handoff').open || !state.autoEat || hasEaten(state.ledger) || !state.stock.length;
+  preview.textContent=preview.hidden?'':'Auto Eat at End Week · '+autoEatMealPreview(meals);
+}
+
+function renderHousing() {
+  const waiting=$('handoff').open;
+  const paymentForm=$('arrears-payment-form');
+  $('housing-panel').hidden=waiting;
+  if (waiting) {
+    paymentForm.reset();
+    return;
+  }
+  const housed=state.home!==housingRules.parkHome;
+  const rent=housed?`Contract rent ${money(state.contractRent)} due at end of Week ${state.rentDueWeek}.`
+    :`Living in West End Park. No power. Each possession has an ${housingRules.theftChance*100}% weekly theft risk. Visit an apartment to rent again.`;
+  const debt=state.arrears?`Arrears ${money(state.arrears)}.`:'';
+  const grace=rentGraceStatus();
+  const deadline=grace?`Payment deadline is the end of Week ${grace.deadline}. ${rentGraceProgress(grace)}`:'';
+  const move=state.pendingLease?`Moving to ${fullName(state.pendingLease.home)} at the start of Week ${state.pendingLease.moveWeek}.`:'';
+  $('housing-status').textContent=[rent,debt,deadline,move].filter(Boolean).join('\n');
+  paymentForm.hidden=!state.arrears;
+  if (paymentForm.hidden) paymentForm.reset();
+  const maxPayment=Math.min(state.cash,state.arrears);
+  const amount=$('arrears-amount');
+  const pay=$('pay-arrears');
+  amount.max=amount.placeholder=String(maxPayment);
+  amount.disabled=pay.disabled=maxPayment<=0 || Boolean(state.trip || state.pendingFare);
+}
+
+function renderPhone(scores) {
+  const phone=state.phone;
+  const waiting=$('handoff').open;
+  $('turn-notice').textContent=waiting?'':state.turnNotices.map(messageText).join('\n');
+  $('phone-panel').hidden=waiting || !phone;
+  renderPhoneStats(phone,scores);
+  if (waiting || !phone) {
+    $('phone-jobs').replaceChildren();
+    return;
+  }
+  $('phone-alerts-label').hidden=phone.item.offline;
+  if (phone.item.offline) {
+    $('phone-status').textContent=`${phone.item.name}\nOffline`;
+    $('phone-actions').hidden=true;
+    $('phone-jobs').hidden=$('phone-jobs-hint').hidden=true;
+    $('phone-jobs').replaceChildren();
+    return;
+  }
+  const busy=Boolean(state.trip || state.pendingFare);
+  const noPower=state.current===housingRules.parkHome;
+  const renew=$('phone-renew');
+  const repair=$('phone-repair');
+  const replace=$('phone-battery');
+  const planCost=marketPrice(phoneRules.planCost);
+  const repairCost=marketPrice(phoneRules.repairCost);
+  const batteryCost=marketPrice(phoneRules.batteryCost);
+  const service=phone.active?`Plan renews Week ${phone.dueWeek}`:`Plan suspended. Renewal ${money(planCost)}`;
+  const battery=phone.batteryDead?`Battery dead. Replacement ${money(batteryCost)}`:phone.batteryDueWeek?`Battery due Week ${phone.batteryDueWeek}`:'';
+  const parkStatus=noPower?(phone.item.smart?'JobSlurp and Sherwood Prime can work in the park.':'Sherwood Prime can ship to West End Park.'):'';
+  $('phone-status').textContent=[phone.item.name,service,phone.cracked?`Screen cracked. Repair ${money(repairCost)}`:'',battery,parkStatus].filter(Boolean).join('\n');
+  $('phone-actions').hidden=phone.active && !phone.cracked && !phone.batteryDead;
+  renew.hidden=phone.active;
+  renew.disabled=busy || noPower || state.cash<planCost;
+  repair.hidden=!phone.cracked;
+  repair.disabled=busy || noPower || state.cash<repairCost;
+  replace.hidden=!phone.batteryDead;
+  replace.disabled=busy || noPower || state.cash<batteryCost;
+  const alerts=$('phone-alerts');
+  alerts.checked=phone.alerts;
+  alerts.disabled=busy || noPower;
+  const jobs=phone.alerts && !phoneServiceBlock()?betterOpenJobs():[];
+  const list=$('phone-jobs');
+  list.hidden=$('phone-jobs-hint').hidden=!jobs.length;
+  list.replaceChildren(...jobs.map(job=>{
+    const item=document.createElement('li');
+    item.textContent=`${job.title} · ${fullName(job.venue)} · ${hourlyWage(job)}`;
+    return item;
+  }));
+}
+
+function renderWeekClock() {
+  const remaining=Math.max(0,state.ticks-(state.trip?.elapsedTicks??0));
+  const elapsed=Math.max(0,WEEKLY_TICKS-remaining);
+  const hoursProgress=$('hours-progress');
+  hoursProgress.max=WEEKLY_TICKS;
+  hoursProgress.value=elapsed;
+  hoursProgress.setAttribute('aria-valuetext',`${format(elapsed)} used this week, ${format(remaining)} remaining`);
+}
+
+function renderWinTargets(scores) {
+  $('win-targets').hidden=!scores;
+  if (!scores) return;
+  for (const {id,row,bar,value} of winTargetBars) {
+    const score=scores[id];
+    const target=state.targets[id];
+    const met=score>=target;
+    const formatted=score.toLocaleString('en-CA',{maximumFractionDigits:4});
+    row.dataset.met=String(met);
+    value.textContent=`${formatted} / ${target}`;
+    bar.max=target;
+    bar.value=Math.max(0,Math.min(score,target));
+    bar.setAttribute('aria-valuetext',`${formatted} of ${target} points${met?', target met':''}`);
+  }
+}
+
+function render() {
+  syncTravelMode();
+  const scene=scenes[state.scene];
+  const preview=quote(state.selected);
+  const moving=Boolean(state.trip);
+  const waiting=$('handoff').open;
+  $('map-week').textContent=`Week: ${state.week}`;
+  $('map-week-controls').hidden=false;
+  $('map-city').disabled=waiting;
+  const rentNotice=$('rent-due-notice');
+  const due=!waiting && !matchWinner && state.startedWeek===state.week && rentIsDue();
+  const rentMessage=due?`Rent due at the end of this week: ${money(state.contractRent)} at ${fullName(state.home)}.`:'';
+  if (rentNotice.textContent!==rentMessage) {
+    rentNotice.hidden=!due;
+    rentNotice.textContent=rentMessage;
+  }
+  const marketNotice=$('market-notice');
+  marketNotice.hidden=waiting || !marketForWeek();
+  marketNotice.textContent=marketNotice.hidden?'':marketNewsText();
+  $('week').textContent=`${playerWeekPrefix(state)}Week ${state.week}`;
+  vgaTester.renderMapPlayer();
+  renderWeekClock();
+  renderPhoneMenu();
+  const revealValues=showStateValues();
+  const scores=revealValues && !waiting ? playerScores(state) : null;
+  renderWinTargets(scores);
+  $('happiness-meter').hidden=$('map-health').hidden=!revealValues;
+  $('happiness').textContent=state.happiness;
+  $('auto-eat').checked=state.autoEat;
+  const healthText=formatHealth(state.health);
+  $('health-progress').value=state.health;
+  const recoveryLimit=healthRecoveryLimitText();
+  $('health-progress').setAttribute('aria-valuetext',[healthText,recoveryLimit].filter(Boolean).join('. '));
+  $('map-health').title=recoveryLimit;
+  $('meal-status').textContent=waiting?'':[weeklyMealStatus(state.ledger),foodStorageStatus(),pantryStorageStatus()].join('\n');
+  vgaTester?.renderEmployment(waiting);
+  renderAutoEatPreview();
+  const dietWarning=$('diet-warning');
+  dietWarning.textContent=waiting?'':weeklyDietPreview();
+  dietWarning.hidden=!dietWarning.textContent;
+  const protestVenue=workplaceProtestVenue();
+  $('road-closure').hidden=!protestVenue && scene.closed.length===0 && !warehouseShutdownActive;
+  $('condition').textContent=protestVenue?`Protest at ${fullName(protestVenue)}`
+    :scene.closed.length?scene.title:warehouseShutdownActive?warehouseJobClosed:'';
+  $('event-info').textContent=[protestVenue?`${workplaceProtestBlock(protestVenue)} The street by the entrance is blocked.`:'',
+    scene.info,warehouseShutdownActive?
+    `${scene.closed.length?warehouseJobClosed+' ':''}Warehouse package delivery has ended.`:''].filter(Boolean).join(' ');
+  $('position').textContent=moving?'In transit':`At ${labels(state.current)}`;
+  $('destination').textContent=state.selected===state.current?'Select a destination':fullName(state.selected);
+  const route=state.trip?.route??preview.route;
+  $('path').textContent=route && (moving || state.selected!==state.current)
+    ? routeDirections(route.path)
+    : state.selected===state.current?'The next week starts at home when your hours run out.'
+    : warehouseShutdownActive && state.selected==='warehouse'?'The warehouse road is permanently closed.':'This stop is isolated for the week.';
+  $('path').title=$('path').textContent;
+  $('path').tabIndex=$('path').scrollHeight>$('path').clientHeight?0:-1;
+  const current=state.selected===state.current;
+  const tripNote=travelWeekNote(preview);
+  const quoteMode=preview.chauffeurFallback || preview.mode==='chauffeur'?preview.mode:undefined;
+  $('quote').textContent=moving
+    ? travelQuoteLabel(state.trip.ticks,state.trip.fare,state.trip.mode==='chauffeur'?'chauffeur':undefined)
+    : current?modeRestriction(state.mode)
+    : preview.reason || `${travelQuoteLabel(preview.ticks,preview.fare,quoteMode)}${tripNote?` · ${tripNote}`:''}`;
+  $('quote').dataset.blocked=String(!current && Boolean(preview.reason));
+  $('travel').hidden=!state.pendingFare;
+  $('travel').disabled=moving || Boolean(preview.reason);
+  $('cancel-trip').hidden=!state.pendingFare;
+  renderParkButton($('relax'));
+  for (const id of ['open-setup','rest','focus-player']) $(id).disabled=moving;
+  $('status').textContent=waiting?'':messageText(state.message);
+  $('job-notice').textContent=waiting?'':jobNoticeForBoard();
+  updateJobOfferControls();
+  renderHousing();
+  renderPhone(scores);
+  renderDebug();
+  renderActivity();
+  renderVenueActions();
+  vgaTester.renderVenueCenter(waiting);
+  for (const [id,button] of buttons) {
+    const blocked=!shortest(state.current,id,state.scene);
+    const here=!moving && id===state.current;
+    const home=id===state.home;
+    button.dataset.current=String(here);
+    button.dataset.home=String(home);
+    button.dataset.selected=String(id===state.selected);
+    button.dataset.blocked=String(blocked);
+    button.dataset.marker=blocked?'CLOSED':here && home?'HERE · HOME':here?'YOU ARE HERE':home?'HOME':'';
+    button.setAttribute('aria-pressed',String(id===state.selected));
+    const status=workplaceProtestBlock(id)?', closed by a protest this week'
+      :blocked?', no open route':here?', current location':home?', your home':'';
+    button.setAttribute('aria-label',fullName(id)+status);
+    const marker=miniButtons.get(id);
+    marker.dataset.current=String(here);
+    marker.dataset.blocked=String(blocked);
+    marker.dataset.selected=String(id===state.selected);
+    marker.setAttribute('aria-label',button.getAttribute('aria-label'));
+  }
+  renderWorkplaceNavigation(waiting);
+  drawMap(route?.path??[]);
+  drawMinimap();
+  if (!moving) {
+    const [x,y]=point(state.current);
+    paintPawn(x-39,y+31,'idle',0,[state.current]);
+  }
+}
+function previewDestination(destination) {
+  if (state.trip || state.pendingFare || state.selected===destination) return;
+  state.selected=destination;
+  render();
+}
+function goTo(destination,confirmed=false,{quick=false}={}) {
+  if ($('handoff').open || matchWinner) return;
+  if (refuseProtestedDestination(destination)) return;
+  if ((destination!==state.current || !$('shop-dialog').open) && finishVenueWeekOnExit()) return;
+  if (state.trip) {
+    redirectTrip(destination);
+    return;
+  }
+  state.pendingFare=null;
+  state.selected=destination;
+  closeBanking();
+  if (destination===state.current) {
+    setView('player');
+    render();
+    if ($('shop-dialog').open && locationPanelMode!=='venue' && locationPanelMode!=='office') closeShop();
+    openShop();
+    return;
+  }
+  closeShop();
+  const next=quote(destination);
+  const requiresFareConfirmation=needsTravelFareConfirmation(next);
+  const needsReview=requiresFareConfirmation || (!quick && $('confirm-travel-destination').checked && next.arrives!==false);
+  if (needsReview && (!confirmed || next.reason)) {
+    state.pendingFare=destination;
+    state.message='';
+    vgaTester.openReview();
+    render();
+    if (!confirmed) vgaTester.focusReview();
+    return;
+  }
+  if (next.reason) {
+    state.message=next.reason;
+    render();
+    return;
+  }
+  if (state.current==='casino' && casinoBuffetCompAvailable(state.ledger,state.week)) state.ledger.casinoBuffetCompUsed=true;
+  startTrip(destination,next.mode,next);
+}
+function endWeek(message='') {
+  if (matchWinner || $('handoff').open) return;
+  stopGameMusic();
+  closePhoneMenu();
+  closeJobOffers();
+  expireOnlineJobOffers();
+  message ||= state.ledger.finalVenueAction ?? '';
+  delete state.ledger.finalVenueAction;
+  vgaTester?.dismissReview();
+  closeShop();
+  closeBanking();
+  const ledger=state.ledger;
+  const healthBefore=state.health;
+  eatAutomaticMeals();
+  settleCaffeine();
+  const healthSettlement=settleHealth(healthBefore);
+  const {rent,rentPaid,evicted}=settleHousing();
+  const loanSettlement=settleBankLoan();
+  reviewJobAttendance();
+  const endedAt=state.current;
+  const endedWeek=state.week;
+  const recap={ledger,rent,rentPaid,evicted,endedAt,endedWeek,foodStorageAtWeekEnd:[foodStorageStatus(),pantryStorageStatus()].join(' · '),...healthSettlement};
+  matchWinner=winningScores(state);
+  if (matchWinner) {
+    renderRecap(recap);
+    $('match-title').textContent=players.length===1 && !state.name?'You win!':`${playerDisplayName(state)} wins!`;
+    $('match-result-week').textContent=`All four targets met at the end of Week ${endedWeek}.`;
+    $('match-result-scores').replaceChildren(...scoreRows(matchWinner,state.targets));
+    $('match-result').showModal();
+    return;
+  }
+  state.week+=1;
+  activateScheduledLease();
+  rollClubWeek();
+  state.current=state.home;
+  state.selected=state.home;
+  ledger.clubFatigueTicks=clubRules.roles.reduce((total,role)=>{
+    const worked=ledger.workByJob.get(`bare:${role.id}`)??0;
+    return total+worked*role.fatigueTicks/role.referenceTicks;
+  },0);
+  prepareTurnStartTime(ledger,healthSettlement);
+  state.bikeRiddenLastWeek=ledger.bikeRidden;
+  state.scooterRiddenLastWeek=ledger.scooterRidden;
+  state.ledger=newLedger();
+  state.weeklyMovies=null;
+  state.pendingFare=null;
+  const settled=`Week ${endedWeek} settled. Week ${state.week} starts at home.`;
+  state.message=()=>[messageText(message),evicted?'Evicted. Your new home is West End Park.':'',loanSettlement,settled].filter(Boolean).join(' ');
+  renderRecap(recap);
+  startNextTurn();
+}
+function renderRecap({ledger,rent,rentPaid,evicted,endedAt,endedWeek,penalty,healthBefore,healthAfter,foodStorageAtWeekEnd,dietHealthChange}) {
+  const debtPaid=ledger.arrearsPayments;
+  const spent=ledger.food+ledger.shopping+(ledger.pawnRedemptions??0)+(ledger.weekendSpending??0)+ledger.fares+(ledger.chauffeurFee??0)+ledger.mugging+ledger.phoneSpending+ledger.scamLoss+rentPaid+debtPaid+ledger.leasePayments+ledger.rentPrepaid+ledger.moveoutRent;
+  const rows=[
+    ['Earned',money(ledger.gross)],
+    ['Hours worked',format(ledger.workTicks)],
+    ['Spent',money(spent)],
+    ['Food purchases',money(ledger.food)],
+    ['Travel fares',money(ledger.fares)],
+    ['Lost to mugging',money(ledger.mugging)],
+    ['Rent paid at settlement',rent?`${money(rentPaid)} of ${money(rent)}`:'Not due'],
+    ['Rent arrears',money(state.arrears)],
+    ['Meals',weeklyMealRecap(ledger,penalty)],
+    ['Food storage',foodStorageAtWeekEnd]
+  ];
+  if (debtPaid) rows.push(['Arrears paid from cash',money(debtPaid)]);
+  if (ledger.leasePayments) rows.push(['Move-in payment',money(ledger.leasePayments)]);
+  if (ledger.rentPrepaid) rows.push(['Rent paid in advance',money(ledger.rentPrepaid)]);
+  if (ledger.moveoutRent) rows.push(['Previous home’s final rent',money(ledger.moveoutRent)]);
+  if (ledger.loanProceeds) rows.push(['Loan proceeds',money(ledger.loanProceeds)]);
+  if (ledger.pawnAdvances) rows.push(['Pawn loans',money(ledger.pawnAdvances)]);
+  if (ledger.pawnSales) rows.push(['Pawn shop sales',money(ledger.pawnSales)]);
+  if (ledger.pawnRedemptions) rows.push(['Pawn ticket redemptions',money(ledger.pawnRedemptions)]);
+  if (ledger.loanPayments) rows.push(['Loan payments',money(ledger.loanPayments)]);
+  if (ledger.loanInterest) rows.push(['Loan interest added',money(ledger.loanInterest)]);
+  if (ledger.savingsInterest) rows.push(['Savings interest',money(ledger.savingsInterest)]);
+  if (ledger.bankLosses.length) rows.push(['Bank incident losses',ledger.bankLosses.join(' ')]);
+  if (evicted) rows.push(['Housing','Evicted to West End Park']);
+  if (ledger.theftLosses.length) rows.push(['Stolen at West End Park',[...new Set(ledger.theftLosses)].join(', ')]);
+  if (dietHealthChange) rows.push(['Health from food',healthDelta(0,dietHealthChange),true]);
+  if (ledger.relaxationClosedWeek) rows.push(['Final action','Relaxing used the remaining time. Meal effects and recovery are handled at week end.']);
+  if (healthBefore!==healthAfter) rows.push(['Health at week end',`${formatHealth(healthBefore)} → ${formatHealth(healthAfter)}`,true]);
+  for (const {message,loss} of ledger.injuries) {
+    rows.push(['Work injury',message]);
+    if (loss) rows.push(['Health lost to injury',healthDelta(100,100-loss),true]);
+  }
+  if (ledger.weekendSpending) rows.push(['Weekend spending',money(ledger.weekendSpending)]);
+  if (ledger.chauffeurFee) rows.push(['Weekly chauffeur fee',money(ledger.chauffeurFee)]);
+  if (ledger.shopping) rows.push(['Other purchases & tuition',money(ledger.shopping)]);
+  if (ledger.deliveryRefunds) rows.push(['Package refunds',money(ledger.deliveryRefunds)]);
+  if (ledger.foodDeliveryRefunds) rows.push(['Puber Eats refunds',money(ledger.foodDeliveryRefunds)]);
+  if (ledger.failedMealDeliveries) rows.push(['Meal delivery',`${ledger.failedMealDeliveries} ${ledger.failedMealDeliveries===1?'order never arrived':'orders never arrived'}.`]);
+  if (ledger.phoneSpending) rows.push(['Phone plan & repairs',money(ledger.phoneSpending)]);
+  if (ledger.scamLoss) rows.push(['Phone scam','A caller took some of your cash.']);
+  if (ledger.eventBonus) rows.push(['Laundry day','You found cash in an old jacket.']);
+  if (ledger.prizes) rows.push(['Prizes',money(ledger.prizes)]);
+  if (ledger.casinoWager) {
+    const {game,count=1,net}=ledger.casinoWager;
+    if (count===1) rows.push(['Casino wager',`${game} · ${casinoNetText(net)}`]);
+    else rows.push(['Casino wagers',`${count} wagers · Net ${casinoNetText(net)}`]);
+  }
+  if (ledger.familyGift) rows.push(['Family gift',money(ledger.familyGift)]);
+  if (ledger.books.length) rows.push(['Subjects studied',ledger.books.join(', ')]);
+  if (ledger.studyMinutesSaved) rows.push(['Caffeine study savings',`${ledger.studyMinutesSaved} min`]);
+  if (ledger.courses.length) rows.push(['Courses completed',ledger.courses.join(', ')]);
+  if (ledger.courseLevels.size) rows.push(['Course progress',[...ledger.courseLevels.values()].join(', ')]);
+  if (ledger.movies.length) {
+    rows.push(['Cinemeh films',ledger.movies.join(', ')]);
+    rows.push(['Cinema happiness',`+${ledger.movieHappiness}`,true]);
+  }
+  if (ledger.breakdowns.length) rows.push(['Appliances broken',ledger.breakdowns.join(', ')]);
+  if (ledger.spoiled) rows.push(['Food spoiled',foodWeeksLabel(ledger.spoiled)]);
+  if (ledger.discarded) rows.push(['Food discarded',foodWeeksLabel(ledger.discarded)]);
+  if (ledger.bikeNote) rows.push(['Bike',ledger.bikeNote]);
+  const itemPenalty=itemTimePenalties(ledger).reduce((total,[,ticks])=>total+ticks,0);
+  if (itemPenalty) rows.push(['Item time penalty',`Next week −${format(itemPenalty)}`]);
+  if (ledger.clubWork.length) {
+    rows.push(['Club jobs worked',ledger.clubWork.join(', ')]);
+    rows.push(['Club tips',money(ledger.clubTips)]);
+    rows.push(['Late work',`Next week −${format(ledger.clubFatigueTicks)}`]);
+  }
+  if (ledger.clubDismissals.length) rows.push(['Dismissed from',ledger.clubDismissals.join(', ')]);
+  if (ledger.jobApplications.length) rows.push(['Job applications',()=>ledger.jobApplications.map(messageText).join('\n\n')]);
+  state.recap={
+    title:`${playerWeekPrefix(state)}Week ${endedWeek} recap`,
+    location:ledger.unfinishedTrip?`Ended on the way to ${fullName(ledger.unfinishedTrip)}.`:`Ended at ${fullName(endedAt)}.`,
+    next:matchWinner?'Match complete.':`Week ${state.week} at home\nTime left ${format(state.ticks)}\nCash ${money(state.cash)}`,
+    rows
+  };
+  renderSavedRecap();
+}
+
+function renderSavedRecap(open=Boolean(state.recap)) {
+  const recap=$('recap');
+  recap.hidden=!state.recap;
+  recap.open=open && Boolean(state.recap);
+  if (!state.recap) return;
+  const {title,location,next,rows}=state.recap;
+  $('recap-title').textContent=title;
+  $('recap-location').textContent=location;
+  $('recap-rows').replaceChildren(...rows.map(([label,value,isStateValue])=>{
+    const row=document.createElement('div');
+    if (isStateValue) row.className='stat-info';
+    const term=document.createElement('dt');
+    const detail=document.createElement('dd');
+    term.textContent=label;
+    detail.textContent=messageText(value);
+    if (label==='Job applications') detail.className='job-application-history';
+    row.append(term,detail);
+    return row;
+  }));
+  $('recap-next').textContent=next;
+}
+function finishEarly() {
+  if (state.trip || $('handoff').open) return;
+  endWeek();
+  render();
+  keepPawnVisible(...point(state.home));
+}
+
+function workPrimaryJob() {
+  workMarketJob(jobById.get(primaryJobs[state.current]));
+}
+
+function buyTakeout(storeLeftovers=false) {
+  const item=quickTakeout();
+  buyCatalogItem(foodRules.takeoutVenue,item,1,'Poutine Palace takeout',{storeLeftovers});
+}
+
+function buyGroceries() {
+  const item=quickGroceries();
+  buyCatalogItem(foodRules.market,item,1,item.name,{weeksPerPack:groceryOffer().weeks});
+}
+
+function prepareMeal() {
+  prepareStock(bestStoredMeal());
+}
+
+function transportSprite(canvas,mode,frame) {
+  const sprite=canvas.getContext('2d');
+  sprite.clearRect(0,0,24,20);
+  const rect=(x,y,w,h,color)=>{sprite.fillStyle=color;sprite.fillRect(x,y,w,h);};
+  const ink='#152d35';
+  const gold='#e9af5e';
+  const jacket='#3f9c88';
+  const skin='#e6ab79';
+  const wheels=(x,y)=>{
+    rect(x,y,6,5,ink);
+    rect(x+2,y+1,2,3,frame?'#e1d9bf':'#8e9da0');
+  };
+  rect(3,18,18,2,'#10262f88');
+  if (mode==='chauffeur' || mode==='rideshare') {
+    const color=mode==='chauffeur'?'#496477':'#dc8e38';
+    rect(6,7-frame,12,5,ink);
+    rect(7,8-frame,4,3,'#87b6b7');
+    rect(12,8-frame,5,3,'#b6cbbe');
+    rect(2,11,20,5,ink);
+    rect(3,11,18,3,color);
+    rect(20,12,2,2,'#f9eab0');
+    wheels(4,14);
+    wheels(15,14);
+    return;
+  }
+  if (mode==='bike' || mode==='scooter') {
+    const bike=mode==='bike';
+    const y=bike?14:15;
+    wheels(2,y);
+    wheels(16,y);
+    rect(5,15,15,2,bike?'#d9a552':'#609ca4');
+    rect(16,10,2,5,ink);
+    rect(15,10,5,1,ink);
+    if (bike) {
+      rect(7,13,2,4,gold);
+      rect(6,11,6,2,ink);
+    }
+    rect(10,4-frame,5,3,'#a64b36');
+    rect(11,7-frame,4,3,skin);
+    rect(9,9-frame,5,5,jacket);
+    rect(13,10,4,2,jacket);
+    rect(frame?11:9,bike?13:14,3,3,ink);
+    return;
+  }
+  rect(9,2,6,3,'#a64b36');
+  rect(10,5,5,3,skin);
+  rect(8,8,8,6,jacket);
+  rect(7+(mode==='walk'?frame:0),9,2,5,skin);
+  rect(15,9,2,5,skin);
+  rect(mode==='walk' && frame?8:10,14,2,4,ink);
+  rect(mode==='walk' && frame?15:13,14,2,4,ink);
+}
+function paintPawn(x,y,mode,frame,position,elapsed=0) {
+  const pawn=$('pawn');
+  lastPawn=[x,y];
+  if (vgaTester) {
+    vgaTester.positionPawn(pawn,position);
+    vgaTester.paintTravelPortrait(pawn,mode,frame,position,elapsed);
+  } else {
+    pawn.style.left=`${x/WORLD.width*100}%`;
+    pawn.style.top=`${y/WORLD.height*100}%`;
+    transportSprite(pawn,mode,frame);
+  }
+  pawn.dataset.mode=mode;
+}
+const art={home:['#b1734f','#a13f43','#efb988'],food:['#be6a46','#963a2d','#efcc85'],shop:['#677f82','#396e65','#d6c27f'],office:['#6a778e','#454f74','#b9cad0'],school:['#6d8387','#47626c','#f1c48d'],hospital:['#7faaa0','#4c7f77','#f4e6c2'],fun:['#6b768c','#414f6b','#ecad75'],depot:['#758887','#3e5a67','#cdb27f'],tavern:['#946348','#3b625c','#f2c27a'],convenience:['#a17e4a','#3e685c','#f1ca82'],liquor:['#a17e4a','#584262','#f1ca82'],industry:['#6c8482','#435a64','#b9ab73']};
+function facade(canvas,place,index) {
+  const c=canvas.getContext('2d');
+  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+  if (place.type==='park') {
+    r(1,23,30,4,'#9eb57a');
+    r(8,12,3,12,'#6e533c');
+    r(3,8,14,8,'#3f7859');
+    r(5,5,10,4,'#589060');
+    r(5,8,5,4,'#82a565');
+    r(17,14,12,4,'#ae7a46');
+    r(16,19,14,2,'#ae7a46');
+    r(18,21,2,3,'#40534b');
+    r(27,21,2,3,'#40534b');
+    return;
+  }
+  const [wall,roof,glass]=art[place.type];
+  r(1,24,29,4,'#c4c5a3');r(3,23,25,2,'#788b79');
+  r(4,9,24,14,wall);r(4,9,24,2,roof);r(27,10,2,13,'#324957');
+  if (['home','school','tavern'].includes(place.type)) {
+    for (let row=0;row<7;row++) r(14-row*2,3+row,4+row*4,1,roof);
+    r(5,8,5,1,'#e7d2b4');r(14,4,4,1,'#e7d2b4');
+  } else {
+    r(3,6,26,4,roof);r(5,5,20,2,'#f2e6c4');r(8+(index%4),7,12,2,glass);
+    if (['food','shop','fun','convenience'].includes(place.type)) for(let i=0;i<6;i++) r(5+4*i,13,4,3,i%2?roof:glass);
+  }
+  [7,13,21].forEach((x,i)=>{if ((index+i)%5!==0){r(x,17,4,4,'#354d55');r(x,17,3,2,glass);}});
+  r(15,17,4,7,'#33464e');r(17,19,1,1,glass);
+  if (place.type==='depot' || place.type==='industry') {r(10,15,13,9,'#3b5359');for(let y=16;y<23;y+=2)r(11,y,11,1,glass);}
+  if (place.type==='hospital') {r(14,9,3,7,'#96424a');r(12,11,7,3,'#96424a');}
+  if (place.type==='liquor') {
+    r(11,10,10,6,roof);
+    r(15,10,2,3,glass);
+    r(14,13,4,3,glass);
+  }
+  r(1,20,3,3,'#567762');r(29,19,2,4,'#567762');
+}
+function line(points,color,width,dash=[]) {
+  ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';
+  points.forEach(([x,y],idx)=>idx?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
+}
+const point = id=>[nodes.get(id).x,nodes.get(id).y];
+const segment = road=>[point(road.a),point(road.b)];
+function boardText(value,x,y,color='#274c50',size=11) {
+  ctx.fillStyle=color;ctx.textAlign='center';ctx.font=`800 ${size}px Segoe UI, sans-serif`;ctx.fillText(value,x,y);
+}
+
+const riverCenter=riverX/100*WORLD.width;
+const riverBends = [
+  [19,0,21],[23,74,26],[3,145,23],[13,215,24],[-3,285,24],
+  [-4,395,22],[2,480,23],[-6,605,23],[-24,685,21],[-20,746,23],[-27,WORLD.height,26]
+].map(([offset,y,width])=>[riverCenter+offset,y,width]);
+const westBank = riverBends.map(([x,y,width])=>[x-width,y]);
+const eastBank = riverBends.map(([x,y,width])=>[x+width,y]);
+
+function paintRiver(context) {
+  context.beginPath();
+  context.moveTo(...westBank[0]);
+  for (const point of westBank.slice(1)) context.lineTo(...point);
+  for (let index=eastBank.length-1; index>=0; index--) context.lineTo(...eastBank[index]);
+  context.closePath();
+  context.fillStyle='#5e969b';
+  context.fill();
+}
+
+function drawMap(route) {
+  if (vgaTester) {
+    vgaTester.draw(route);
+    return;
+  }
+  const bounds=mapWorld.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  const width=Math.round(bounds.width*dpr);
+  const height=Math.round(bounds.height*dpr);
+  if (board.width!==width || board.height!==height) {
+    board.width=width;
+    board.height=height;
+  }
+  ctx.setTransform(board.width/WORLD.width,0,0,board.height/WORLD.height,0,0);
+  ctx.fillStyle='#e8e7d3';
+  ctx.fillRect(0,0,WORLD.width,WORLD.height);
+  for (const district of mapDistricts) {
+    const {x,y,width,height,color}=district;
+    ctx.fillStyle=color;
+    ctx.fillRect(x,y,width,height);
+    ctx.strokeStyle='#29483c35';
+    ctx.lineWidth=1;
+    ctx.strokeRect(x+.5,y+.5,width-1,height-1);
+  }
+  for (let x=4;x<WORLD.width;x+=17) for(let y=5;y<WORLD.height;y+=17) {
+    if ((x*17+y*31)%7<3) {
+      ctx.fillStyle='#48675118';
+      ctx.fillRect(x,y,2,2);
+    }
+  }
+  paintRiver(ctx);
+  line(westBank,'#f4ecd1',4);
+  line(eastBank,'#f4ecd1',4);
+  for (const [offset,y] of [[17,49],[11,119],[8,190],[7,261],[-6,331],[4,444],[-2,559],[-14,655],[-19,709],[-24,790]]) {
+    const x=riverCenter+offset;
+    line([[x-12,y],[x-2,y],[x+1,y+2],[x+10,y+2]],'#a8c8c2',2);
+    line([[x-5,y+7],[x+7,y+7]],'#8ab5b3',1.5);
+  }
+  ctx.save();
+  ctx.translate(riverCenter+2,505);
+  ctx.rotate(-Math.PI/2);
+  boardText('FEWSTER RIVER',0,0,'#eff4dc',12);
+  ctx.restore();
+  const greens=[[55,291],[410,508],[150,567],[305,621],[420,695],[252,694],[100,740],[540,266],[688,240],[927,236],[1120,100],[1253,203],[1390,244],[1440,534],[1287,564],[1340,681],[994,750],[943,794]];
+  for (const [x,y] of greens) {
+    for(let i=0;i<3;i++) {
+      const px=x+(i-1)*11;
+      const py=y+(i%2)*5;
+      ctx.fillStyle='#55765f';
+      ctx.fillRect(px-3,py-2,6,8);
+      ctx.fillRect(px-5,py+4,10,4);
+      ctx.fillStyle='#eaf0d9';
+      ctx.fillRect(px-2,py-3,4,3);
+    }
+  }
+  const [yardX,serviceY]=point('industry-corner');
+  const yardRight=point('warehouse')[0];
+  ctx.fillStyle='#c2ccc3';
+  ctx.fillRect(yardX+24,serviceY+32,yardRight-yardX-12,18);
+  for (let x=yardX+32;x<yardRight;x+=22) {
+    line([[x,serviceY+35],[x+8,serviceY+46]],'#eaeadd',1.5);
+  }
+  const closed=activeRoadClosures(state.scene);
+  for (const road of testerRoads) {
+    const p=segment(road);
+    const arterial=road.kind==='ring';
+    const freight=['freight','service'].includes(road.kind);
+    const bridge=road.kind==='bridge';
+    line(p,bridge?'#2e5258':arterial?'#667f79':freight?'#6f7f80':'#93a294',bridge?19:arterial?15:freight?12:8);
+    line(p,bridge?'#dbd2af':arterial?'#abc3b2':freight?'#a7b0a6':'#f0ebd7',bridge?12:arterial?10:freight?8:5);
+    if (arterial) line(p,'#eff2de',1.7,[6,7]);
+    if (road.kind==='home') line(p,'#b6782e',3,[2,5]);
+    if (road.kind==='service') line(p,'#615e44',2,[3,5]);
+  }
+  if (route.length>1) {
+    line(route.map(point),'#14574d',10);
+    line(route.map(point),'#91ecc6',6);
+  }
+  for (const road of testerRoads.filter(road=>closed.includes(road.id))) {
+    const p=segment(road);
+    line(p,'#993b36',9,[10,8]);
+    const position=road.kind==='bridge'?0.25:0.5;
+    const [x,y]=p[0].map((value,index)=>value+(p[1][index]-value)*position);
+    ctx.fillStyle='#96362e';
+    ctx.fillRect(x-11,y-11,22,22);
+    line([[x-5,y-5],[x+5,y+5]],'#fff1d7',2);
+    line([[x-5,y+5],[x+5,y-5]],'#fff1d7',2);
+  }
+  boardText('NORTH BRIDGE',riverCenter,point('ring-east')[1]-24,'#193c44',11);
+  boardText('SOUTH BRIDGE',riverCenter,point('south-se')[1]-24,'#193c44',11);
+  boardText('FREIGHT ROAD',yardX+61,serviceY-53,'#395950',12);
+  line([[1435,76],[1435,48],[1429,55],[1435,48],[1441,55]],'#3e5d65',2);
+  boardText('N',1435,39,'#3e5d65',12);
+}
+
+function worldPosition(x,y) {
+  return [x/WORLD.width*mapWorld.clientWidth,y/WORLD.height*mapWorld.clientHeight];
+}
+function centreView(x,y) {
+  const [left,top]=worldPosition(x,y);
+  atlas.scrollLeft=left-atlas.clientWidth/2;
+  atlas.scrollTop=top-atlas.clientHeight/2;
+  updateMiniWindow();
+}
+function setView(next,x,y) {
+  if (vgaTester) {
+    vgaTester.setView(next);
+    return;
+  }
+  view=next;
+  atlas.dataset.zoomed=String(view!=='overview');
+  $('overview').setAttribute('aria-pressed',String(next==='overview'));
+  $('focus-player').setAttribute('aria-pressed',String(next==='player'));
+  for (const [id,button] of districtFocus) button.setAttribute('aria-pressed',String(next===id));
+  if (next==='overview') {
+    atlas.scrollLeft=0;
+    atlas.scrollTop=0;
+    updateMiniWindow();
+  } else {
+    centreView(x,y);
+  }
+}
+function keepPawnVisible(x,y) {
+  if (vgaTester) return;
+  if (view==='overview') return;
+  const [left,top]=worldPosition(x,y);
+  const padding=24;
+  if (left<atlas.scrollLeft+padding || left>atlas.scrollLeft+atlas.clientWidth-padding ||
+      top<atlas.scrollTop+padding || top>atlas.scrollTop+atlas.clientHeight-padding) {
+    centreView(x,y);
+  }
+}
+function updateMiniWindow() {
+  const indicator=$('mini-window');
+  if (vgaTester) {
+    indicator.hidden=true;
+    return;
+  }
+  const width=mapWorld.clientWidth||1;
+  const height=mapWorld.clientHeight||1;
+  indicator.hidden=view==='overview';
+  indicator.style.left=atlas.scrollLeft/width*100+'%';
+  indicator.style.top=atlas.scrollTop/height*100+'%';
+  indicator.style.width=Math.min(1,atlas.clientWidth/width)*100+'%';
+  indicator.style.height=Math.min(1,atlas.clientHeight/height)*100+'%';
+}
+function drawMinimap() {
+  if (vgaTester) {
+    vgaTester.drawMinimap();
+    return;
+  }
+  miniContext.setTransform(miniCanvas.width/WORLD.width,0,0,miniCanvas.height/WORLD.height,0,0);
+  miniContext.fillStyle='#e8e7d3';
+  miniContext.fillRect(0,0,WORLD.width,WORLD.height);
+  for (const {x,y,width,height,color} of mapDistricts) {
+    miniContext.fillStyle=color;
+    miniContext.fillRect(x,y,width,height);
+  }
+  paintRiver(miniContext);
+  const closedRoads=activeRoadClosures(state.scene);
+  for (const road of testerRoads) {
+    const [[x,y],[endX,endY]]=segment(road);
+    const closed=closedRoads.includes(road.id);
+    miniContext.strokeStyle=closed?'#993b36':road.kind==='bridge'?'#e9d9ab':road.kind==='ring'?'#4e736b':'#8a9c8e';
+    miniContext.lineWidth=road.kind==='bridge'?20:road.kind==='ring'?12:8;
+    miniContext.setLineDash(closed?[15,9]:[]);
+    miniContext.beginPath();
+    miniContext.moveTo(x,y);
+    miniContext.lineTo(endX,endY);
+    miniContext.stroke();
+  }
+  updateMiniWindow();
+}
+
+function positionOnWorld(element,x,y) {
+  element.style.setProperty('--x',x/WORLD.width*100+'%');
+  element.style.setProperty('--y',y/WORLD.height*100+'%');
+}
+const finder=$('mini-destination');
+for (const district of mapDistricts) {
+  const {id,name,color,x,y,width,height}=district;
+  const heading=document.createElement(vgaTester ? 'button' : 'p');
+  heading.className='district';
+  heading.style.setProperty('--tag',color);
+  const [labelX,labelY]=vgaTester?.districtTitle(id) ?? cityDistricts[id].title;
+  positionOnWorld(heading,labelX/100*WORLD.width,labelY/100*WORLD.height);
+  heading.textContent=name;
+  if (vgaTester) {
+    heading.type='button';
+    heading.addEventListener('click',()=>{
+      setView(id);
+      districtFocus.get(id).focus({preventScroll:true});
+    });
+  }
+  $('district-labels').append(heading);
+
+  const focus=document.createElement('button');
+  focus.type='button';
+  focus.className='map-tool';
+  focus.id='focus-'+id;
+  focus.textContent=name;
+  focus.setAttribute('aria-label','Focus '+name);
+  focus.addEventListener('click',()=>setView(id,x+width/2,y+height/2));
+  $('map-tools').append(focus);
+  districtFocus.set(id,focus);
+
+  const group=document.createElement('optgroup');
+  group.label=name;
+  for (const place of locations.filter(place=>place.district===id)) {
+    const option=document.createElement('option');
+    option.value=place.id;
+    option.textContent=place.name;
+    group.append(option);
+  }
+  finder.append(group);
+}
+
+const compactLabels = {
+  gated:'Gated',uni:'Bovine U.',techno:'Techno',hospital:'Hospital',library:'Book Repo',
+  pizza:'High Ground','river-park':'River Park',warehouse:'Fulfill #4',
+  pawn:'Pawn Again',liquor:'Hops & Scotch',wally:'Wallymart',bulk:'Bulkco',bud:'Budtenders',
+  employment:'Employment Office',bare:'Bare Necessities'
+};
+for (const [index,place] of locations.entries()) {
+  const [x,y]=point(place.id);
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='stop';
+  button.id='stop-'+place.id;
+  button.title=place.name;
+  button.dataset.district=place.district;
+  button.dataset.type=place.type;
+  button.toggleAttribute('data-compact',Object.hasOwn(compactLabels,place.id));
+  positionOnWorld(button,x,y);
+  if (!vgaTester) {
+    const icon=document.createElement('canvas');
+    icon.width=32;
+    icon.height=28;
+    icon.setAttribute('aria-hidden','true');
+    facade(icon,place,index);
+    const label=document.createElement('span');
+    label.textContent=compactLabels[place.id]??place.label;
+    button.append(icon,label);
+  }
+  $('locations').append(button);
+  buttons.set(place.id,button);
+
+  const marker=document.createElement('button');
+  marker.type='button';
+  marker.className='mini-stop';
+  marker.id='mini-'+place.id;
+  marker.title=place.name;
+  marker.tabIndex=-1;
+  marker.style.left=x/WORLD.width*100+'%';
+  marker.style.top=y/WORLD.height*100+'%';
+  minimap.append(marker);
+  miniButtons.set(place.id,marker);
+  for (const control of [button,marker]) {
+    control.addEventListener('click',event=>{if (event.detail<2) goTo(place.id);});
+    control.addEventListener('pointerenter',event=>{
+      if (event.pointerType==='mouse') previewDestination(place.id);
+    });
+    control.addEventListener('focus',()=>previewDestination(place.id));
+  }
+}
+for (const [id,scene] of Object.entries(scenes)) {
+  const option=document.createElement('option');
+  option.value=id;
+  option.textContent=scene.label??scene.title;
+  $('scenario').append(option);
+}
+$('travel').addEventListener('click',()=>{
+  if (state.pendingFare) goTo(state.pendingFare,true);
+});
+$('cancel-trip').addEventListener('click',()=>{
+  state.pendingFare=null;
+  if (vgaTester) {
+    vgaTester.dismissReview(true);
+    render();
+    return;
+  }
+  state.selected=state.current;
+  state.message='Ride cancelled.';
+  render();
+  finder.focus({preventScroll:true});
+});
+$('rest').addEventListener('click',event=>{if(event.detail<2)finishEarly();});
+$('rest').addEventListener('keydown',event=>{if(event.repeat)event.preventDefault();});
+$('relax').addEventListener('click',relaxAtPark);
+$('work').addEventListener('click',workPrimaryJob);
+$('takeout').addEventListener('click',()=>buyTakeout());
+$('takeout-store').addEventListener('click',()=>buyTakeout(true));
+$('groceries').addEventListener('click',buyGroceries);
+$('eat').addEventListener('click',prepareMeal);
+$('eat-garbage').addEventListener('click',eatFromGarbage);
+$('browse-shop').addEventListener('click',openShop);
+$('shop-inspector-close').addEventListener('click',()=>clearShopInspector(true));
+$('shop-apply').addEventListener('click',()=>{
+  if (showLocationPanel(state.current==='employment'?'office':'online') && state.current==='library') {
+    $('repository-job-employer').focus({preventScroll:true});
+  }
+});
+$('repository-job-employer').addEventListener('change',event=>{
+  shopFilter=event.target.value;
+  clearJobEmployerSearch();
+  clearShopInspector();
+  renderShop();
+  $('shop-catalog').scrollTop=0;
+});
+$('repository-job-back').addEventListener('click',showRepositoryJobList);
+$('repository-application-ok').addEventListener('click',dismissRepositoryApplicationReceipt);
+$('library-book-category').addEventListener('change',event=>{
+  if (shopFilter!==event.target.value) delete $('shop-dialog').dataset.purchasedItem;
+  shopFilter=event.target.value;
+  clearShopInspector();
+  renderShop();
+  $('shop-catalog').scrollTop=0;
+});
+$('shop-delivery').addEventListener('click',()=>showLocationPanel('delivery'));
+$('shop-venue').addEventListener('click',()=>{
+  const fromBelongings=locationPanelMode==='belongings';
+  const fromHomeComputer=$('shop-dialog').hasAttribute('data-home-computer-browser');
+  const fromRepositoryComputer=$('shop-dialog').hasAttribute('data-repository-computer');
+  const bankingService=repositoryBankingService();
+  if (showLocationPanel('venue')) {
+    if (fromBelongings) $('shop-belongings').focus({preventScroll:true});
+    else if (fromHomeComputer) $('shop-home-computer').focus({preventScroll:true});
+    else if (bankingService) $(bankingService==='brokerage'?'shop-banking-brokerage':'shop-banking').focus({preventScroll:true});
+    else if (fromRepositoryComputer) $('shop-apply').focus({preventScroll:true});
+  }
+});
+initBankingControls();
+$('shop-dialog').querySelector('.location-window-header form').addEventListener('submit',event=>{
+  if (!$('shop-dialog').hasAttribute('data-repository-computer')) return;
+  event.preventDefault();
+  $('shop-venue').click();
+});
+$('shop-dialog').addEventListener('close',event=>{
+  if (!event.currentTarget.open) {
+    clearRepositoryApplicationReceipt();
+    closeRepositoryJobOffers();
+    renderBankBranch();
+    if (!$('bank-dialog').open) finishVenueWeekOnExit();
+  }
+});
+initPhoneMenu();
+initFoodDelivery();
+initPrimeDelivery();
+initJobOffers();
+initTurnStartDialog();
+$('phone-renew').addEventListener('click',()=>{
+  const message=renewPhonePlan();
+  if (message) completeAction(message);
+});
+$('phone-repair').addEventListener('click',()=>{
+  const message=repairPhoneScreen();
+  if (message) completeAction(message);
+});
+$('phone-battery').addEventListener('click',()=>{
+  const message=replacePhoneBattery();
+  if (message) completeAction(message);
+});
+$('arrears-payment-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const amount=$('arrears-amount');
+  const message=payHousingArrears(amount.value===''?undefined:amount.valueAsNumber);
+  if (message) {
+    event.currentTarget.reset();
+    completeAction(message);
+  }
+});
+$('phone-alerts').addEventListener('change',event=>{
+  if (!canServicePhone()) return;
+  state.phone.alerts=event.target.checked;
+  renderPhone();
+});
+$('shop-pay-club-cover').addEventListener('click',payClubCover);
+$('shop-relax').addEventListener('click',relaxAtShop);
+$('shop-full-relax').addEventListener('click',fullRelaxAtShop);
+$('shop-eat-garbage').addEventListener('click',eatFromGarbage);
+$('auto-eat').addEventListener('change',event=>{
+  state.autoEat=event.target.checked;
+  renderAutoEatPreview();
+});
+initGameAudioSettings();
+$('use-jones-travel-music').addEventListener('change',()=>syncGameMusic());
+$('confirm-travel-destination').addEventListener('change',event=>{
+  if (event.target.checked || !vgaTester.dismissReview()) return;
+  state.pendingFare=null;
+  render();
+});
+$('debug-mode').addEventListener('change',()=>{
+  renderDebug();
+  renderVenueActions();
+  if ($('shop-dialog').open) renderShop(shopMessage);
+});
+$('debug-panel').addEventListener('toggle',renderDebug);
+$('show-job-requirements').addEventListener('change',()=>{
+  render();
+  renderSavedRecap($('recap').open);
+  if ($('shop-dialog').open) renderShop(shopMessage);
+});
+$('show-job-descriptions').addEventListener('change',()=>{
+  if ($('shop-dialog').open) renderShop(shopMessage);
+});
+$('education-study-time').addEventListener('change',()=>{
+  if ($('shop-dialog').open && state.current==='uni') renderShop(shopMessage);
+});
+$('show-state-values').addEventListener('change',render);
+for (const id of ['show-stat-info','show-action-times','show-comprehensive-info','advanced-food-mode']) {
+  $(id).addEventListener('change',()=>{
+    render();
+    if ($('shop-dialog').open) renderShop(shopMessage);
+    if (id==='show-stat-info' && $('food-delivery-dialog').open) renderFoodDelivery();
+  });
+}
+const groceryPack=$('grocery-pack');
+for (const weeks of foodRules.packSizes) groceryPack.add(new Option('',weeks));
+groceryPack.addEventListener('change',renderVenueActions);
+$('players').addEventListener('change',updateSetupSeats);
+$('open-setup').addEventListener('click',()=>{
+  if (!$('game-phone').open || state.trip) return;
+  closePhoneMenu();
+  openMatchSetup();
+});
+$('cancel-setup').addEventListener('click',()=>$('match-setup').close());
+$('match-setup').addEventListener('close',()=>{
+  if (state) renderPhoneMenu();
+});
+$('match-setup').addEventListener('cancel',event=>{
+  if (!state || matchWinner) event.preventDefault();
+});
+$('match-setup').addEventListener('close',()=>$('appearance-picker').close());
+$('match-result').addEventListener('cancel',event=>event.preventDefault());
+$('restart-match').addEventListener('click',()=>{
+  $('match-result').close();
+  openMatchSetup();
+});
+$('setup-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const seats=[...$('setup-goals').children].filter(seat=>!seat.disabled);
+  const targets=seats.map(seat=>
+    Object.fromEntries(matchGoals.map(({id})=>[id,Number(seat.querySelector(`[name="${id}"]`).value)])));
+  const appearances=seats.map(seat=>seat.querySelector('[name="appearance"]').value);
+  const names=seats.map(readSetupPlayerName);
+  matchSetup={home:$('home').value,scenario:$('scenario').value,profile:$('profile').value,startingCash:$('starting-cash').valueAsNumber,cbcPenalty:$('cbc-penalty').value,careerTime:$('career-time').value,targets,appearances,names};
+  $('match-setup').close();
+  reset();
+});
+$('mode').addEventListener('change',()=>{
+  if (state.trip || $('handoff').open || !selectTravelMode($('mode').value)) {
+    renderPhoneMenu();
+    return;
+  }
+  if (!vgaTester) state.pendingFare=null;
+  state.message='';
+  render();
+});
+$('overview').addEventListener('click',()=>setView('overview'));
+$('map-city').addEventListener('click',()=>setView('overview'));
+$('focus-player').addEventListener('click',()=>goTo(state.current));
+finder.addEventListener('change',()=>{
+  const id=finder.value;
+  finder.value='';
+  if (id) goTo(id);
+});
+minimap.addEventListener('click',event=>{
+  if (event.target.closest('.mini-stop')) return;
+  const bounds=minimap.getBoundingClientRect();
+  const x=(event.clientX-bounds.left)/bounds.width*WORLD.width;
+  const y=(event.clientY-bounds.top)/bounds.height*WORLD.height;
+  setView('pan',x,y);
+});
+atlas.addEventListener('scroll',updateMiniWindow,{passive:true});
+atlas.addEventListener('keydown',event=>{
+  if (vgaTester || event.target!==atlas || view==='overview') return;
+  const directions={ArrowLeft:[-55,0],ArrowRight:[55,0],ArrowUp:[0,-55],ArrowDown:[0,55]};
+  if (!directions[event.key]) return;
+  event.preventDefault();
+  atlas.scrollBy(...directions[event.key]);
+});
+let drag;
+atlas.addEventListener('pointerdown',event=>{
+  if (vgaTester || view==='overview' || event.pointerType==='touch' || event.button!==0 || event.target.closest('button')) return;
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:atlas.scrollLeft,top:atlas.scrollTop};
+  atlas.setPointerCapture(event.pointerId);
+  atlas.dataset.dragging='true';
+});
+atlas.addEventListener('pointermove',event=>{
+  if (drag?.id!==event.pointerId) return;
+  atlas.scrollLeft=drag.left+drag.x-event.clientX;
+  atlas.scrollTop=drag.top+drag.y-event.clientY;
+});
+atlas.addEventListener('lostpointercapture',()=>{
+  drag=null;
+  atlas.dataset.dragging='false';
+});
+function setupSeatDisplayName(seat) {
+  return playerDisplayName({name:readSetupPlayerName(seat),seat:Number(seat.dataset.player)-1});
+}
+
+function updateSetupPortraitLabel(seat) {
+  const button=seat.querySelector('.appearance-option');
+  const portrait=button.querySelector('.appearance-name').textContent;
+  button.setAttribute('aria-label',`Change portrait for ${setupSeatDisplayName(seat)}, ${portrait} selected`);
+}
+
+function setSetupAppearance(seat,appearance) {
+  const {id,name}=appearance;
+  const button=seat.querySelector('.appearance-option');
+  seat.querySelector('[name="appearance"]').value=id;
+  button.querySelector('.appearance-name').textContent=name;
+  updateSetupPortraitLabel(seat);
+  button.querySelector('.appearance-art').replaceChildren(createVgaPlayerPortrait(id));
+}
+
+function openAppearancePicker(seat) {
+  const picker=$('appearance-picker');
+  $('appearance-picker-title').textContent=`Choose a portrait for ${setupSeatDisplayName(seat)}`;
+  const owners=new Map([...$('setup-goals').children]
+    .filter(player=>!player.disabled)
+    .map(player=>[player.querySelector('[name="appearance"]').value,player]));
+  const options=vgaAppearances.map(appearance=>{
+    const owner=owners.get(appearance.id);
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='appearance-card';
+    button.disabled=Boolean(owner && owner!==seat);
+    button.setAttribute('aria-pressed',String(owner===seat));
+    const art=document.createElement('span');
+    art.className='appearance-art';
+    art.append(createVgaPlayerPortrait(appearance.id));
+    const title=document.createElement('span');
+    title.textContent=appearance.name;
+    button.append(art,title);
+    if (button.disabled) {
+      const status=document.createElement('span');
+      status.className='appearance-owner';
+      status.textContent=`Used by ${setupSeatDisplayName(owner)}`;
+      button.append(status);
+    }
+    button.addEventListener('click',()=>{
+      setSetupAppearance(seat,appearance);
+      picker.close();
+    });
+    return button;
+  });
+  $('appearance-list').replaceChildren(...options);
+  showMapCenteredMatchDialog(picker);
+  options.find(option=>option.getAttribute('aria-pressed')==='true')?.focus();
+}
+
+function updateSetupSeats() {
+  const count=Number($('players').value);
+  const selected=new Set();
+  const duplicates=[];
+  [...$('setup-goals').children].forEach((seat,index)=>{
+    seat.disabled=seat.hidden=index>=count;
+    if (seat.disabled) return;
+    const id=seat.querySelector('[name="appearance"]').value;
+    if (selected.has(id)) duplicates.push(seat);
+    else selected.add(id);
+  });
+  for (const seat of duplicates) {
+    const appearance=vgaAppearances.find(({id})=>!selected.has(id));
+    selected.add(appearance.id);
+    setSetupAppearance(seat,appearance);
+  }
+}
+
+function openMatchSetup() {
+  if (matchSetup) {
+    $('players').value=String(matchSetup.targets.length);
+    for (const id of ['home','scenario','profile']) $(id).value=matchSetup[id];
+    $('starting-cash').value=String(matchSetup.startingCash);
+    $('career-time').value=matchSetup.careerTime??'fast';
+  }
+  $('setup-goals').replaceChildren(...Array.from($('players').options,(_,seat)=>{
+    const fieldset=document.createElement('fieldset');
+    fieldset.dataset.player=String(seat+1);
+    const heading=document.createElement('legend');
+    heading.textContent=`Player ${seat+1}`;
+    const picker=document.createElement('button');
+    picker.type='button';
+    picker.className='appearance-option';
+    picker.setAttribute('aria-haspopup','dialog');
+    picker.setAttribute('aria-controls','appearance-picker');
+    const art=document.createElement('span');
+    art.className='appearance-art';
+    const caption=document.createElement('span');
+    caption.className='appearance-caption';
+    caption.innerHTML='<span>Portrait</span><strong class="appearance-name"></strong>';
+    picker.append(art,caption);
+    picker.addEventListener('click',()=>openAppearancePicker(fieldset));
+    const appearance=document.createElement('input');
+    appearance.type='hidden';
+    appearance.name='appearance';
+    const inputs=document.createElement('div');
+    inputs.className='goal-inputs';
+    for (const {id,label,target} of matchGoals) {
+      const field=document.createElement('label');
+      field.textContent=label;
+      const input=document.createElement('input');
+      Object.assign(input,{name:id,type:'number',min:'1',max:'100',step:'1',required:true,value:String(matchSetup?.targets[seat]?.[id]??target)});
+      field.append(input);
+      inputs.append(field);
+    }
+    const nameField=setupPlayerNameField(seat);
+    nameField.addEventListener('input',()=>updateSetupPortraitLabel(fieldset));
+    fieldset.append(heading,nameField,picker,appearance,inputs);
+    const saved=matchSetup?.appearances?.[seat];
+    setSetupAppearance(fieldset,vgaAppearances.find(({id})=>id===saved)??vgaAppearances[seat]);
+    return fieldset;
+  }));
+  updateSetupSeats();
+  $('cancel-setup').hidden=!state || Boolean(matchWinner);
+  $('match-setup').setAttribute('closedby',$('cancel-setup').hidden?'none':'any');
+  showMatchSetupDialog();
+  if (state) renderPhoneMenu();
+}
+
+const winTargetBars=matchGoals.map(({id,label})=>{
+  const row=document.createElement('li');
+  const line=document.createElement('div');
+  line.className='win-target-line';
+  const name=document.createElement('label');
+  const bar=document.createElement('progress');
+  bar.id=`win-target-${id}`;
+  name.htmlFor=bar.id;
+  name.textContent=label;
+  const value=document.createElement('strong');
+  line.append(name,value);
+  row.append(line,bar);
+  $('win-target-bars').append(row);
+  return {id,row,bar,value};
+});
+
+initWorkplaceNavigation();
+vgaTester?.init();
+initMatchIntroMusic();
+openMatchSetup();
+new ResizeObserver(()=>{
+  if (!state) return;
+  drawMap((state.trip?.route??quote(state.selected).route)?.path??[]);
+  updateMiniWindow();
+}).observe(mapWorld);
+</script>
+</body>
+</html>

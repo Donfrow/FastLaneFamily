@@ -1,0 +1,458 @@
+#job-employer-search:not([hidden]) {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin-block-end: 8px;
+  padding: 6px;
+  color: var(--text);
+  background: var(--panel, #243739);
+  border: 1px solid var(--edge);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+#job-employer-search label {
+  font-weight: bold;
+}
+
+#job-employer-query {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 5px;
+  color: #222b29;
+  background: #fffdf6;
+  border: 1px solid var(--edge);
+  font: inherit;
+}
+
+#shop-dialog[data-storefront="employment"] #job-employer-search,
+#shop-dialog[data-storefront="employment"] .job-employer-empty {
+  color: var(--office-ink);
+  background: var(--office-paper);
+}
+
+#shop-dialog[data-repository-computer] #job-employer-search {
+  background: #fffdf6;
+  border-color: #a9b9d1;
+}
+
+.job-employer-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+#repository-browser-address:not([hidden]) {
+  display: flex;
+  align-items: center;
+  padding: 4px 6px;
+  background: #c7cdd5;
+  font: 11px/1.25 "Lucida Console", Consolas, monospace;
+}
+
+.repository-address-value {
+  flex: 1;
+  padding: 3px 5px;
+  border: 1px inset #a1abb7;
+  background: #fff;
+  color: #2d4164;
+  overflow-wrap: anywhere;
+}
+
+#repository-banking-page {
+  --text: #252b32;
+  --muted: #40495b;
+  color: var(--text);
+  background: #f4f1e7;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+
+.shop-dialog:not(.location-window) #repository-banking-page {
+  padding: 8px;
+}
+
+#repository-banking-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0 5px;
+  border-bottom: 2px solid #56729c;
+}
+
+#repository-banking-heading h3 {
+  margin: 0;
+  color: #243b6a;
+  font-size: clamp(14px, 3.5cqw, 23px);
+  line-height: 1.1;
+}
+
+#repository-banking-heading a {
+  color: #234997;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+#repository-banking-page :is(a, button, input):focus-visible {
+  outline: 2px solid #234997;
+  outline-offset: 1px;
+}
+
+#repository-banking-page :is(#bank-status, #bank-summary):empty {
+  display: none;
+}
+
+#repository-banking-page #bank-status {
+  padding: 5px 6px;
+  color: #243b54;
+  background: #dce8f6;
+}
+
+#shop-dialog #repository-banking-page #bank-stock-ticker {
+  color: #fff8e8;
+  background: #172945;
+  border-bottom-color: #7793ba;
+}
+
+#shop-dialog #repository-banking-page #bank-stock-ticker li {
+  border-inline-end-color: #607b9e;
+}
+
+#shop-dialog #repository-banking-page #bank-stock-ticker strong {
+  color: #cfe2ff;
+}
+
+#shop-dialog #repository-banking-page #bank-stock-ticker [data-movement="up"] {
+  color: #bbefbf;
+}
+
+#shop-dialog #repository-banking-page #bank-stock-ticker [data-movement="down"] {
+  color: #ffc3be;
+}
+
+#shop-dialog #repository-banking-page #bank-stock-ticker [data-movement="flat"] {
+  color: #e0e5ee;
+}
+
+#shop-dialog #repository-banking-page #bank-ticker-toggle {
+  color: #fff8e8;
+  background: #2c4874;
+  border-inline-start-color: #7793ba;
+}
+
+#repository-banking-page #bank-stocks {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+
+#repository-banking-page #bank-stocks .shop-item {
+  color: var(--text);
+  background: #fffdf6;
+  border-color: #a9b9d1;
+}
+
+#repository-banking-page .bank-controls input {
+  width: 7ch;
+  max-width: 100%;
+  background: #fff;
+  color: var(--text);
+  border-color: #71829e;
+}
+
+#repository-banking-page :is(.shop-item, #online-rent) .action:not(:disabled) {
+  color: #fff;
+  background: #365c9a;
+  border-color: #24467b;
+}
+
+#repository-holdings :is(h4, p) {
+  margin: 8px 0;
+}
+
+.repository-holdings-scroll {
+  overflow-x: auto;
+}
+
+#repository-holdings-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fffdf6;
+  font-family: Arial, sans-serif;
+  font-size: clamp(11px, 3cqw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+
+#repository-holdings-table :is(th, td) {
+  padding: 5px clamp(3px, 1.1cqw, 8px);
+  border-bottom: 1px solid #b9c8dc;
+  text-align: start;
+  vertical-align: top;
+}
+
+#repository-holdings-table :is(th, td):nth-last-child(-n+2):not([scope="row"]) {
+  text-align: end;
+}
+
+#repository-holdings-table :is(td:nth-child(2), td > strong) {
+  white-space: nowrap;
+}
+
+#repository-holdings-table thead {
+  color: #fff;
+  background: #2b466e;
+}
+
+#repository-holdings-table tbody tr:nth-child(even) {
+  background: #ecf1f8;
+}
+
+#repository-holdings-table tfoot {
+  background: #dce8f6;
+  font-weight: 700;
+}
+
+#repository-holdings-table :is(small, .holding-weekly-change) {
+  display: block;
+  color: #40495b;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+#repository-holdings-table [data-value="above"] {
+  color: #145b31;
+}
+
+#repository-holdings-table [data-value="below"] {
+  color: #9a292f;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] {
+  --location-chrome: #d9e2ef;
+  --location-divider: #9caec5;
+  --edge: #9caec5;
+  --text: #252b32;
+  --muted: #40495b;
+  --amber: #263e67;
+  --mint: #235b45;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "header" "content";
+  color-scheme: light;
+  background: #f4f1e7;
+  border-color: #8096b4;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] > .location-window-header {
+  box-shadow: inset 0 2px #edf3fb;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] .location-window-header h2 {
+  text-shadow: none;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] :is(.location-cash, .location-close, #shop-inspector-close) {
+  color: #263e67;
+  background: #f2f6fc;
+  border-color: #8197b6;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #shop-rail {
+  display: flex;
+  align-items: stretch;
+  background: #e5edf7;
+  scrollbar-color: #93a5bd #e5edf7;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #shop-rail .shop-tools {
+  order: -1;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #home-computer-nav:not([hidden]) {
+  display: grid;
+  gap: 4px;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] :is(#home-computer-nav .action, #shop-venue, .shop-filter, #shop-job-offers) {
+  color: #263e67;
+  background: #f2f6fc;
+  border-color: #9caec5;
+  text-align: start;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] :is(#home-computer-nav [aria-current="page"], .shop-filter[aria-pressed="true"]) {
+  color: #fff;
+  background: #365c9a;
+  border-color: #24467b;
+  box-shadow: none;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #shop-rail :focus-visible {
+  outline: 2px solid #24467b;
+  outline-offset: -2px;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] :is(.location-player-portrait, .location-player-rail) {
+  display: none;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser="delivery"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "header header" "content player";
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser="delivery"] :is(.location-player-rail, #shop-inspector, #shop-location-actions) {
+  background: #e5edf7;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser="delivery"] :is(#shop-inspector > header, .location-product-preview, #shop-purchase-feedback) {
+  color: #263e67;
+  background: #f2f6fc;
+  border-color: #9caec5;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser="delivery"] #home-delivery-page .repository-job-page-heading {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser="delivery"] .shop-item-row > .action {
+  white-space: normal;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #shop-catalog .subtext,
+[data-vga] #shop-dialog[data-home-computer-browser] #shop-inspector-body .subtext {
+  color: #40495b;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #repository-banking-heading {
+  display: flex;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #repository-banking-page #bank-service {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #bank-service > section {
+  min-width: 0;
+  padding: clamp(6px, 2cqw, 12px);
+  border: 1px solid #a9b9d1;
+  background: #fffdf6;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #bank-service h3 {
+  margin-top: 0;
+  color: #243b6a;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #bank-service .bank-controls {
+  flex-wrap: wrap;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #bank-service select {
+  max-width: 100%;
+  color: var(--text);
+  background: #fff;
+  border-color: #71829e;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #bank-service .action:not(:disabled) {
+  color: #fff;
+  background: #365c9a;
+  border-color: #24467b;
+}
+
+[data-vga] #shop-dialog[data-home-computer-browser] #bank-service .action:disabled {
+  color: #505868;
+  background: #e2e5eb;
+  border-color: #a0a9bb;
+}
+
+@container location-window (min-width: 535px) {
+  [data-vga] #shop-dialog[data-home-computer-browser] > .location-content {
+    grid-template-columns: minmax(142px, 26cqw) minmax(0, 1fr);
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser="delivery"] > .location-content:has(> #shop-location-actions .shop-purchase-feedback:not([hidden])) {
+    grid-template-areas: "rail catalog" "rail actions";
+    grid-template-rows: minmax(0, 1fr) minmax(0, max-content);
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #shop-filters {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-color: #93a5bd #e5edf7;
+    scrollbar-width: thin;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser="delivery"] .location-player-rail {
+    display: flex;
+    width: min(21cqw, 160px);
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser="delivery"] .location-product-preview:not([hidden]) {
+    width: min(calc(100% - 12px), 120px);
+    margin: 8px 6px;
+  }
+}
+
+@container location-window (max-width: 534px) {
+  [data-vga] #shop-dialog[data-home-computer-browser] .location-close {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] .repository-browser-address {
+    font-size: 9px;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #shop-rail {
+    flex-direction: column;
+    gap: 0;
+    max-height: none;
+    padding: 2px 4px;
+    overflow: hidden;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #shop-rail :is(.shop-tools, #shop-filters ul) {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-color: #93a5bd #e5edf7;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #home-computer-nav:not([hidden]) {
+    display: flex;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #shop-rail :is(.action, .shop-filter) {
+    min-height: 26px;
+    font-size: 11px;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #shop-filter-title {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser="delivery"]:has(#shop-inspector:not([hidden])) .location-player-rail {
+    position: absolute;
+    grid-area: content;
+    z-index: 2;
+    inset: auto 0 0 auto;
+    display: flex;
+    width: min(78%, 250px);
+    max-height: 63%;
+    overflow: hidden;
+    box-shadow: -2px -2px 0 #8396af85;
+  }
+
+  [data-vga] #shop-dialog[data-home-computer-browser] #bank-service > section .subtext {
+    margin-block: 5px;
+  }
+}

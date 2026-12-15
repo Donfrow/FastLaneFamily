@@ -1,0 +1,3603 @@
+{
+  "jobs": [
+    {
+      "tier": 1,
+      "id": "slum:grounds",
+      "venue": "slum",
+      "title": "Grounds Runner",
+      "hourlyCents": 943,
+      "description": "Sweep entrances, clear the bins, and submit repair notes."
+    },
+    {
+      "tier": 2,
+      "id": "slum:caretaker",
+      "venue": "slum",
+      "title": "Building Caretaker",
+      "hourlyCents": 1250,
+      "description": "Handle work orders and coordinate contractors.",
+      "requires": {
+        "hours": {
+          "slum:grounds": 21
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "dollar:stock",
+      "venue": "dollar",
+      "title": "Stockroom Clerk",
+      "hourlyCents": 900,
+      "industry": "retail",
+      "description": "Unpack cartons and price the stock before it reaches the shelves."
+    },
+    {
+      "tier": 2,
+      "id": "dollar:supervisor",
+      "venue": "dollar",
+      "title": "Till Supervisor",
+      "hourlyCents": 1275,
+      "industry": "retail",
+      "description": "Cover the tills and count down the registers.",
+      "requires": {
+        "hours": {
+          "dollar:stock": 24
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "dollar:assistant-manager",
+      "venue": "dollar",
+      "title": "Assistant Store Manager",
+      "hourlyCents": 1575,
+      "industry": "retail",
+      "description": "Adjust staff coverage and clear delivery discrepancies.",
+      "requires": {
+        "hours": {
+          "dollar:supervisor": 24
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "dollar:manager",
+      "venue": "dollar",
+      "title": "Store Manager",
+      "hourlyCents": 1778,
+      "industry": "retail",
+      "description": "Set reorder budgets, review cash counts, and handle staffing.",
+      "requires": {
+        "hours": {
+          "dollar:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "pawn:counter",
+      "venue": "pawn",
+      "title": "Counter Assistant",
+      "hourlyCents": 975,
+      "industry": "retail",
+      "description": "Tag incoming goods and look up receipts."
+    },
+    {
+      "tier": 3,
+      "id": "pawn:valuation",
+      "venue": "pawn",
+      "title": "Valuation Clerk",
+      "hourlyCents": 1500,
+      "industry": "retail",
+      "description": "Check recent sales and price items for resale.",
+      "requires": {
+        "course": "Accounting",
+        "hours": {
+          "pawn:counter": 24
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "liquor:shelf",
+      "venue": "liquor",
+      "title": "Shelf Clerk",
+      "hourlyCents": 1025,
+      "industry": "retail",
+      "description": "Receive cases, stock shelves, and read labels for customers."
+    },
+    {
+      "tier": 3,
+      "id": "liquor:lead",
+      "venue": "liquor",
+      "title": "Closing Lead",
+      "hourlyCents": 1438,
+      "industry": "retail",
+      "description": "Reconcile stock and run the closing count.",
+      "requires": {
+        "hours": {
+          "liquor:shelf": 24
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 4,
+      "id": "liquor:assistant-manager",
+      "venue": "liquor",
+      "title": "Assistant Shop Manager",
+      "hourlyCents": 1622,
+      "industry": "retail",
+      "description": "Handle deliveries, cover the tills, and make sure the weekend rota is filled.",
+      "requires": {
+        "hours": {
+          "liquor:lead": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 1
+          }
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "liquor:manager",
+      "venue": "liquor",
+      "title": "Shop Manager",
+      "hourlyCents": 1790,
+      "industry": "retail",
+      "description": "Set stock budgets, plan displays, and review the weekly cash counts.",
+      "requires": {
+        "hours": {
+          "liquor:assistant-manager": 36
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 1,
+      "id": "west-park:grounds",
+      "venue": "west-park",
+      "title": "Grounds Crew",
+      "hourlyCents": 917,
+      "description": "Empty bins, sweep paths, and repaint the benches."
+    },
+    {
+      "tier": 1,
+      "id": "west-park:steward",
+      "venue": "west-park",
+      "title": "Trail Steward",
+      "hourlyCents": 1100,
+      "description": "Inspect the paths and plan the grounds crew’s route.",
+      "requires": {
+        "hours": {
+          "west-park:grounds": 18
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "corner:cashier",
+      "venue": "corner",
+      "title": "Cashier",
+      "hourlyCents": 1000,
+      "industry": "retail",
+      "description": "Run the till, rotate snacks, and unpack the evening delivery."
+    },
+    {
+      "tier": 2,
+      "id": "corner:lead",
+      "venue": "corner",
+      "title": "Shift Lead",
+      "hourlyCents": 1375,
+      "industry": "retail",
+      "description": "Cover breaks, handle cash counts, and close the store.",
+      "requires": {
+        "hours": {
+          "corner:cashier": 32
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "corner:assistant-manager",
+      "venue": "corner",
+      "title": "Assistant Store Manager",
+      "hourlyCents": 1688,
+      "industry": "retail",
+      "description": "Receive supplier orders, check cash totals, and coordinate coverage.",
+      "requires": {
+        "hours": {
+          "corner:lead": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "corner:manager",
+      "venue": "corner",
+      "title": "Store Manager",
+      "hourlyCents": 1889,
+      "industry": "retail",
+      "description": "Set schedules and inventory budgets for the convenience store.",
+      "requires": {
+        "hours": {
+          "corner:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "poutine:crew",
+      "venue": "poutine",
+      "title": "Crew Member",
+      "hourlyCents": 1125,
+      "industry": "food",
+      "description": "Take orders and keep the fries coming through the rush."
+    },
+    {
+      "tier": 3,
+      "id": "poutine:lead",
+      "venue": "poutine",
+      "title": "Kitchen Lead",
+      "hourlyCents": 1475,
+      "industry": "food",
+      "description": "Keep the line stocked and check orders before they go out.",
+      "requires": {
+        "hours": {
+          "poutine:crew": 32
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "poutine:assistant-manager",
+      "venue": "poutine",
+      "title": "Assistant Manager",
+      "hourlyCents": 1800,
+      "industry": "food",
+      "description": "Set up stations, check stock, and resolve issues during service.",
+      "requires": {
+        "hours": {
+          "poutine:lead": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "poutine:manager",
+      "venue": "poutine",
+      "title": "Manager",
+      "hourlyCents": 1956,
+      "industry": "food",
+      "description": "Plan staffing and keep the kitchen within its operating budget.",
+      "requires": {
+        "hours": {
+          "poutine:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "tavern:prep",
+      "venue": "tavern",
+      "title": "Prep Cook",
+      "hourlyCents": 1275,
+      "industry": "food",
+      "description": "Prepare ingredients before service and back up the kitchen crew.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "poutine:crew",
+            "tom:counter"
+          ],
+          "hours": 16
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "tavern:service-lead",
+      "venue": "tavern",
+      "title": "Service Lead",
+      "hourlyCents": 1511,
+      "industry": "food",
+      "description": "Coordinate the kitchen and front of house through dinner service.",
+      "requires": {
+        "hours": {
+          "tavern:prep": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "tavern:assistant-manager",
+      "venue": "tavern",
+      "title": "Assistant Manager",
+      "hourlyCents": 1833,
+      "industry": "food",
+      "description": "Oversee reservations, shift handoffs, and the close.",
+      "requires": {
+        "hours": {
+          "tavern:service-lead": 27
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "tavern:manager",
+      "venue": "tavern",
+      "title": "Manager",
+      "hourlyCents": 2060,
+      "industry": "food",
+      "description": "Set the roster and budget for dining-room and kitchen operations.",
+      "requires": {
+        "hours": {
+          "tavern:assistant-manager": 36
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "threads:sales",
+      "venue": "threads",
+      "title": "Sales Associate",
+      "hourlyCents": 1025,
+      "industry": "retail",
+      "description": "Help shoppers find sizes and reset the fitting rooms."
+    },
+    {
+      "tier": 3,
+      "id": "threads:stylist",
+      "venue": "threads",
+      "title": "Floor Stylist",
+      "hourlyCents": 1425,
+      "industry": "retail",
+      "description": "Plan displays, put outfits together, and run the sales floor.",
+      "requires": {
+        "hours": {
+          "threads:sales": 24
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "threads:assistant-manager",
+      "venue": "threads",
+      "title": "Assistant Boutique Manager",
+      "hourlyCents": 1725,
+      "industry": "retail",
+      "description": "Coach the sales team and coordinate fitting rooms and returns.",
+      "requires": {
+        "hours": {
+          "threads:stylist": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "threads:manager",
+      "venue": "threads",
+      "title": "Boutique Manager",
+      "hourlyCents": 1900,
+      "industry": "retail",
+      "description": "Choose the seasonal stock mix and set schedules and sales budgets.",
+      "requires": {
+        "hours": {
+          "threads:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "cinema:usher",
+      "venue": "cinema",
+      "title": "Usher",
+      "hourlyCents": 943,
+      "description": "Tear tickets, direct guests, and sweep between screenings."
+    },
+    {
+      "tier": 3,
+      "id": "cinema:projection",
+      "venue": "cinema",
+      "title": "Projection Operator",
+      "hourlyCents": 1438,
+      "description": "Set up the screen and keep every showing running.",
+      "requires": {
+        "course": "Electronics",
+        "hours": {
+          "cinema:usher": 21
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "bank:queue",
+      "venue": "bank",
+      "title": "Queue Clerk",
+      "hourlyCents": 1075,
+      "description": "Help customers find the right counter and prepare forms."
+    },
+    {
+      "tier": 4,
+      "id": "bank:accounts",
+      "venue": "bank",
+      "title": "Accounts Clerk",
+      "hourlyCents": 1725,
+      "description": "Check deposits and reconcile the branch ledger.",
+      "requires": {
+        "course": "Accounting",
+        "hours": {
+          "bank:queue": 24
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 6,
+      "id": "bank:supervisor",
+      "venue": "bank",
+      "title": "Branch Supervisor",
+      "hourlyCents": 2125,
+      "description": "Lead the teller team and review exceptions on the daily ledger.",
+      "requires": {
+        "hours": {
+          "bank:accounts": 32
+        },
+        "education": {
+          "subjects": [
+            "Team Leadership"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "bank:manager",
+      "venue": "bank",
+      "title": "Branch Manager",
+      "hourlyCents": 2650,
+      "description": "Set service targets, review lending decisions, and run the branch.",
+      "requires": {
+        "hours": {
+          "bank:supervisor": 40
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          },
+          "subjects": [
+            "Operations Management"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 8,
+      "id": "bank:finance-manager",
+      "venue": "bank",
+      "title": "Finance Manager",
+      "hourlyCents": 2900,
+      "description": "Forecast lending income and review reserves and financial controls.",
+      "requires": {
+        "degree": true,
+        "priorAny": {
+          "ids": [
+            "bank:manager",
+            "bank:supervisor"
+          ],
+          "hours": 50
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          },
+          "subjects": [
+            "Accounting",
+            "Budgeting"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "bank:cfo",
+      "venue": "bank",
+      "title": "Chief Financial Officer",
+      "hourlyCents": 3500,
+      "description": "Lead capital planning, manage the loan portfolio, and sign off on financial reports.",
+      "requires": {
+        "hours": {
+          "bank:finance-manager": 55
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "bank:president",
+      "venue": "bank",
+      "title": "President",
+      "hourlyCents": 4250,
+      "chauffeur": true,
+      "description": "Set the bank’s strategy and answer to the board for lending and operations.",
+      "requires": {
+        "priorAny": {
+          "title": "Senior Leadership",
+          "hours": 60,
+          "ids": [
+            "bank:manager",
+            "bank:finance-manager",
+            "bank:cfo",
+            "bank:president",
+            "techno:vp",
+            "techno:finance-manager",
+            "techno:cfo",
+            "techno:cmo",
+            "techno:president",
+            "hospital:administrator",
+            "hospital:finance-manager",
+            "hospital:cfo",
+            "hospital:chief-physician",
+            "hospital:president",
+            "leaky:superintendent",
+            "leaky:director",
+            "leaky:finance-manager",
+            "leaky:cfo",
+            "leaky:cmo",
+            "leaky:president",
+            "warehouse:director",
+            "bulk:general-manager",
+            "news:editor-in-chief"
+          ]
+        },
+        "education": {
+          "tracks": {
+            "management": 6
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "news:runner",
+      "venue": "news",
+      "title": "Copy Runner",
+      "hourlyCents": 1071,
+      "description": "Collect local notices, check spellings, and carry proofs between desks."
+    },
+    {
+      "tier": 3,
+      "id": "news:editor",
+      "venue": "news",
+      "title": "Copy Editor",
+      "hourlyCents": 1575,
+      "description": "Edit stories and fit the final headlines before press time.",
+      "requires": {
+        "course": "Creative Writing",
+        "hours": {
+          "news:runner": 21
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "news:desk-editor",
+      "venue": "news",
+      "title": "News Desk Editor",
+      "hourlyCents": 2250,
+      "description": "Assign daily stories and make sure late headlines still get their facts checked.",
+      "requires": {
+        "course": "Editing",
+        "hours": {
+          "news:editor": 32
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "news:managing-editor",
+      "venue": "news",
+      "title": "Managing Editor",
+      "hourlyCents": 2875,
+      "description": "Coordinate the news desks and settle which stories make the evening lineup.",
+      "requires": {
+        "hours": {
+          "news:desk-editor": 40
+        },
+        "education": {
+          "subjects": [
+            "Communications",
+            "Team Leadership"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 8,
+      "id": "news:editor-in-chief",
+      "venue": "news",
+      "title": "Editor-in-Chief",
+      "hourlyCents": 3300,
+      "description": "Set the editorial agenda and manage the newsroom’s budget and staffing.",
+      "requires": {
+        "hours": {
+          "news:managing-editor": 48
+        },
+        "education": {
+          "subjects": [
+            "Budgeting",
+            "Operations Management"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "south-market:produce",
+      "venue": "south-market",
+      "title": "Produce Clerk",
+      "hourlyCents": 975,
+      "industry": "retail",
+      "description": "Rotate fruit and greens and track what needs restocking."
+    },
+    {
+      "tier": 2,
+      "id": "south-market:butcher",
+      "venue": "south-market",
+      "title": "Butcher",
+      "hourlyCents": 1350,
+      "industry": "retail",
+      "description": "Trim, portion, and wrap cuts for the meat counter.",
+      "injury": {
+        "chance": 0.05,
+        "damage": 14,
+        "lasting": 6,
+        "hazard": "Cuts while trimming meat",
+        "message": "You cut your hand while trimming an order at the meat counter."
+      }
+    },
+    {
+      "tier": 2,
+      "id": "south-market:lead",
+      "venue": "south-market",
+      "title": "Produce Lead",
+      "hourlyCents": 1325,
+      "industry": "retail",
+      "description": "Set the produce order and manage the morning delivery.",
+      "requires": {
+        "hours": {
+          "south-market:produce": 24
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "south-market:assistant-manager",
+      "venue": "south-market",
+      "title": "Assistant Market Manager",
+      "hourlyCents": 1663,
+      "industry": "retail",
+      "description": "Coordinate the departments and check refrigerated deliveries.",
+      "requires": {
+        "hours": {
+          "south-market:lead": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "south-market:manager",
+      "venue": "south-market",
+      "title": "Market Manager",
+      "hourlyCents": 1878,
+      "industry": "retail",
+      "description": "Balance supplier orders, staffing, and the weekly spoilage budget.",
+      "requires": {
+        "hours": {
+          "south-market:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "employment:reception",
+      "venue": "employment",
+      "title": "Reception Clerk",
+      "hourlyCents": 950,
+      "description": "Check visitors in and keep the vacancy listings current."
+    },
+    {
+      "tier": 3,
+      "id": "employment:adviser",
+      "venue": "employment",
+      "title": "Placement Adviser",
+      "hourlyCents": 1463,
+      "description": "Review work histories and match applicants to open shifts.",
+      "requires": {
+        "hours": {
+          "employment:reception": 24
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "casino:floor",
+      "venue": "casino",
+      "title": "Floor Attendant",
+      "hourlyCents": 1025,
+      "description": "Point guests to the right tables and report broken machines."
+    },
+    {
+      "tier": 3,
+      "id": "casino:cage",
+      "venue": "casino",
+      "title": "Cage Cashier",
+      "hourlyCents": 1538,
+      "description": "Exchange chips and reconcile the cashier’s count.",
+      "requires": {
+        "hours": {
+          "casino:floor": 24
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 4,
+      "id": "casino:revenue",
+      "venue": "casino",
+      "title": "Revenue Clerk",
+      "hourlyCents": 1675,
+      "description": "Check cage totals against the daily ledger and flag discrepancies.",
+      "requires": {
+        "course": "Accounting",
+        "hours": {
+          "casino:cage": 16
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "casino:auditor",
+      "venue": "casino",
+      "title": "Revenue Auditor",
+      "hourlyCents": 1900,
+      "description": "Review daily reconciliations and trace unexplained changes in revenue.",
+      "requires": {
+        "hours": {
+          "casino:revenue": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 3
+          },
+          "subjects": [
+            "Accounting",
+            "Budgeting"
+          ]
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 1,
+      "id": "gated:porter",
+      "venue": "gated",
+      "title": "Building Porter",
+      "hourlyCents": 950,
+      "description": "Set up common areas, sign for deliveries, and report repairs."
+    },
+    {
+      "tier": 3,
+      "id": "gated:operations",
+      "venue": "gated",
+      "title": "Building Operations Lead",
+      "hourlyCents": 1550,
+      "description": "Schedule repairs and coordinate front desk coverage.",
+      "requires": {
+        "hours": {
+          "gated:porter": 24
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "uni:assistant",
+      "venue": "uni",
+      "title": "Campus Assistant",
+      "hourlyCents": 1114,
+      "description": "Set up classrooms and help students find their sessions."
+    },
+    {
+      "tier": 3,
+      "id": "uni:tutor",
+      "venue": "uni",
+      "title": "Writing Centre Tutor",
+      "hourlyCents": 1525,
+      "description": "Help students revise drafts during scheduled appointments.",
+      "requires": {
+        "course": "Creative Writing",
+        "hours": {
+          "uni:assistant": 21
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "techno:junior",
+      "venue": "techno",
+      "title": "Junior Programmer",
+      "hourlyCents": 1700,
+      "description": "Fix small web bugs with support from a programmer.",
+      "requires": {
+        "education": {
+          "tracks": {
+            "technology": 4
+          },
+          "subjects": [
+            "Web Development",
+            "Programming Fundamentals"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "techno:programmer",
+      "venue": "techno",
+      "title": "Programmer",
+      "hourlyCents": 2100,
+      "description": "Own features from implementation through release.",
+      "requires": {
+        "hours": {
+          "techno:junior": 30
+        },
+        "education": {
+          "tracks": {
+            "technology": 6
+          }
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "techno:lead",
+      "venue": "techno",
+      "title": "Lead Programmer",
+      "hourlyCents": 2600,
+      "description": "Plan releases and review the team’s work.",
+      "requires": {
+        "degree": true,
+        "hours": {
+          "techno:programmer": 40
+        },
+        "education": {
+          "tracks": {
+            "technology": 8
+          }
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "techno:qa",
+      "venue": "techno",
+      "title": "Quality Assurance Analyst",
+      "hourlyCents": 1689,
+      "description": "Reproduce defects, document expected behavior, and run release checks.",
+      "requires": {
+        "education": {
+          "tracks": {
+            "technology": 3
+          },
+          "subjects": [
+            "Software Testing"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "techno:support",
+      "venue": "techno",
+      "title": "Systems Support Technician",
+      "hourlyCents": 1644,
+      "description": "Investigate outages and help staff get back online.",
+      "requires": {
+        "education": {
+          "tracks": {
+            "technology": 2
+          },
+          "subjects": [
+            "Computer Networks"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "techno:automation",
+      "venue": "techno",
+      "title": "Test Automation Engineer",
+      "hourlyCents": 2090,
+      "description": "Build automated checks and maintain the test environment.",
+      "requires": {
+        "hours": {
+          "techno:qa": 27
+        },
+        "education": {
+          "tracks": {
+            "technology": 5
+          },
+          "subjects": [
+            "Software Testing",
+            "Programming Fundamentals"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "techno:platform",
+      "venue": "techno",
+      "title": "Platform Engineer",
+      "hourlyCents": 2340,
+      "description": "Maintain build and deployment systems and monitor production services.",
+      "requires": {
+        "hours": {
+          "techno:support": 27
+        },
+        "education": {
+          "tracks": {
+            "technology": 6
+          },
+          "subjects": [
+            "Cloud Computing",
+            "DevOps"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 8,
+      "id": "techno:architect",
+      "venue": "techno",
+      "title": "Software Architect",
+      "hourlyCents": 2950,
+      "description": "Design how systems fit together and guide major technical changes.",
+      "requires": {
+        "hours": {
+          "techno:lead": 40
+        },
+        "education": {
+          "tracks": {
+            "technology": 9
+          },
+          "subjects": [
+            "Software Architecture"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 9,
+      "id": "techno:vp",
+      "venue": "techno",
+      "title": "Department VP",
+      "hourlyCents": 3318,
+      "description": "Set technology priorities, approve staffing, and manage department budgets.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "techno:lead",
+            "techno:architect"
+          ],
+          "hours": 60
+        },
+        "education": {
+          "tracks": {
+            "technology": 10,
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "techno:payables",
+      "venue": "techno",
+      "title": "Accounts Payable Clerk",
+      "hourlyCents": 1400,
+      "description": "Match vendor invoices to purchases and track software subscription payments.",
+      "requires": {
+        "course": "Accounting"
+      }
+    },
+    {
+      "tier": 5,
+      "id": "techno:budget",
+      "venue": "techno",
+      "title": "Technology Budget Analyst",
+      "hourlyCents": 1900,
+      "description": "Forecast project spending and reconcile cloud and software costs against budgets.",
+      "requires": {
+        "hours": {
+          "techno:payables": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 3,
+            "technology": 1
+          },
+          "subjects": [
+            "Accounting",
+            "Budgeting"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "techno:finance-manager",
+      "venue": "techno",
+      "title": "Technology Finance Manager",
+      "hourlyCents": 2800,
+      "description": "Approve software budgets and forecast the costs of running online services.",
+      "requires": {
+        "degree": true,
+        "hours": {
+          "techno:budget": 44
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "techno:cfo",
+      "venue": "techno",
+      "title": "Chief Financial Officer",
+      "hourlyCents": 3575,
+      "description": "Set company spending limits and report business performance to the board.",
+      "requires": {
+        "hours": {
+          "techno:finance-manager": 55
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "techno:cmo",
+      "venue": "techno",
+      "title": "Chief Marketing Officer",
+      "hourlyCents": 3525,
+      "description": "Lead product launches and translate engineering work into promises the company can keep.",
+      "requires": {
+        "degree": true,
+        "priorAny": {
+          "ids": [
+            "techno:vp",
+            "techno:lead",
+            "techno:architect",
+            "techno:platform"
+          ],
+          "hours": 55
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          },
+          "subjects": [
+            "Communications"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "techno:president",
+      "venue": "techno",
+      "title": "President",
+      "hourlyCents": 4400,
+      "chauffeur": true,
+      "description": "Set the company’s product and operating strategy and report to the board.",
+      "requires": {
+        "priorAny": {
+          "title": "Senior Leadership",
+          "hours": 60,
+          "ids": [
+            "bank:manager",
+            "bank:finance-manager",
+            "bank:cfo",
+            "bank:president",
+            "techno:vp",
+            "techno:finance-manager",
+            "techno:cfo",
+            "techno:cmo",
+            "techno:president",
+            "hospital:administrator",
+            "hospital:finance-manager",
+            "hospital:cfo",
+            "hospital:chief-physician",
+            "hospital:president",
+            "leaky:superintendent",
+            "leaky:director",
+            "leaky:finance-manager",
+            "leaky:cfo",
+            "leaky:cmo",
+            "leaky:president",
+            "warehouse:director",
+            "bulk:general-manager",
+            "news:editor-in-chief"
+          ]
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "hospital:porter",
+      "venue": "hospital",
+      "title": "Hospital Porter",
+      "hourlyCents": 1125,
+      "description": "Move supplies and make sure ward deliveries reach the right desk."
+    },
+    {
+      "tier": 2,
+      "id": "hospital:stock",
+      "venue": "hospital",
+      "title": "Ward Stock Assistant",
+      "hourlyCents": 1200,
+      "description": "Count ward supplies, refill cupboards, and keep the stockroom organized.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "bud:counter",
+            "bud:supervisor",
+            "hospital:porter"
+          ],
+          "hours": 16
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "hospital:meals",
+      "venue": "hospital",
+      "title": "Patient Meals Coordinator",
+      "hourlyCents": 1556,
+      "description": "Coordinate meal orders with the ward and kitchen teams.",
+      "requires": {
+        "course": "Nutrition",
+        "priorAny": {
+          "ids": [
+            "hospital:porter",
+            "hospital:stock"
+          ],
+          "hours": 24
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "hospital:aide",
+      "venue": "hospital",
+      "title": "Patient Care Aide",
+      "hourlyCents": 1313,
+      "description": "Help patients with daily activities and report concerns to the nursing team.",
+      "requires": {
+        "hours": {
+          "hospital:porter": 16
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 2
+          },
+          "subjects": [
+            "Patient Care"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "hospital:nurse",
+      "venue": "hospital",
+      "title": "Staff Nurse",
+      "hourlyCents": 1720,
+      "description": "Provide nursing care, monitor patients, and keep the care team informed.",
+      "requires": {
+        "hours": {
+          "hospital:aide": 32
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 4
+          },
+          "subjects": [
+            "Anatomy",
+            "Physiology",
+            "Patient Care"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "hospital:charge-nurse",
+      "venue": "hospital",
+      "title": "Charge Nurse",
+      "hourlyCents": 2160,
+      "description": "Coordinate nursing assignments, staffing, and shift handovers.",
+      "requires": {
+        "hours": {
+          "hospital:nurse": 40
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 6,
+            "management": 1
+          },
+          "subjects": [
+            "Team Leadership"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "hospital:resident",
+      "venue": "hospital",
+      "title": "Clinical Resident",
+      "hourlyCents": 2100,
+      "description": "Assess patients and work on care plans under physician supervision.",
+      "requires": {
+        "education": {
+          "tracks": {
+            "healthcare": 8,
+            "science": 3
+          },
+          "subjects": [
+            "Clinical Assessment",
+            "Pharmacology"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "hospital:physician",
+      "venue": "hospital",
+      "title": "Ward Physician",
+      "hourlyCents": 2745,
+      "description": "Oversee assessments and treatment plans for patients on the ward.",
+      "requires": {
+        "hours": {
+          "hospital:resident": 50
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 8,
+            "science": 3
+          },
+          "subjects": [
+            "Clinical Assessment",
+            "Pharmacology"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "hospital:records",
+      "venue": "hospital",
+      "title": "Health Records Clerk",
+      "hourlyCents": 1475,
+      "description": "Maintain patient files and route records to authorized teams.",
+      "requires": {
+        "course": "Health Records"
+      }
+    },
+    {
+      "tier": 7,
+      "id": "hospital:administrator",
+      "venue": "hospital",
+      "title": "Hospital Administrator",
+      "hourlyCents": 2627,
+      "description": "Set operating budgets and coordinate staffing and patient services.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "hospital:records",
+            "hospital:meals",
+            "hospital:charge-nurse"
+          ],
+          "hours": 56
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 6,
+            "management": 4
+          },
+          "subjects": [
+            "Healthcare Operations"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "hospital:billing",
+      "venue": "hospital",
+      "title": "Billing Clerk",
+      "hourlyCents": 1438,
+      "description": "Check billing records, post payments, and flag entries that need review.",
+      "requires": {
+        "education": {
+          "subjects": [
+            "Accounting",
+            "Health Records"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "hospital:finance",
+      "venue": "hospital",
+      "title": "Hospital Finance Analyst",
+      "hourlyCents": 1840,
+      "description": "Compare ward spending with budgets and prepare reports for hospital administration.",
+      "requires": {
+        "hours": {
+          "hospital:billing": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 3
+          },
+          "subjects": [
+            "Accounting",
+            "Budgeting",
+            "Healthcare Operations"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "hospital:finance-manager",
+      "venue": "hospital",
+      "title": "Hospital Finance Manager",
+      "hourlyCents": 2750,
+      "description": "Plan department budgets and reconcile funding with hospital costs.",
+      "requires": {
+        "degree": true,
+        "hours": {
+          "hospital:finance": 44
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 3,
+            "management": 4
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "hospital:cfo",
+      "venue": "hospital",
+      "title": "Chief Financial Officer",
+      "hourlyCents": 3500,
+      "description": "Oversee hospital finances and steward the budgets that keep departments open.",
+      "requires": {
+        "hours": {
+          "hospital:finance-manager": 55
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "hospital:chief-physician",
+      "venue": "hospital",
+      "title": "Chief Physician",
+      "hourlyCents": 3650,
+      "description": "Lead the medical staff and set standards for patient care.",
+      "requires": {
+        "hours": {
+          "hospital:physician": 55
+        },
+        "education": {
+          "tracks": {
+            "healthcare": 9,
+            "management": 3
+          },
+          "subjects": [
+            "Healthcare Operations",
+            "Team Leadership"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "hospital:president",
+      "venue": "hospital",
+      "title": "President",
+      "hourlyCents": 4400,
+      "chauffeur": true,
+      "description": "Set the hospital’s direction and answer to the board for its care and finances.",
+      "requires": {
+        "priorAny": {
+          "title": "Senior Leadership",
+          "hours": 60,
+          "ids": [
+            "bank:manager",
+            "bank:finance-manager",
+            "bank:cfo",
+            "bank:president",
+            "techno:vp",
+            "techno:finance-manager",
+            "techno:cfo",
+            "techno:cmo",
+            "techno:president",
+            "hospital:administrator",
+            "hospital:finance-manager",
+            "hospital:cfo",
+            "hospital:chief-physician",
+            "hospital:president",
+            "leaky:superintendent",
+            "leaky:director",
+            "leaky:finance-manager",
+            "leaky:cfo",
+            "leaky:cmo",
+            "leaky:president",
+            "warehouse:director",
+            "bulk:general-manager",
+            "news:editor-in-chief"
+          ]
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "library:shelver",
+      "venue": "library",
+      "title": "Book Shelver",
+      "hourlyCents": 1000,
+      "industry": "retail",
+      "description": "Sort returns and find the shelf where each book actually belongs."
+    },
+    {
+      "tier": 3,
+      "id": "library:programs",
+      "venue": "library",
+      "title": "Bookshop Events Assistant",
+      "hourlyCents": 1425,
+      "industry": "retail",
+      "description": "Book readings, set up chairs, and write the event listings.",
+      "requires": {
+        "hours": {
+          "library:shelver": 21
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "pizza:counter",
+      "venue": "pizza",
+      "title": "Barista",
+      "hourlyCents": 1400,
+      "industry": "food",
+      "description": "Brew specialty coffee, describe the light roast, and hand off breakfast orders.",
+      "requires": {
+        "priorAny": {
+          "hours": 24,
+          "ids": [
+            "tom:counter",
+            "tom:lead",
+            "tom:assistant-manager",
+            "tom:manager",
+            "poutine:crew",
+            "poutine:lead",
+            "poutine:assistant-manager",
+            "poutine:manager",
+            "tavern:prep",
+            "tavern:service-lead",
+            "tavern:assistant-manager",
+            "tavern:manager"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "pizza:oven",
+      "venue": "pizza",
+      "title": "Lead Barista",
+      "hourlyCents": 1725,
+      "industry": "food",
+      "description": "Dial in the espresso, train baristas, and keep the morning queue moving.",
+      "requires": {
+        "hours": {
+          "pizza:counter": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "pizza:assistant-manager",
+      "venue": "pizza",
+      "title": "Assistant Manager",
+      "hourlyCents": 2000,
+      "industry": "food",
+      "description": "Manage deliveries and schedule coverage for the coffee bar and breakfast kitchen.",
+      "requires": {
+        "hours": {
+          "pizza:oven": 24
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "pizza:manager",
+      "venue": "pizza",
+      "title": "Manager",
+      "hourlyCents": 2300,
+      "industry": "food",
+      "description": "Set budgets, coordinate suppliers, and run the café.",
+      "requires": {
+        "hours": {
+          "pizza:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "river-park:conservation",
+      "venue": "river-park",
+      "title": "Conservation Assistant",
+      "hourlyCents": 1057,
+      "description": "Clear the river path and record trail conditions."
+    },
+    {
+      "tier": 3,
+      "id": "river-park:steward",
+      "venue": "river-park",
+      "title": "River Steward",
+      "hourlyCents": 1475,
+      "description": "Monitor the riverbank and plan maintenance around flood conditions.",
+      "requires": {
+        "course": "Environmental Science",
+        "hours": {
+          "river-park:conservation": 21
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "wally:floor",
+      "venue": "wally",
+      "title": "Floor Associate",
+      "hourlyCents": 1038,
+      "industry": "retail",
+      "description": "Restock shelves and help customers navigate the aisles."
+    },
+    {
+      "tier": 3,
+      "id": "wally:lead",
+      "venue": "wally",
+      "title": "Department Lead",
+      "hourlyCents": 1413,
+      "industry": "retail",
+      "description": "Plan stock counts and assign floor tasks.",
+      "requires": {
+        "hours": {
+          "wally:floor": 32
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "wally:cashier",
+      "venue": "wally",
+      "title": "Checkout Cashier",
+      "hourlyCents": 988,
+      "industry": "retail",
+      "description": "Scan purchases and help customers at the checkout."
+    },
+    {
+      "tier": 2,
+      "id": "wally:receiving",
+      "venue": "wally",
+      "title": "Receiving Clerk",
+      "hourlyCents": 1138,
+      "industry": "retail",
+      "description": "Check arriving cartons against purchase orders and route stock."
+    },
+    {
+      "tier": 3,
+      "id": "wally:inventory",
+      "venue": "wally",
+      "title": "Inventory Specialist",
+      "hourlyCents": 1588,
+      "industry": "retail",
+      "description": "Investigate missing stock and correct inventory records.",
+      "requires": {
+        "course": "Logistics",
+        "hours": {
+          "wally:receiving": 24
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "wally:front-end",
+      "venue": "wally",
+      "title": "Front-End Supervisor",
+      "hourlyCents": 1700,
+      "industry": "retail",
+      "description": "Coordinate checkout staffing, refunds, and register counts.",
+      "requires": {
+        "hours": {
+          "wally:cashier": 32
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "wally:assistant-manager",
+      "venue": "wally",
+      "title": "Assistant Store Manager",
+      "hourlyCents": 1878,
+      "industry": "retail",
+      "description": "Coordinate staffing and operating targets across departments.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "wally:lead",
+            "wally:front-end",
+            "wally:inventory"
+          ],
+          "hours": 36
+        },
+        "education": {
+          "tracks": {
+            "management": 1
+          },
+          "subjects": [
+            "Team Leadership"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "wally:manager",
+      "venue": "wally",
+      "title": "Store Manager",
+      "hourlyCents": 2150,
+      "industry": "retail",
+      "description": "Run store budgets and oversee sales, inventory, and staffing.",
+      "requires": {
+        "hours": {
+          "wally:assistant-manager": 45
+        },
+        "education": {
+          "tracks": {
+            "management": 3
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "best:product",
+      "venue": "best",
+      "title": "Product Assistant",
+      "hourlyCents": 1100,
+      "industry": "retail",
+      "description": "Set up floor models and answer product questions."
+    },
+    {
+      "tier": 4,
+      "id": "best:service",
+      "venue": "best",
+      "title": "Service Desk Technician",
+      "hourlyCents": 1725,
+      "description": "Diagnose returns and decide which appliances can be repaired.",
+      "requires": {
+        "course": "Electronics",
+        "hours": {
+          "best:product": 24
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "dave:intake",
+      "venue": "dave",
+      "title": "Appliance Intake Clerk",
+      "hourlyCents": 975,
+      "industry": "retail",
+      "description": "Log used appliances and label the ones awaiting tests."
+    },
+    {
+      "tier": 3,
+      "id": "dave:repair",
+      "venue": "dave",
+      "title": "Bench Repair Technician",
+      "hourlyCents": 1588,
+      "description": "Test faulty appliances and salvage working parts.",
+      "requires": {
+        "course": "Electronics",
+        "hours": {
+          "dave:intake": 24
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "tom:counter",
+      "venue": "tom",
+      "title": "Counter Crew",
+      "hourlyCents": 1075,
+      "industry": "food",
+      "description": "Pour coffee, assemble sandwiches, and handle the morning line."
+    },
+    {
+      "tier": 3,
+      "id": "tom:lead",
+      "venue": "tom",
+      "title": "Shift Lead",
+      "hourlyCents": 1450,
+      "industry": "food",
+      "description": "Assign stations and keep coffee and sandwich orders moving.",
+      "requires": {
+        "hours": {
+          "tom:counter": 32
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "tom:assistant-manager",
+      "venue": "tom",
+      "title": "Assistant Manager",
+      "hourlyCents": 1750,
+      "industry": "food",
+      "description": "Coordinate the opening team and check prep against expected demand.",
+      "requires": {
+        "hours": {
+          "tom:lead": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "tom:manager",
+      "venue": "tom",
+      "title": "Manager",
+      "hourlyCents": 1933,
+      "industry": "food",
+      "description": "Set service targets, review waste, and manage the weekly roster.",
+      "requires": {
+        "hours": {
+          "tom:assistant-manager": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "bulk:stock",
+      "venue": "bulk",
+      "title": "Stock Crew",
+      "hourlyCents": 1213,
+      "industry": "retail",
+      "description": "Count cartons and refill the pallet displays."
+    },
+    {
+      "tier": 4,
+      "id": "bulk:inventory",
+      "venue": "bulk",
+      "title": "Inventory Coordinator",
+      "hourlyCents": 1775,
+      "industry": "retail",
+      "description": "Schedule stock movements and catch count discrepancies.",
+      "requires": {
+        "course": "Logistics",
+        "hours": {
+          "bulk:stock": 24
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "bulk:membership",
+      "venue": "bulk",
+      "title": "Membership Services Clerk",
+      "hourlyCents": 1113,
+      "industry": "retail",
+      "description": "Issue memberships, process renewals, and handle returns."
+    },
+    {
+      "tier": 2,
+      "id": "bulk:receiving",
+      "venue": "bulk",
+      "title": "Receiving Team Clerk",
+      "hourlyCents": 1350,
+      "industry": "retail",
+      "description": "Book incoming deliveries and verify pallet counts.",
+      "requires": {
+        "hours": {
+          "bulk:stock": 16
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "bulk:operator",
+      "venue": "bulk",
+      "title": "Forklift Operator",
+      "hourlyCents": 1575,
+      "industry": "retail",
+      "description": "Move pallet loads between receiving and storage.",
+      "requires": {
+        "course": "Plant Safety",
+        "hours": {
+          "bulk:receiving": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "bulk:depot-supervisor",
+      "venue": "bulk",
+      "title": "Depot Supervisor",
+      "hourlyCents": 1956,
+      "industry": "retail",
+      "description": "Assign crews to receiving, inventory, and replenishment.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "bulk:inventory",
+            "bulk:receiving",
+            "bulk:operator"
+          ],
+          "hours": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "bulk:operations-manager",
+      "venue": "bulk",
+      "title": "Operations Manager",
+      "hourlyCents": 2240,
+      "industry": "retail",
+      "description": "Set staffing and throughput targets for warehouse and retail operations.",
+      "requires": {
+        "hours": {
+          "bulk:depot-supervisor": 36
+        },
+        "education": {
+          "tracks": {
+            "management": 3
+          }
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "bulk:general-manager",
+      "venue": "bulk",
+      "title": "General Manager",
+      "hourlyCents": 2650,
+      "industry": "retail",
+      "description": "Set the depot’s annual operating budget and manage department leads.",
+      "requires": {
+        "hours": {
+          "bulk:operations-manager": 50
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "bud:counter",
+      "venue": "bud",
+      "title": "Counter Clerk",
+      "hourlyCents": 1100,
+      "industry": "retail",
+      "description": "Check IDs, explain the labels, and ring up purchases."
+    },
+    {
+      "tier": 3,
+      "id": "bud:supervisor",
+      "venue": "bud",
+      "title": "Retail Supervisor",
+      "hourlyCents": 1525,
+      "industry": "retail",
+      "description": "Verify the inventory and supervise the closing shift.",
+      "requires": {
+        "hours": {
+          "bud:counter": 24
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 4,
+      "id": "bud:assistant-manager",
+      "venue": "bud",
+      "title": "Assistant Store Manager",
+      "hourlyCents": 1700,
+      "industry": "retail",
+      "description": "Plan floor coverage, handle inventory discrepancies, and train counter staff.",
+      "requires": {
+        "hours": {
+          "bud:supervisor": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 1
+          }
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "bud:manager",
+      "venue": "bud",
+      "title": "Store Manager",
+      "hourlyCents": 1850,
+      "industry": "retail",
+      "description": "Manage purchasing, payroll, and the shop’s weekly inventory checks.",
+      "requires": {
+        "hours": {
+          "bud:assistant-manager": 36
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        },
+        "cleanWeeks": 2
+      }
+    },
+    {
+      "tier": 3,
+      "id": "leaky:trainee",
+      "venue": "leaky",
+      "title": "Plant Operations Trainee",
+      "hourlyCents": 1556,
+      "description": "Check gauges, log readings, and shadow the maintenance crew.",
+      "requires": {
+        "degree": true
+      }
+    },
+    {
+      "tier": 5,
+      "id": "leaky:maintenance",
+      "venue": "leaky",
+      "title": "Maintenance Coordinator",
+      "hourlyCents": 1880,
+      "description": "Schedule service windows and coordinate plant inspections.",
+      "requires": {
+        "degree": true,
+        "hours": {
+          "leaky:trainee": 36
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "leaky:operator",
+      "venue": "leaky",
+      "title": "Process Operator",
+      "hourlyCents": 1856,
+      "description": "Monitor production readings and report changes to the control room.",
+      "requires": {
+        "hours": {
+          "leaky:trainee": 27
+        },
+        "education": {
+          "tracks": {
+            "engineering": 2
+          },
+          "subjects": [
+            "Plant Safety"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "leaky:lab",
+      "venue": "leaky",
+      "title": "Quality Lab Technician",
+      "hourlyCents": 1800,
+      "description": "Log routine quality checks and document deviations for the plant team.",
+      "requires": {
+        "education": {
+          "tracks": {
+            "science": 3
+          },
+          "subjects": [
+            "General Chemistry",
+            "Industrial Chemistry"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "leaky:instruments",
+      "venue": "leaky",
+      "title": "Instrumentation Technician",
+      "hourlyCents": 2080,
+      "description": "Check sensors and resolve faults in monitoring equipment.",
+      "requires": {
+        "hours": {
+          "leaky:maintenance": 30
+        },
+        "education": {
+          "tracks": {
+            "engineering": 3
+          },
+          "subjects": [
+            "Electronics",
+            "Process Control"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "leaky:engineer",
+      "venue": "leaky",
+      "title": "Process Engineer",
+      "hourlyCents": 2340,
+      "description": "Review production data and recommend equipment or process improvements.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "leaky:operator",
+            "leaky:lab",
+            "leaky:instruments"
+          ],
+          "hours": 36
+        },
+        "education": {
+          "tracks": {
+            "engineering": 4,
+            "science": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "leaky:superintendent",
+      "venue": "leaky",
+      "title": "Production Superintendent",
+      "hourlyCents": 2680,
+      "description": "Coordinate the production and maintenance schedule across shifts.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "leaky:engineer",
+            "leaky:maintenance"
+          ],
+          "hours": 50
+        },
+        "education": {
+          "tracks": {
+            "engineering": 4,
+            "management": 3
+          }
+        }
+      }
+    },
+    {
+      "tier": 8,
+      "id": "leaky:director",
+      "venue": "leaky",
+      "title": "Plant Director",
+      "hourlyCents": 3055,
+      "description": "Oversee plant operations, maintenance investment, and safety programs.",
+      "requires": {
+        "hours": {
+          "leaky:superintendent": 50
+        },
+        "education": {
+          "tracks": {
+            "engineering": 4,
+            "science": 4,
+            "technology": 3,
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "leaky:accounts",
+      "venue": "leaky",
+      "title": "Plant Accounts Clerk",
+      "hourlyCents": 1500,
+      "description": "Match material invoices to purchase orders and track maintenance expenses.",
+      "requires": {
+        "course": "Accounting"
+      }
+    },
+    {
+      "tier": 5,
+      "id": "leaky:cost-accountant",
+      "venue": "leaky",
+      "title": "Cost Accountant",
+      "hourlyCents": 1840,
+      "description": "Calculate production costs and track spending on materials and process downtime.",
+      "requires": {
+        "hours": {
+          "leaky:accounts": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 3,
+            "engineering": 1
+          },
+          "subjects": [
+            "Accounting",
+            "Budgeting"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "leaky:finance-manager",
+      "venue": "leaky",
+      "title": "Plant Finance Manager",
+      "hourlyCents": 2750,
+      "description": "Forecast production costs and plan spending on plant upgrades.",
+      "requires": {
+        "degree": true,
+        "hours": {
+          "leaky:cost-accountant": 44
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "leaky:cfo",
+      "venue": "leaky",
+      "title": "Chief Financial Officer",
+      "hourlyCents": 3500,
+      "description": "Set capital budgets and plan how to pay for plant operations and cleanup.",
+      "requires": {
+        "hours": {
+          "leaky:finance-manager": 55
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "leaky:cmo",
+      "venue": "leaky",
+      "title": "Chief Marketing Officer",
+      "hourlyCents": 3450,
+      "description": "Lead industrial sales and explain the product line to customers.",
+      "requires": {
+        "degree": true,
+        "priorAny": {
+          "ids": [
+            "leaky:engineer",
+            "leaky:superintendent",
+            "leaky:director"
+          ],
+          "hours": 55
+        },
+        "education": {
+          "tracks": {
+            "management": 4
+          },
+          "subjects": [
+            "Communications"
+          ]
+        }
+      }
+    },
+    {
+      "tier": 10,
+      "id": "leaky:president",
+      "venue": "leaky",
+      "title": "President",
+      "hourlyCents": 4300,
+      "chauffeur": true,
+      "description": "Set company strategy and answer for the plant’s production and finances.",
+      "requires": {
+        "priorAny": {
+          "title": "Senior Leadership",
+          "hours": 60,
+          "ids": [
+            "bank:manager",
+            "bank:finance-manager",
+            "bank:cfo",
+            "bank:president",
+            "techno:vp",
+            "techno:finance-manager",
+            "techno:cfo",
+            "techno:cmo",
+            "techno:president",
+            "hospital:administrator",
+            "hospital:finance-manager",
+            "hospital:cfo",
+            "hospital:chief-physician",
+            "hospital:president",
+            "leaky:superintendent",
+            "leaky:director",
+            "leaky:finance-manager",
+            "leaky:cfo",
+            "leaky:cmo",
+            "leaky:president",
+            "warehouse:director",
+            "bulk:general-manager",
+            "news:editor-in-chief"
+          ]
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "box-factory:folder",
+      "venue": "box-factory",
+      "title": "Box Folder",
+      "hourlyCents": 1025,
+      "description": "Fold flat cardboard into cartons and stack them for packing.",
+      "injury": {
+        "chance": 0.05,
+        "damage": 2,
+        "lasting": 0,
+        "hazard": "Paper cuts",
+        "message": "A cardboard edge gave you a paper cut."
+      }
+    },
+    {
+      "tier": 2,
+      "id": "box-factory:tape-operator",
+      "venue": "box-factory",
+      "title": "Tape Gun Operator",
+      "hourlyCents": 1225,
+      "description": "Seal cartons and swap out tape rolls before the line backs up.",
+      "requires": {
+        "hours": {
+          "box-factory:folder": 16
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "box-factory:inspector",
+      "venue": "box-factory",
+      "title": "Dimensional Compliance Inspector",
+      "hourlyCents": 1425,
+      "description": "Measure finished cartons and pull any that come up short.",
+      "requires": {
+        "hours": {
+          "box-factory:tape-operator": 24
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "box-factory:corrugation",
+      "venue": "box-factory",
+      "title": "Corrugation Specialist",
+      "hourlyCents": 1600,
+      "description": "Set up the corrugator and check that each run holds its shape.",
+      "requires": {
+        "hours": {
+          "box-factory:inspector": 28
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "box-factory:plant-manager",
+      "venue": "box-factory",
+      "title": "Plant Manager",
+      "hourlyCents": 2450,
+      "description": "Plan production runs, staffing, and the plant’s budget.",
+      "requires": {
+        "hours": {
+          "box-factory:corrugation": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "cracker-factory:salter",
+      "venue": "cracker-factory",
+      "title": "Cracker Salter",
+      "hourlyCents": 1225,
+      "industry": "food",
+      "description": "Salt each batch and check that the last cracker gets its share.",
+      "requires": {
+        "foodExperienceWaiverChance": 0.4
+      }
+    },
+    {
+      "tier": 3,
+      "id": "cracker-factory:oven",
+      "venue": "cracker-factory",
+      "title": "Oven Systems Coordinator",
+      "hourlyCents": 1575,
+      "industry": "food",
+      "description": "Coordinate oven timings and check batches as they come off the line.",
+      "requires": {
+        "hours": {
+          "cracker-factory:salter": 24
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "cracker-factory:chief-snacking",
+      "venue": "cracker-factory",
+      "title": "Chief Snacking Officer",
+      "hourlyCents": 2500,
+      "industry": "food",
+      "description": "Set production targets and sign off on recipes after the taste tests.",
+      "requires": {
+        "hours": {
+          "cracker-factory:oven": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 1,
+      "id": "hernias-lumber:yard-hand",
+      "venue": "hernias-lumber",
+      "title": "Yard Hand",
+      "hourlyCents": 1125,
+      "description": "Sort loose boards, clear the lanes, and help load customer orders.",
+      "injuries": [
+        {
+          "chance": 0.06,
+          "damage": 4,
+          "lasting": 2,
+          "hazard": "Splinters",
+          "message": "You picked up a deep splinter while sorting boards."
+        },
+        {
+          "chance": 0.02,
+          "damage": 22,
+          "lasting": 10,
+          "hazard": "Forklift collisions",
+          "message": "A forklift struck you in the loading yard."
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "id": "hernias-lumber:forklift-driver",
+      "venue": "hernias-lumber",
+      "title": "Forklift Driver",
+      "hourlyCents": 1375,
+      "description": "Move lumber bundles between the storage racks and loading bays.",
+      "requires": {
+        "course": "Plant Safety",
+        "hours": {
+          "hernias-lumber:yard-hand": 20
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "hernias-lumber:safety-coordinator",
+      "venue": "hernias-lumber",
+      "title": "Yard Safety Coordinator",
+      "hourlyCents": 1450,
+      "description": "Keep pedestrian routes clear and check the loading yard for hazards.",
+      "requires": {
+        "hours": {
+          "hernias-lumber:yard-hand": 24
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "hernias-lumber:stacker",
+      "venue": "hernias-lumber",
+      "title": "Lumber Stacker",
+      "hourlyCents": 1675,
+      "description": "Grade, stack, and stage lumber bundles for pickup or delivery.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "hernias-lumber:safety-coordinator",
+            "hernias-lumber:forklift-driver"
+          ],
+          "hours": 24
+        }
+      }
+    },
+    {
+      "tier": 3,
+      "id": "warehouse:picker",
+      "venue": "warehouse",
+      "title": "Picker",
+      "hourlyCents": 1500,
+      "description": "Find orders, scan each item, and send the totes to dispatch.",
+      "injury": {
+        "chance": 0.06,
+        "damage": 18,
+        "lasting": 8,
+        "hazard": "Falling boxes",
+        "message": "Several boxes were knocked off a shelf and landed on you."
+      }
+    },
+    {
+      "tier": 4,
+      "id": "warehouse:dispatcher",
+      "venue": "warehouse",
+      "title": "Floor Dispatcher",
+      "hourlyCents": 1800,
+      "description": "Sequence freight, balance the loading stations, and resolve missing totes.",
+      "requires": {
+        "course": "Logistics",
+        "hours": {
+          "warehouse:picker": 32
+        }
+      }
+    },
+    {
+      "tier": 2,
+      "id": "warehouse:sorter",
+      "venue": "warehouse",
+      "title": "Package Sorter",
+      "hourlyCents": 1325,
+      "description": "Scan parcels and sort them into outbound lanes."
+    },
+    {
+      "tier": 4,
+      "id": "warehouse:inventory",
+      "venue": "warehouse",
+      "title": "Inventory Control Associate",
+      "hourlyCents": 1675,
+      "description": "Count stock positions and investigate order discrepancies.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "warehouse:picker",
+            "warehouse:sorter"
+          ],
+          "hours": 24
+        }
+      }
+    },
+    {
+      "tier": 4,
+      "id": "warehouse:equipment",
+      "venue": "warehouse",
+      "title": "Material Handling Operator",
+      "hourlyCents": 1644,
+      "description": "Move heavy loads safely between staging areas and storage.",
+      "injury": {
+        "chance": 0.08,
+        "damage": 24,
+        "lasting": 12,
+        "hazard": "Shifting loads",
+        "message": "A pallet shifted while you were unloading it and pinned your foot."
+      },
+      "requires": {
+        "course": "Plant Safety",
+        "hours": {
+          "warehouse:sorter": 24
+        }
+      }
+    },
+    {
+      "tier": 5,
+      "id": "warehouse:supervisor",
+      "venue": "warehouse",
+      "title": "Shift Supervisor",
+      "hourlyCents": 2044,
+      "description": "Assign staff to loading, inventory, and dispatch across the shift.",
+      "requires": {
+        "priorAny": {
+          "ids": [
+            "warehouse:dispatcher",
+            "warehouse:inventory",
+            "warehouse:equipment"
+          ],
+          "hours": 36
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
+      "tier": 6,
+      "id": "warehouse:operations-manager",
+      "venue": "warehouse",
+      "title": "Fulfillment Operations Manager",
+      "hourlyCents": 2360,
+      "description": "Plan staffing and outbound capacity and review fulfillment performance.",
+      "requires": {
+        "hours": {
+          "warehouse:supervisor": 45
+        },
+        "education": {
+          "tracks": {
+            "management": 3
+          }
+        }
+      }
+    },
+    {
+      "tier": 7,
+      "id": "warehouse:director",
+      "venue": "warehouse",
+      "title": "Fulfillment Centre Director",
+      "hourlyCents": 2700,
+      "description": "Manage the centre’s budget, delivery targets, and operating plans.",
+      "requires": {
+        "hours": {
+          "warehouse:operations-manager": 50
+        },
+        "education": {
+          "tracks": {
+            "management": 5
+          }
+        }
+      }
+    }
+  ],
+  "transfers": {
+    "slum:caretaker": [
+      "gated:porter",
+      "gated:operations",
+      "west-park:grounds",
+      "west-park:steward",
+      "river-park:conservation"
+    ],
+    "gated:operations": [
+      "slum:grounds",
+      "slum:caretaker",
+      "west-park:steward",
+      "leaky:maintenance"
+    ],
+    "west-park:steward": [
+      "river-park:conservation",
+      "river-park:steward",
+      "slum:grounds",
+      "slum:caretaker"
+    ],
+    "river-park:steward": [
+      "west-park:grounds",
+      "west-park:steward"
+    ],
+    "dollar:supervisor": [
+      "corner:cashier",
+      "corner:lead",
+      "liquor:lead",
+      "bank:accounts",
+      "casino:cage"
+    ],
+    "pawn:valuation": [
+      "dave:intake",
+      "dave:repair",
+      "best:service",
+      "bank:accounts"
+    ],
+    "liquor:lead": [
+      "bud:supervisor",
+      "bulk:inventory",
+      "wally:lead",
+      "dollar:supervisor",
+      "south-market:lead"
+    ],
+    "corner:lead": [
+      "dollar:supervisor",
+      "liquor:lead",
+      "bud:supervisor",
+      "wally:lead",
+      "tavern:service-lead",
+      "casino:cage"
+    ],
+    "threads:stylist": [
+      "wally:floor",
+      "wally:lead",
+      "best:product"
+    ],
+    "bank:accounts": [
+      "casino:cage",
+      "pawn:valuation",
+      "corner:lead",
+      "dollar:supervisor",
+      "liquor:lead",
+      "casino:revenue",
+      "hospital:billing",
+      "leaky:accounts",
+      "techno:payables"
+    ],
+    "casino:cage": [
+      "bank:accounts",
+      "pawn:counter",
+      "corner:cashier",
+      "dollar:supervisor",
+      "liquor:lead"
+    ],
+    "south-market:lead": [
+      "bulk:inventory",
+      "wally:lead",
+      "warehouse:dispatcher",
+      "poutine:lead",
+      "hospital:stock"
+    ],
+    "wally:lead": [
+      "bulk:stock",
+      "bulk:inventory",
+      "south-market:lead",
+      "bud:supervisor",
+      "dollar:supervisor",
+      "liquor:lead"
+    ],
+    "bud:supervisor": [
+      "corner:lead",
+      "dollar:supervisor",
+      "liquor:lead",
+      "threads:stylist",
+      "wally:lead"
+    ],
+    "bulk:inventory": [
+      "warehouse:picker",
+      "warehouse:dispatcher",
+      "hospital:stock",
+      "bud:supervisor",
+      "south-market:lead",
+      "wally:lead",
+      "liquor:lead"
+    ],
+    "warehouse:dispatcher": [
+      "bulk:stock",
+      "bulk:inventory",
+      "hospital:porter",
+      "hospital:stock",
+      "south-market:lead",
+      "wally:lead"
+    ],
+    "hospital:stock": [
+      "bulk:stock",
+      "bulk:inventory",
+      "warehouse:picker",
+      "dollar:stock",
+      "south-market:produce",
+      "liquor:shelf",
+      "wally:floor"
+    ],
+    "poutine:lead": [
+      "tom:counter",
+      "tom:lead",
+      "pizza:counter",
+      "pizza:oven",
+      "tavern:prep",
+      "tavern:service-lead",
+      "hospital:meals"
+    ],
+    "tavern:prep": [
+      "pizza:counter",
+      "pizza:oven",
+      "poutine:lead",
+      "tom:lead",
+      "hospital:meals"
+    ],
+    "tavern:service-lead": [
+      "poutine:lead",
+      "tom:lead",
+      "pizza:oven",
+      "hospital:meals"
+    ],
+    "pizza:oven": [
+      "poutine:crew",
+      "poutine:lead",
+      "tom:counter",
+      "tom:lead",
+      "tavern:prep",
+      "hospital:meals"
+    ],
+    "tom:lead": [
+      "poutine:crew",
+      "poutine:lead",
+      "pizza:counter",
+      "pizza:oven",
+      "tavern:prep",
+      "tavern:service-lead",
+      "hospital:meals"
+    ],
+    "hospital:meals": [
+      "tavern:prep",
+      "tavern:service-lead",
+      "poutine:lead",
+      "pizza:oven",
+      "tom:lead"
+    ],
+    "cinema:projection": [
+      "dave:repair",
+      "best:service",
+      "leaky:maintenance"
+    ],
+    "best:service": [
+      "dave:intake",
+      "dave:repair",
+      "cinema:projection",
+      "leaky:trainee"
+    ],
+    "dave:repair": [
+      "best:product",
+      "best:service",
+      "cinema:projection",
+      "leaky:trainee",
+      "leaky:maintenance"
+    ],
+    "leaky:maintenance": [
+      "dave:repair",
+      "best:service",
+      "cinema:projection",
+      "gated:operations",
+      "slum:caretaker"
+    ],
+    "employment:adviser": [
+      "bank:queue",
+      "uni:assistant",
+      "library:programs",
+      "gated:operations"
+    ],
+    "library:programs": [
+      "uni:assistant",
+      "gated:porter",
+      "cinema:usher",
+      "employment:reception"
+    ],
+    "news:editor": [
+      "uni:tutor"
+    ],
+    "uni:tutor": [
+      "news:runner",
+      "news:editor"
+    ],
+    "dollar:assistant-manager": [
+      "corner:lead",
+      "wally:front-end"
+    ],
+    "dollar:manager": [
+      "wally:assistant-manager",
+      "corner:assistant-manager"
+    ],
+    "corner:assistant-manager": [
+      "dollar:supervisor",
+      "liquor:lead",
+      "wally:front-end"
+    ],
+    "corner:manager": [
+      "dollar:assistant-manager",
+      "south-market:assistant-manager"
+    ],
+    "poutine:assistant-manager": [
+      "tom:lead",
+      "pizza:oven",
+      "tavern:service-lead"
+    ],
+    "poutine:manager": [
+      "tom:assistant-manager",
+      "pizza:assistant-manager"
+    ],
+    "tavern:assistant-manager": [
+      "poutine:assistant-manager",
+      "pizza:assistant-manager",
+      "tom:manager"
+    ],
+    "tavern:manager": [
+      "poutine:manager",
+      "pizza:manager"
+    ],
+    "threads:assistant-manager": [
+      "wally:lead",
+      "wally:front-end",
+      "corner:lead"
+    ],
+    "threads:manager": [
+      "wally:assistant-manager",
+      "south-market:assistant-manager"
+    ],
+    "south-market:assistant-manager": [
+      "bulk:inventory",
+      "wally:inventory"
+    ],
+    "south-market:manager": [
+      "wally:assistant-manager",
+      "bulk:depot-supervisor"
+    ],
+    "pizza:assistant-manager": [
+      "poutine:lead",
+      "tavern:service-lead"
+    ],
+    "pizza:manager": [
+      "poutine:assistant-manager",
+      "tavern:assistant-manager"
+    ],
+    "tom:assistant-manager": [
+      "poutine:lead",
+      "pizza:oven",
+      "tavern:service-lead"
+    ],
+    "tom:manager": [
+      "poutine:assistant-manager",
+      "pizza:assistant-manager"
+    ],
+    "wally:inventory": [
+      "bulk:receiving",
+      "warehouse:inventory",
+      "south-market:lead"
+    ],
+    "wally:front-end": [
+      "corner:cashier",
+      "dollar:supervisor",
+      "bulk:membership"
+    ],
+    "wally:assistant-manager": [
+      "threads:assistant-manager",
+      "corner:assistant-manager",
+      "bulk:depot-supervisor"
+    ],
+    "wally:manager": [
+      "south-market:manager",
+      "bulk:operations-manager"
+    ],
+    "bulk:receiving": [
+      "warehouse:picker",
+      "wally:receiving"
+    ],
+    "bulk:operator": [
+      "warehouse:equipment"
+    ],
+    "bulk:depot-supervisor": [
+      "warehouse:supervisor",
+      "wally:inventory",
+      "hospital:stock"
+    ],
+    "bulk:operations-manager": [
+      "warehouse:operations-manager",
+      "wally:assistant-manager"
+    ],
+    "bulk:general-manager": [
+      "warehouse:director",
+      "wally:manager"
+    ],
+    "warehouse:inventory": [
+      "bulk:inventory",
+      "wally:inventory",
+      "hospital:stock"
+    ],
+    "warehouse:equipment": [
+      "bulk:operator",
+      "hernias-lumber:forklift-driver"
+    ],
+    "hernias-lumber:forklift-driver": [
+      "warehouse:sorter",
+      "warehouse:equipment"
+    ],
+    "warehouse:supervisor": [
+      "bulk:depot-supervisor",
+      "wally:assistant-manager"
+    ],
+    "warehouse:operations-manager": [
+      "bulk:operations-manager",
+      "wally:manager"
+    ],
+    "warehouse:director": [
+      "bulk:general-manager"
+    ],
+    "techno:platform": [
+      "best:service"
+    ],
+    "leaky:instruments": [
+      "best:service",
+      "dave:repair"
+    ],
+    "leaky:superintendent": [
+      "warehouse:operations-manager",
+      "bulk:operations-manager"
+    ],
+    "hospital:administrator": [
+      "gated:operations",
+      "bulk:operations-manager",
+      "employment:adviser"
+    ],
+    "techno:budget": [
+      "bank:accounts",
+      "casino:auditor",
+      "hospital:finance",
+      "leaky:cost-accountant"
+    ],
+    "leaky:cost-accountant": [
+      "bank:accounts",
+      "bulk:inventory",
+      "hospital:finance",
+      "techno:budget"
+    ],
+    "hospital:finance": [
+      "bank:accounts",
+      "casino:revenue",
+      "techno:budget",
+      "leaky:cost-accountant"
+    ],
+    "casino:revenue": [
+      "bank:accounts",
+      "hospital:billing",
+      "leaky:accounts",
+      "techno:payables"
+    ],
+    "casino:auditor": [
+      "bank:accounts",
+      "hospital:finance",
+      "leaky:cost-accountant",
+      "techno:budget"
+    ],
+    "liquor:assistant-manager": [
+      "bud:supervisor",
+      "corner:lead",
+      "wally:front-end"
+    ],
+    "liquor:manager": [
+      "bud:assistant-manager",
+      "corner:assistant-manager"
+    ],
+    "bud:assistant-manager": [
+      "liquor:lead",
+      "corner:lead",
+      "wally:front-end"
+    ],
+    "bud:manager": [
+      "liquor:assistant-manager",
+      "threads:assistant-manager"
+    ],
+    "bare:coat": [
+      "cinema:usher",
+      "employment:reception",
+      "bank:queue",
+      "casino:floor",
+      "library:programs"
+    ],
+    "bare:bar-back": [
+      "hospital:meals",
+      "liquor:shelf",
+      "liquor:lead"
+    ],
+    "bare:manager": [
+      "tavern:service-lead",
+      "corner:lead",
+      "wally:lead",
+      "gated:operations",
+      "liquor:lead"
+    ]
+  },
+  "points": {
+    "poutine:lead": [
+      {
+        "title": "Service and Retail",
+        "required": 5,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      }
+    ],
+    "poutine:assistant-manager": [
+      {
+        "title": "Service and Retail",
+        "required": 21,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 8
+      }
+    ],
+    "poutine:manager": [
+      {
+        "title": "Service and Retail",
+        "required": 57,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 56
+      }
+    ],
+    "tom:lead": [
+      {
+        "title": "Service and Retail",
+        "required": 5,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      }
+    ],
+    "tom:assistant-manager": [
+      {
+        "title": "Service and Retail",
+        "required": 21,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 8
+      }
+    ],
+    "tom:manager": [
+      {
+        "title": "Service and Retail",
+        "required": 57,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 56
+      }
+    ],
+    "tavern:service-lead": [
+      {
+        "title": "Service and Retail",
+        "required": 5,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      }
+    ],
+    "tavern:assistant-manager": [
+      {
+        "title": "Service and Retail",
+        "required": 21,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 8
+      }
+    ],
+    "tavern:manager": [
+      {
+        "title": "Service and Retail",
+        "required": 57,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 56
+      }
+    ],
+    "pizza:oven": [
+      {
+        "title": "Service and Retail",
+        "required": 5,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      }
+    ],
+    "pizza:assistant-manager": [
+      {
+        "title": "Service and Retail",
+        "required": 21,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 8
+      }
+    ],
+    "pizza:manager": [
+      {
+        "title": "Service and Retail",
+        "required": 57,
+        "sourceIds": [
+          "poutine:crew",
+          "poutine:lead",
+          "poutine:assistant-manager",
+          "poutine:manager",
+          "tom:counter",
+          "tom:lead",
+          "tom:assistant-manager",
+          "tom:manager",
+          "tavern:prep",
+          "tavern:service-lead",
+          "tavern:assistant-manager",
+          "tavern:manager",
+          "pizza:counter",
+          "pizza:oven",
+          "pizza:assistant-manager",
+          "pizza:manager"
+        ]
+      },
+      {
+        "title": "Management",
+        "required": 56
+      }
+    ]
+  },
+  "rates": {
+    "poutine:crew": {
+      "Service and Retail": 1
+    },
+    "poutine:lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "poutine:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "poutine:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "tom:counter": {
+      "Service and Retail": 1
+    },
+    "tom:lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "tom:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "tom:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "tavern:prep": {
+      "Service and Retail": 1
+    },
+    "tavern:service-lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "tavern:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "tavern:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "pizza:counter": {
+      "Service and Retail": 1
+    },
+    "pizza:oven": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "pizza:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "pizza:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "dollar:stock": {
+      "Service and Retail": 1
+    },
+    "liquor:shelf": {
+      "Service and Retail": 1
+    },
+    "corner:cashier": {
+      "Service and Retail": 1
+    },
+    "threads:sales": {
+      "Service and Retail": 1
+    },
+    "pawn:counter": {
+      "Service and Retail": 1
+    },
+    "wally:floor": {
+      "Service and Retail": 1
+    },
+    "wally:cashier": {
+      "Service and Retail": 1
+    },
+    "south-market:produce": {
+      "Service and Retail": 1
+    },
+    "bud:counter": {
+      "Service and Retail": 1
+    },
+    "best:product": {
+      "Service and Retail": 1
+    },
+    "dollar:supervisor": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "liquor:lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "corner:lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "threads:stylist": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "south-market:lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "wally:lead": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "wally:front-end": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "bud:supervisor": {
+      "Service and Retail": 2,
+      "Management": 1
+    },
+    "dollar:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "liquor:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "corner:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "threads:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "south-market:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "wally:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "bud:assistant-manager": {
+      "Service and Retail": 3,
+      "Management": 4
+    },
+    "dollar:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "liquor:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "corner:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "threads:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "south-market:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "wally:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    },
+    "bud:manager": {
+      "Service and Retail": 3,
+      "Management": 8
+    }
+  },
+  "careerTimeFactors": {
+    "fast": 0.4,
+    "standard": 1,
+    "slow": 1.5
+  }
+}

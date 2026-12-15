@@ -1,0 +1,894 @@
+{
+  "districts": [
+    {
+      "id": "west",
+      "name": "West End",
+      "color": "#dce8d4",
+      "x": 25,
+      "y": 255,
+      "width": 424,
+      "height": 283
+    },
+    {
+      "id": "main",
+      "name": "Main Street",
+      "color": "#eee0c8",
+      "x": 493,
+      "y": 321,
+      "width": 503,
+      "height": 247
+    },
+    {
+      "id": "night",
+      "name": "South End",
+      "color": "#e3dac7",
+      "x": 218,
+      "y": 648,
+      "width": 731,
+      "height": 149
+    },
+    {
+      "id": "campus",
+      "name": "Campus & Civic",
+      "color": "#d7e4e4",
+      "x": 482,
+      "y": 24,
+      "width": 557,
+      "height": 241
+    },
+    {
+      "id": "retail",
+      "name": "Retail Park",
+      "color": "#e7e4cf",
+      "x": 1072,
+      "y": 299,
+      "width": 400,
+      "height": 263
+    },
+    {
+      "id": "industry",
+      "name": "Industrial",
+      "color": "#d4ddda",
+      "x": 1067,
+      "y": 567,
+      "width": 408,
+      "height": 230
+    }
+  ],
+  "locations": [
+    {
+      "id": "slum",
+      "name": "Slum Lord Apartments",
+      "label": "Slum Lord Apts.",
+      "type": "home",
+      "x": 100,
+      "y": 335,
+      "district": "west"
+    },
+    {
+      "id": "dollar",
+      "name": "Dollarish",
+      "label": "Dollarish",
+      "type": "shop",
+      "x": 372,
+      "y": 335,
+      "district": "west"
+    },
+    {
+      "id": "pawn",
+      "name": "Pawn Again",
+      "label": "Pawn Again",
+      "type": "shop",
+      "x": 100,
+      "y": 474,
+      "district": "west"
+    },
+    {
+      "id": "liquor",
+      "name": "Hops and Scotch",
+      "label": "Hops and Scotch",
+      "type": "liquor",
+      "x": 225,
+      "y": 474,
+      "district": "west"
+    },
+    {
+      "id": "west-park",
+      "name": "West End Park",
+      "label": "West End Park",
+      "type": "park",
+      "x": 363,
+      "y": 474,
+      "district": "west"
+    },
+    {
+      "id": "corner",
+      "name": "Corner Stop Convenience",
+      "label": "Corner Stop",
+      "type": "convenience",
+      "x": 555,
+      "y": 395,
+      "district": "main"
+    },
+    {
+      "id": "poutine",
+      "name": "Poutine Palace",
+      "label": "Poutine Palace",
+      "type": "food",
+      "x": 795,
+      "y": 395,
+      "district": "main"
+    },
+    {
+      "id": "tavern",
+      "name": "BJ’s Tavern",
+      "label": "BJ’s Tavern",
+      "type": "tavern",
+      "x": 922,
+      "y": 395,
+      "district": "main"
+    },
+    {
+      "id": "threads",
+      "name": "Threads",
+      "label": "Threads",
+      "type": "shop",
+      "x": 555,
+      "y": 516,
+      "district": "main"
+    },
+    {
+      "id": "cinema",
+      "name": "Cinemeh",
+      "label": "Cinemeh",
+      "type": "fun",
+      "x": 676,
+      "y": 516,
+      "district": "main"
+    },
+    {
+      "id": "bank",
+      "name": "Trusty Dollars Bank",
+      "label": "Trusty Dollars Bank",
+      "type": "office",
+      "x": 795,
+      "y": 516,
+      "district": "main"
+    },
+    {
+      "id": "news",
+      "name": "Cry Blame Compensate News",
+      "label": "CBC News",
+      "type": "office",
+      "x": 922,
+      "y": 516,
+      "district": "main"
+    },
+    {
+      "id": "south-market",
+      "name": "Knechtel’s Market",
+      "label": "Knechtel’s Market",
+      "type": "shop",
+      "x": 305,
+      "y": 736,
+      "district": "night"
+    },
+    {
+      "id": "employment",
+      "name": "Employment Office",
+      "label": "Employment Office",
+      "type": "office",
+      "x": 470,
+      "y": 736,
+      "district": "night"
+    },
+    {
+      "id": "casino",
+      "name": "Lucky Strike Casino",
+      "label": "Lucky Strike Casino",
+      "type": "fun",
+      "x": 650,
+      "y": 736,
+      "district": "night"
+    },
+    {
+      "id": "bare",
+      "name": "Bare Necessities Strip Club",
+      "label": "Bare Necessities Strip Club",
+      "type": "fun",
+      "x": 850,
+      "y": 736,
+      "district": "night"
+    },
+    {
+      "id": "gated",
+      "name": "Gated Community Apartments",
+      "label": "Gated Community",
+      "type": "home",
+      "x": 559,
+      "y": 107,
+      "district": "campus"
+    },
+    {
+      "id": "uni",
+      "name": "Bovine University",
+      "label": "Bovine University",
+      "type": "school",
+      "x": 710,
+      "y": 107,
+      "district": "campus"
+    },
+    {
+      "id": "techno",
+      "name": "Techno Bros Inc.",
+      "label": "Techno Bros Inc.",
+      "type": "office",
+      "x": 844,
+      "y": 107,
+      "district": "campus"
+    },
+    {
+      "id": "hospital",
+      "name": "Please Wait General",
+      "label": "Please Wait General",
+      "type": "hospital",
+      "x": 974,
+      "y": 107,
+      "district": "campus"
+    },
+    {
+      "id": "library",
+      "name": "Magic Bullet Book Repository",
+      "label": "Magic Bullet Book Repository",
+      "type": "school",
+      "x": 620,
+      "y": 215,
+      "district": "campus"
+    },
+    {
+      "id": "pizza",
+      "name": "High Ground Coffee",
+      "label": "High Ground Coffee",
+      "type": "food",
+      "x": 810,
+      "y": 215,
+      "district": "campus",
+      "activity": "Upscale café.\nWork at Tom Hurtin’s, Poutine Palace, or BJ’s Tavern counts toward the Barista experience requirement."
+    },
+    {
+      "id": "river-park",
+      "name": "Riverside Park",
+      "label": "Riverside Park",
+      "type": "park",
+      "x": 965,
+      "y": 215,
+      "district": "campus"
+    },
+    {
+      "id": "wally",
+      "name": "Wallymart",
+      "label": "Wallymart",
+      "type": "shop",
+      "x": 1139,
+      "y": 377,
+      "district": "retail"
+    },
+    {
+      "id": "best",
+      "name": "Best Buyish",
+      "label": "Best Buyish",
+      "type": "shop",
+      "x": 1273,
+      "y": 377,
+      "district": "retail"
+    },
+    {
+      "id": "dave",
+      "name": "Discount Dave’s Appliances",
+      "label": "Discount Dave’s",
+      "type": "shop",
+      "x": 1405,
+      "y": 377,
+      "district": "retail"
+    },
+    {
+      "id": "tom",
+      "name": "Tom Hurtin’s",
+      "label": "Tom Hurtin’s",
+      "type": "food",
+      "x": 1139,
+      "y": 502,
+      "district": "retail"
+    },
+    {
+      "id": "bulk",
+      "name": "Bulkco",
+      "label": "Bulkco",
+      "type": "depot",
+      "x": 1267,
+      "y": 502,
+      "district": "retail"
+    },
+    {
+      "id": "bud",
+      "name": "Budtenders",
+      "label": "Budtenders",
+      "type": "shop",
+      "x": 1405,
+      "y": 502,
+      "district": "retail"
+    },
+    {
+      "id": "leaky",
+      "name": "Leaky Valve Chemical",
+      "label": "Leaky Valve Chemical",
+      "type": "industry",
+      "x": 1145,
+      "y": 734,
+      "district": "industry"
+    },
+    {
+      "id": "box-factory",
+      "name": "Box Factory",
+      "label": "Box Factory",
+      "type": "industry",
+      "x": 1255,
+      "y": 734,
+      "district": "industry",
+      "activity": "Cardboard packaging factory."
+    },
+    {
+      "id": "cracker-factory",
+      "name": "Cracker Factory",
+      "label": "Cracker Factory",
+      "type": "industry",
+      "x": 1255,
+      "y": 690,
+      "district": "industry",
+      "activity": "Cracker bakery and packing plant."
+    },
+    {
+      "id": "hernias-lumber",
+      "name": "Hernia's Lumber",
+      "label": "Hernia's Lumber",
+      "type": "shop",
+      "x": 1145,
+      "y": 631,
+      "district": "industry",
+      "activity": "Lumber store and yard."
+    },
+    {
+      "id": "warehouse",
+      "name": "Fulfillment Centre #4",
+      "label": "Fulfillment #4",
+      "type": "depot",
+      "x": 1395,
+      "y": 734,
+      "district": "industry"
+    }
+  ],
+  "roads": [
+    {
+      "id": "slum:west-nw",
+      "a": "west-nw",
+      "b": "slum",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "dollar:slum",
+      "a": "slum",
+      "b": "dollar",
+      "kind": "home",
+      "ticks": 2
+    },
+    {
+      "id": "dollar:west-ne",
+      "a": "dollar",
+      "b": "west-ne",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "ring-west:west-ne",
+      "a": "west-ne",
+      "b": "ring-west",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "corner:ring-west",
+      "a": "ring-west",
+      "b": "corner",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "corner:main-campus",
+      "a": "corner",
+      "b": "main-campus",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "main-campus:poutine",
+      "a": "main-campus",
+      "b": "poutine",
+      "kind": "ring",
+      "ticks": 2
+    },
+    {
+      "id": "poutine:tavern",
+      "a": "poutine",
+      "b": "tavern",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "main-ne:tavern",
+      "a": "tavern",
+      "b": "main-ne",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "west-nw:west-sw",
+      "a": "west-nw",
+      "b": "west-sw",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "pawn:west-sw",
+      "a": "west-sw",
+      "b": "pawn",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "liquor:pawn",
+      "a": "pawn",
+      "b": "liquor",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "liquor:west-se",
+      "a": "liquor",
+      "b": "west-se",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "west-park:west-se",
+      "a": "west-se",
+      "b": "west-park",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "west-ne:west-se",
+      "a": "west-ne",
+      "b": "west-se",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "main-sw:ring-west",
+      "a": "ring-west",
+      "b": "main-sw",
+      "kind": "ring",
+      "ticks": 3
+    },
+    {
+      "id": "main-sw:threads",
+      "a": "main-sw",
+      "b": "threads",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "cinema:threads",
+      "a": "threads",
+      "b": "cinema",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "bank:cinema",
+      "a": "cinema",
+      "b": "bank",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "bank:news",
+      "a": "bank",
+      "b": "news",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "main-se:news",
+      "a": "news",
+      "b": "main-se",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "main-ne:ring-east",
+      "a": "main-ne",
+      "b": "ring-east",
+      "kind": "ring",
+      "ticks": 1
+    },
+    {
+      "id": "main-se:ring-east",
+      "a": "ring-east",
+      "b": "main-se",
+      "kind": "ring",
+      "ticks": 2
+    },
+    {
+      "id": "main-sw:south-sw",
+      "a": "main-sw",
+      "b": "south-sw",
+      "kind": "road",
+      "ticks": 3
+    },
+    {
+      "id": "south-market:south-sw",
+      "a": "south-sw",
+      "b": "south-market",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "employment:south-market",
+      "a": "south-market",
+      "b": "employment",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "casino:employment",
+      "a": "employment",
+      "b": "casino",
+      "kind": "road",
+      "ticks": 3
+    },
+    {
+      "id": "bare:casino",
+      "a": "casino",
+      "b": "bare",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "bare:south-se",
+      "a": "bare",
+      "b": "south-se",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "main-se:south-se",
+      "a": "south-se",
+      "b": "main-se",
+      "kind": "road",
+      "ticks": 3
+    },
+    {
+      "id": "campus-nw:gated",
+      "a": "campus-nw",
+      "b": "gated",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "gated:uni",
+      "a": "gated",
+      "b": "uni",
+      "kind": "home",
+      "ticks": 2
+    },
+    {
+      "id": "techno:uni",
+      "a": "uni",
+      "b": "techno",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "hospital:techno",
+      "a": "techno",
+      "b": "hospital",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-ne:hospital",
+      "a": "hospital",
+      "b": "campus-ne",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-ne:campus-park-junction",
+      "a": "campus-ne",
+      "b": "campus-park-junction",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-park-junction:campus-se",
+      "a": "campus-park-junction",
+      "b": "campus-se",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-nw:campus-sw",
+      "a": "campus-nw",
+      "b": "campus-sw",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-link:campus-sw",
+      "a": "campus-sw",
+      "b": "campus-link",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-link:library",
+      "a": "campus-link",
+      "b": "library",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "library:pizza",
+      "a": "library",
+      "b": "pizza",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "campus-se:pizza",
+      "a": "pizza",
+      "b": "campus-se",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-park-junction:river-park",
+      "a": "campus-park-junction",
+      "b": "river-park",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "campus-link:main-campus",
+      "a": "campus-link",
+      "b": "main-campus",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "retail-nw:wally",
+      "a": "retail-nw",
+      "b": "wally",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "best:wally",
+      "a": "wally",
+      "b": "best",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "best:dave",
+      "a": "best",
+      "b": "dave",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "dave:retail-ne",
+      "a": "dave",
+      "b": "retail-ne",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "retail-ne:retail-se",
+      "a": "retail-ne",
+      "b": "retail-se",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "bud:retail-se",
+      "a": "retail-se",
+      "b": "bud",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "bud:bulk",
+      "a": "bud",
+      "b": "bulk",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "bulk:retail-freight",
+      "a": "bulk",
+      "b": "retail-freight",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "retail-freight:tom",
+      "a": "retail-freight",
+      "b": "tom",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "retail-sw:tom",
+      "a": "tom",
+      "b": "retail-sw",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "retail-nw:retail-sw",
+      "a": "retail-sw",
+      "b": "retail-nw",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "retail-nw:ring-east",
+      "a": "ring-east",
+      "b": "retail-nw",
+      "kind": "bridge",
+      "ticks": 2,
+      "name": "North Bridge"
+    },
+    {
+      "id": "industry-corner:south-se",
+      "a": "south-se",
+      "b": "industry-corner",
+      "kind": "bridge",
+      "ticks": 2,
+      "name": "South Bridge"
+    },
+    {
+      "id": "industry-upper-west:retail-freight",
+      "a": "retail-freight",
+      "b": "industry-upper-west",
+      "kind": "freight",
+      "ticks": 1
+    },
+    {
+      "id": "hernias-lumber:industry-upper-west",
+      "a": "industry-upper-west",
+      "b": "hernias-lumber",
+      "kind": "road",
+      "ticks": 1
+    },
+    {
+      "id": "hernias-lumber:industry-upper-east",
+      "a": "hernias-lumber",
+      "b": "industry-upper-east",
+      "kind": "road",
+      "ticks": 3
+    },
+    {
+      "id": "industry-middle-west:industry-upper-west",
+      "a": "industry-upper-west",
+      "b": "industry-middle-west",
+      "kind": "freight",
+      "ticks": 1
+    },
+    {
+      "id": "industry-middle-east:industry-upper-east",
+      "a": "industry-upper-east",
+      "b": "industry-middle-east",
+      "kind": "road",
+      "ticks": 3
+    },
+    {
+      "id": "cracker-factory:industry-middle-west",
+      "a": "industry-middle-west",
+      "b": "cracker-factory",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "cracker-factory:industry-middle-east",
+      "a": "cracker-factory",
+      "b": "industry-middle-east",
+      "kind": "road",
+      "ticks": 2
+    },
+    {
+      "id": "industry-lower-east:industry-middle-east",
+      "a": "industry-middle-east",
+      "b": "industry-lower-east",
+      "kind": "road",
+      "ticks": 3
+    },
+    {
+      "id": "box-factory:leaky",
+      "a": "leaky",
+      "b": "box-factory",
+      "kind": "service",
+      "ticks": 3
+    },
+    {
+      "id": "box-factory:industry-lower-east",
+      "a": "box-factory",
+      "b": "industry-lower-east",
+      "kind": "service",
+      "ticks": 3
+    },
+    {
+      "id": "industry-lower-east:warehouse",
+      "a": "industry-lower-east",
+      "b": "warehouse",
+      "kind": "service",
+      "ticks": 2
+    },
+    {
+      "id": "industry-corner:industry-middle-west",
+      "a": "industry-middle-west",
+      "b": "industry-corner",
+      "kind": "freight",
+      "ticks": 1
+    },
+    {
+      "id": "industry-corner:leaky",
+      "a": "industry-corner",
+      "b": "leaky",
+      "kind": "service",
+      "ticks": 1
+    }
+  ],
+  "scenes": {
+    "clear": {
+      "title": "None",
+      "info": "",
+      "closed": []
+    },
+    "protest": {
+      "title": "Main Street protest",
+      "info": "The west entrance at Corner Stop is closed. Use the south side of the Main Street loop to go around.",
+      "closed": [
+        "corner:ring-west"
+      ]
+    },
+    "bridge": {
+      "label": "North Bridge protest",
+      "title": "North Bridge closed",
+      "info": "A protest blocks the crossing. Use South Bridge.",
+      "closed": [
+        "retail-nw:ring-east"
+      ]
+    },
+    "picket": {
+      "label": "Warehouse picket",
+      "title": "Warehouse access closed",
+      "info": "A picket blocks the service road to Fulfillment Centre #4.",
+      "closed": [
+        "industry-lower-east:warehouse"
+      ]
+    }
+  }
+}

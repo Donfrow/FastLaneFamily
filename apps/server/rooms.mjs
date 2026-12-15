@@ -1,0 +1,352 @@
+import { randomBytes, randomInt, createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { apply, beginWeek, createMatch, portraitForSeat, projectPlayer, projectPublic, removeSeat } from '../../packages/game-core/index.ts';
+import { tripDeadline, tripRevision } from '../../packages/game-core/travel-redirect.ts';
+
+const roomAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const lobbyLifetime = 2 * 60 * 60 * 1000;
+const requestLifetime = 5 * 60 * 1000;
+
+export const newToken = () => randomBytes(32).toString('base64url');
+export const verifier = token => createHash('sha256').update(token).digest('hex');
+export const normalizeCode = value => typeof value === 'string' ? value.trim().toUpperCase() : '';
+export const validCode = code => /^[A-HJ-NP-Z2-9]{6}$/.test(code);
+
+export class RoomError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function requireRoom(condition, status, message) {
+  if (!condition) throw new RoomError(status, message);
+}
+
+function rosterEntry({ id, name, portrait, presence }) {
+  return { id, name, portrait: portrait ?? portraitForSeat(id), presence };
+}
+
+export function canManage(room, session) {
+  return session.role === 'host' || (room.mode === 'turn-based' && session.seat === 1);
+}
+
+export function pendingRejoins(room, now = Date.now()) {
+  return room.requests.filter(request => request.status === 'pending' && request.expires > now).map(request => ({
+    id: request.id,
+    seat: request.seat,
+    name: room.seats[request.seat - 1].name,
+  }));
+}
+
+export function snapshot(room, session, now = Date.now()) {
+  const view = {
+    type: 'snapshot',
+    role: session.role,
+    mode: room.mode ?? 'simultaneous',
+    code: room.code,
+    capacity: room.capacity,
+    revision: room.revision,
+    serverTime: now,
+    game: room.match ? projectPublic(room.match) : null,
+    seats: room.seats.filter(seat => seat.presence !== 'removed').map(rosterEntry),
+  };
+  if (room.endedByHost) view.endedByHost = true;
+  if (canManage(room, session)) {
+    view.pending = pendingRejoins(room, now);
+  }
+  if (session.role === 'player') {
+    if (canManage(room, session)) view.manager = true;
+    view.seat = session.seat;
+    view.player = room.match ? projectPlayer(room.match, session.seat) : null;
+  }
+  return view;
+}
+
+export function openRooms(path, { grace, briefing, changed }) {
+  const database = new DatabaseSync(path);
+  database.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
+  database.exec('CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT');
+  const getRow = database.prepare('SELECT body FROM rooms WHERE code = ?');
+  const allRows = database.prepare('SELECT body FROM rooms');
+  const store = database.prepare('INSERT INTO rooms(code, body) VALUES(?, ?) ON CONFLICT(code) DO UPDATE SET body = excluded.body');
+
+  const load = code => {
+    const row = validCode(code) && getRow.get(code);
+    return row ? JSON.parse(row.body) : null;
+  };
+
+  // A complete room revision, including the core command receipts, commits in one SQLite write.
+  const save = (room, notify = true) => {
+    room.revision++;
+    store.run(room.code, JSON.stringify(room));
+    if (notify) changed(room);
+    return room;
+  };
+
+  function expirePresence(room, now) {
+    let expired = false;
+    for (const seat of room.seats) {
+      if (seat.presence !== 'recovering' || seat.dropAt > now) continue;
+      seat.presence = 'dropped';
+      seat.dropAt = null;
+      expired = true;
+    }
+    return expired;
+  }
+
+  function get(code, now = Date.now()) {
+    const room = load(normalizeCode(code));
+    requireRoom(room && !(!room.match && now - room.created >= lobbyLifetime), 404, 'Room code not found or expired.');
+    if (expirePresence(room,now)) save(room);
+    return room;
+  }
+
+  function authorize(room, token, { allowDropped = false } = {}) {
+    if (!token) return null;
+    const hash = verifier(token);
+    if (hash === room.host) return { role: 'host' };
+    const seat = room.seats.find(seat => seat.token === hash && seat.presence !== 'removed');
+    if (!seat || (!allowDropped && seat.presence === 'dropped')) return null;
+    return { role: 'player', seat: seat.id };
+  }
+
+  function makeSeat(id, name, portrait, token, now, targets) {
+    return {
+      id, name, portrait: portrait ?? portraitForSeat(id), token: verifier(token),targets,
+      presence: 'recovering', dropAt: now + grace,
+    };
+  }
+
+  function create({ capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
+    openingProfile, initialScene, cbcPenalty, targets }, now) {
+    let code;
+    do {
+      code = Array.from({ length: 6 }, () => roomAlphabet[randomInt(roomAlphabet.length)]).join('');
+    } while (load(code));
+    const token = newToken();
+    const recoverySecret = newToken();
+    const turnBased = mode === 'turn-based';
+    const room = save({
+      schemaVersion: 1, code, capacity, mode, seed, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
+      openingProfile, initialScene, cbcPenalty, created: now, revision: 0,
+      host: turnBased ? null : verifier(token), hostRecovery: verifier(recoverySecret),
+      seats: turnBased ? [makeSeat(1, name, portrait, token, now,targets)] : [],
+      requests: [], match: null, briefingUntil: null,
+    });
+    return { room, token, recoverySecret };
+  }
+
+  function recoverHost(room, secret, now) {
+    requireRoom(room.hostRecovery && verifier(secret) === room.hostRecovery, 403, 'The host recovery secret is invalid or has already been used.');
+    const token = newToken();
+    if (room.mode === 'turn-based') grant(room, room.seats[0], verifier(token), now);
+    else room.host = verifier(token);
+    room.hostRecovery = null;
+    save(room);
+    return token;
+  }
+
+  function displayCredential(room) {
+    const token = newToken();
+    room.display = verifier(token);
+    save(room);
+    return token;
+  }
+
+  function displaySnapshot(room, token) {
+    requireRoom(room.display && verifier(token) === room.display, 403, 'Open the TV display from the host controls.');
+    return snapshot(room, { role: 'display' });
+  }
+
+  function admission(room) {
+    return {
+      code: room.code, capacity: room.capacity, mode: room.mode ?? 'simultaneous', advancedFood: room.advancedFood ?? false, open: !room.match,
+      openSeats: room.match ? 0 : room.capacity - room.seats.length,
+      dropped: room.match?.phase === 'over' ? [] : room.seats.filter(seat => seat.presence === 'dropped').map(({ id, name }) => ({ id, name })),
+    };
+  }
+
+  function join(room, name, portrait, now, targets) {
+    requireRoom(!room.match && room.seats.length < room.capacity, 409, 'The lobby is full or the game has started.');
+    const token = newToken();
+    const seat = makeSeat(room.seats.length + 1, name, portrait, token, now,targets);
+    room.seats.push(seat);
+    save(room);
+    return { token, seat: seat.id };
+  }
+
+  function setPresence(room, id, connected, now) {
+    const seat = room.seats[id - 1];
+    if (!seat || seat.presence === 'dropped' || seat.presence === 'removed') return;
+    const presence = connected ? 'connected' : 'recovering';
+    if (presence === seat.presence) return;
+    seat.presence = presence;
+    seat.dropAt = connected ? null : now + grace;
+    save(room);
+  }
+
+  function rejoin(room, id, token, now) {
+    requireRoom(room.match?.phase !== 'over', 409, 'This match has ended.');
+    const seat = room.seats[id - 1];
+    requireRoom(seat?.presence === 'dropped', 409, 'Select a dropped seat that is still available.');
+    if (authorize(room, token, { allowDropped: true })?.seat === id) {
+      const nextToken = newToken();
+      grant(room, seat, verifier(nextToken), now);
+      save(room);
+      return { token: nextToken, seat: id };
+    }
+    const recoveryToken = newToken();
+    room.requests.push({
+      id: randomBytes(12).toString('base64url'), seat: id, proof: verifier(recoveryToken),
+      expires: now + requestLifetime, status: 'pending',
+    });
+    save(room);
+    return { recoveryToken };
+  }
+
+  function grant(room, seat, tokenHash, now, approvedId) {
+    seat.token = tokenHash;
+    seat.presence = 'recovering';
+    seat.dropAt = now + grace;
+    for (const request of room.requests) {
+      if (request.seat === seat.id) request.status = request.id === approvedId ? 'approved' : 'denied';
+    }
+  }
+
+  function approve(room, requestId, now) {
+    const request = room.requests.find(candidate => candidate.id === requestId && candidate.status === 'pending' && candidate.expires > now);
+    const seat = request && room.seats[request.seat - 1];
+    requireRoom(seat?.presence === 'dropped' && room.match?.phase !== 'over', 409, 'That recovery request is no longer available.');
+    grant(room, seat, request.proof, now, request.id);
+    save(room);
+  }
+
+  function recovery(room, token, now) {
+    const request = room.requests.find(candidate => candidate.proof === verifier(token) && candidate.expires > now);
+    requireRoom(request && request.status !== 'denied', 409, 'The recovery request expired or the seat is no longer available.');
+    if (request.status === 'pending') return { pending: true };
+    const session = authorize(room, token);
+    requireRoom(session?.seat === request.seat, 409, 'The seat is no longer reserved for this request.');
+    return { seat: request.seat };
+  }
+
+  function cancelRecovery(room, token) {
+    const request = room.requests.find(candidate => candidate.proof === verifier(token));
+    if (request?.status === 'pending') {
+      room.requests = room.requests.filter(candidate => candidate !== request);
+      save(room);
+    }
+  }
+
+  function start(room, now) {
+    requireRoom(!room.match && room.seats.length > 0, 409, 'Add at least one player before starting.');
+    requireRoom(room.mode !== 'turn-based' || room.seats.length === 2, 409, 'Wait for the second player to join before starting.');
+    room.match = createMatch({ names: room.seats.map(({ name }) => name), portraits: room.seats.map(({ id, portrait }) => portrait ?? portraitForSeat(id)),
+      mode: room.mode ?? 'simultaneous', seed: room.seed, advancedFood: room.advancedFood ?? false,
+      studyPercent: room.studyPercent, careerTime: room.careerTime, transportProfile:room.transportProfile,
+      startingCash:room.startingCash, home:room.home, openingProfile:room.openingProfile, initialScene:room.initialScene, cbcPenalty:room.cbcPenalty,
+      targets:room.seats.map(seat=>seat.targets) });
+    room.briefingUntil = now + briefing;
+    save(room);
+  }
+
+  function reconcileBriefing(room, previousWeek, now) {
+    if (room.match.phase === 'over') room.briefingUntil = null;
+    if (room.match.phase === 'briefing' && room.match.week !== previousWeek) room.briefingUntil = now + briefing;
+  }
+
+  function action(room, command, now) {
+    const previousWeek = room.match?.week;
+    requireRoom(room.match, 409, 'The game has not started.');
+    const outcome = apply(room.match, command, now);
+    if (outcome.state !== room.match) {
+      room.match = outcome.state;
+      reconcileBriefing(room, previousWeek, now);
+      save(room);
+    }
+    return outcome.receipt;
+  }
+
+  function kick(room, id, week, now) {
+    requireRoom(room.mode !== 'turn-based' || id !== 1, 409, 'The room creator cannot remove their own seat.');
+    requireRoom(room.match && room.match.phase !== 'over' && room.match.week === week, 409, 'The game or week changed. Select the player again.');
+    const seat = room.seats[id - 1];
+    requireRoom(seat && seat.presence !== 'removed', 409, 'This seat has already been removed.');
+    seat.presence = 'removed';
+    seat.token = null;
+    seat.dropAt = null;
+    for (const request of room.requests) {
+      if (request.seat === id) request.status = 'denied';
+    }
+    room.match = removeSeat(room.match, id);
+    reconcileBriefing(room, week, now);
+    save(room);
+  }
+
+  function end(room) {
+    if (room.endedByHost) return;
+    requireRoom(room.match && room.match.phase !== 'over', 409, 'There is no game in progress.');
+    room.match.phase = 'over';
+    room.match.winners = [];
+    for (const seat of room.match.seats) {
+      if (seat.phase !== 'removed') seat.phase = 'finished';
+      seat.trip = undefined;
+      seat.startPending = undefined;
+    }
+    room.endedByHost = true;
+    room.briefingUntil = null;
+    room.requests = [];
+    save(room);
+  }
+
+  function tick(now) {
+    for (const row of allRows.all()) {
+      const room = JSON.parse(row.body);
+      if (!room.match && now - room.created >= lobbyLifetime) continue;
+      let dirty = expirePresence(room,now);
+      const previousCount = room.requests.length;
+      room.requests = room.requests.filter(request => request.expires > now);
+      dirty ||= previousCount !== room.requests.length;
+      if (room.match?.phase === 'briefing' && room.briefingUntil <= now) {
+        room.match = beginWeek(room.match);
+        room.briefingUntil = null;
+        dirty = true;
+      }
+      if (room.match?.phase === 'active') {
+        for (const seat of room.match.seats) {
+          const trip = seat.trip;
+          if (!trip || tripDeadline(trip) > now) continue;
+          const week = room.match.week;
+          const routeRevision = tripRevision(trip);
+          const tripId = trip.id;
+          const id = 'timer-' + tripId + '-' + routeRevision;
+          const timeout = trip.hold ? {type:'expireRedirect',holdId:trip.hold.id} : {type:'finishTravel'};
+          const outcome = apply(room.match, { ...timeout, id, week, seat:seat.id, tripId, routeRevision }, now);
+          if (outcome.state === room.match) continue;
+          room.match = outcome.state;
+          reconcileBriefing(room, week, now);
+          dirty = true;
+        }
+      }
+      if (dirty) save(room);
+    }
+  }
+
+  const restartedAt = Date.now();
+  for (const row of allRows.all()) {
+    const room = JSON.parse(row.body);
+    let dirty = false;
+    for (const seat of room.seats) {
+      if (seat.presence === 'connected') {
+        seat.presence = 'recovering';
+        seat.dropAt = restartedAt + grace;
+        dirty = true;
+      }
+    }
+    if (dirty) save(room, false);
+  }
+  return { get, load, authorize, create, recoverHost, displayCredential, displaySnapshot, admission,
+    join, setPresence, rejoin, approve, recovery, cancelRecovery, start, action, kick, end, tick };
+}
+

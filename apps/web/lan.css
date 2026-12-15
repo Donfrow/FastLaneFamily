@@ -1,0 +1,178 @@
+﻿.host-world, .host-overlays {
+  position: absolute;
+  inset: 0;
+}
+.host-overlays { pointer-events: none; }
+.host-overlays > * { pointer-events: auto; }
+.room-entry { width: min(460px, 92%); }
+.room-entry form, .room-entry > p, .room-entry > section, .room-entry-actions {
+  margin: 13px;
+}
+.room-entry > .play-choices { width: auto; margin: 13px; }
+.room-entry form {
+  display: grid;
+  align-items: end;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+}
+.room-entry form[data-form=recover],
+.room-entry form[data-form=create],
+.room-entry form[data-form=create-turn-based],
+.room-entry form[data-form=join] { grid-template-columns: 1fr; }
+.room-entry label { display: grid; gap: 4px; min-width: 0; }
+.room-entry form input { min-width: 0; }
+.room-entry-actions, .seat-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.room-entry.host-setup {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.host-setup > .panel-header { flex: none; }
+.host-setup-primary { flex: none; padding: 8px 13px; }
+.host-setup-scroll {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #292d4a;
+  border-block: 1px solid #555d86;
+}
+.host-setup-settings {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.host-setup-settings > p { margin: 13px; }
+.host-setup-settings :is(select, input:not([type=checkbox])) { width: 100%; min-width: 0; }
+.room-entry.host-setup > .room-notice { overflow-wrap: anywhere; margin: 6px 10px; }
+.seat-picker { margin: 8px 0; }
+.room-banner, .room-news, .room-roster, .room-status {
+  position: absolute;
+  z-index: 4;
+  border: 2px solid #b8aa60;
+  box-shadow: 3px 4px #1726228c;
+  color: #fff4d5;
+  background: #132f2ef5;
+  padding: 9px;
+}
+.room-banner {
+  left: 8px;
+  top: 8px;
+  display: grid;
+  gap: 6px;
+  align-items: start;
+  justify-items: start;
+}
+.room-banner h1 { font-size: clamp(20px,3vw,37px); }
+.room-banner h1 strong { color: var(--gold); letter-spacing: .03em; }
+.room-banner span { text-transform: uppercase; font-size: .83rem; color: #e4d39f; }
+.tv-launch { color: var(--gold); }
+.tv-room-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-exit-tv] { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 10px; border: 1px solid #9eaa78; }
+.tv-rejoin-status { margin-block: 6px; color: var(--gold); }
+.tv-end-dialog {
+  width: min(470px, calc(100% - 24px));
+  padding: 16px;
+  border: 2px solid #b8aa60;
+  color: #fff4d5;
+  background: #132f2e;
+}
+.tv-end-dialog::backdrop { background: #101720a6; }
+.tv-end-dialog form { display: grid; gap: 10px; }
+.tv-end-dialog footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.tv-end-dialog [data-end-status]:empty { display: none; }
+.room-roster {
+  right: 8px;
+  top: 8px;
+  width: min(340px, 39%);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+}
+.room-roster h2 { color: var(--gold); font-size: 1.1rem; }
+.room-roster h3 { margin-top: 11px; }
+.room-roster ul { list-style: none; margin: 3px 0 0; padding: 0; }
+.room-roster li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 0;
+  border-top: 1px solid #536a55;
+}
+.room-roster li:first-child { border-top: 0; }
+.room-roster li strong, .room-roster li span { display: block; overflow-wrap: anywhere; }
+.room-roster li span { font-size: .81em; text-transform: capitalize; color: #f0e2b6; }
+.room-roster li [data-public-seat-status] span { display: inline; font-size: inherit; }
+.room-roster .public-travel { margin-top: 2px; }
+.room-roster .public-travel [data-travel-percent] { display: inline; font-size: inherit; }
+.public-travel progress { display: block; width: min(100%, 8rem); height: .6em; }
+.public-closures { color: #ffdb99; }
+.public-travel-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.room-roster li button { min-height: 32px; padding: 4px 7px; white-space: nowrap; }
+.roster-player { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.portrait-roster { flex: none; width: 46px; height: 31px; border: 1px solid #9eaa78; background: #243d35; }
+.room-news { bottom: 8px; left: 8px; width: min(380px,43%); }
+.room-news h2 { color: var(--gold); font-size: 1rem; }
+.room-news p { font-size: .92em; margin-top: 3px; }
+.room-kick { top: auto; left: auto; right: 8px; bottom: 8px; transform: none; width: min(370px,46%); }
+.room-status { bottom: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92%; z-index: 8; }
+.room-notice { color: #f5d389; }
+.your-turn { color: var(--gold); }
+.turn-management {
+  left: auto;
+  right: 8px;
+  top: auto;
+  bottom: 8px;
+  transform: none;
+  width: min(370px, 92%);
+}
+.turn-management-content { display: grid; gap: 8px; padding: 10px; }
+.turn-management-content > ul, .turn-roster { list-style: none; margin: 0; padding: 0; }
+.turn-management-content li, .turn-roster li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+.turn-roster span { display: block; text-transform: capitalize; font-size: .85em; }
+@media (min-width: 900px) and (min-height: 540px) {
+  [data-tv-display] {
+    --tv-inset: clamp(14px, 1.5vw, 32px);
+    --tv-panel: clamp(320px, 29vw, 500px);
+  }
+  [data-tv-display] :is(.room-banner,.room-roster,.room-news) {
+    padding: clamp(10px, 1vw, 20px);
+    font-size: clamp(17px, 1.3vw, 25px);
+  }
+  [data-tv-display] .room-banner { left: var(--tv-inset); top: var(--tv-inset); }
+  [data-tv-display] .room-roster {
+    right: var(--tv-inset);
+    top: var(--tv-inset);
+    width: var(--tv-panel);
+    max-height: calc(100% - 2 * var(--tv-inset));
+  }
+  [data-tv-display] .room-news { left: var(--tv-inset); bottom: var(--tv-inset); width: var(--tv-panel); }
+  [data-tv-display] .room-news h2 { font-size: 1.12em; line-height: 1.2; }
+}
+@media (max-width: 580px) {
+  .room-banner,.room-roster,.room-news,.room-kick { font-size: 11px; }
+  .room-banner { left: 3px; top: 3px; max-width: 51%; }
+  .room-roster { right: 3px; top: 3px; width: 47%; }
+  .room-roster li { display: grid; }
+  .room-roster li button { white-space: normal; }
+  .room-news, .room-kick { width: 48%; }
+}

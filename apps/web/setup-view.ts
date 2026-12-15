@@ -1,0 +1,52 @@
+import {defaultTargets,isTargets,type Targets} from '../../packages/game-core/index.ts'
+import {isNewsPenalty,type Penalty} from '../../packages/game-core/news.ts'
+
+const goals = (['money','comfort','education','career'] as const)
+type Opening = {
+  startingCash:number;home:string;seed:number;
+  openingProfile:'guided'|'classic';
+  initialScene:'clear'|'protest'|'bridge'|'picket';
+  cbcPenalty:Penalty;
+}
+export const defaultOpening:Opening = {startingCash:200000,home:'slum',seed:42,openingProfile:'guided',initialScene:'clear',cbcPenalty:'standard'}
+const scenes:Record<Opening['initialScene'],string> = {clear:'Clear',protest:'Protest',bridge:'Bridge closure',picket:'Picket'}
+
+export function startingRules(options:typeof defaultOpening,includeHome:boolean) {
+  return `<div class="setup-controls">${includeHome ? `<label>Starting home <select name="home">
+    <option value="slum">Slum Lord Apartments</option><option value="gated" ${options.home === 'gated' ? 'selected' : ''}>Gated Community</option>
+    </select></label>` : ''}
+    <label>Starting cash ($)<input type="number" name="startingCash" min="0" max="90071992547409" step="1" value="${options.startingCash/100}" required></label>
+    <label>Town seed<input type="number" name="seed" min="0" max="4294967295" step="1" value="${options.seed}" required></label>
+    <label>Opening profile <select name="openingProfile">
+      <option value="guided"${options.openingProfile === 'guided' ? ' selected' : ''}>Guided start</option>
+      <option value="classic"${options.openingProfile === 'classic' ? ' selected' : ''}>Classic V1</option>
+    </select></label>
+    <label>Demo event <select name="initialScene">${Object.entries(scenes).map(([id,label]) =>
+      `<option value="${id}"${options.initialScene === id ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+    <label>CBC hiring penalty <select name="cbcPenalty">${(['low','standard','high'] as const).map(value=>
+      `<option value="${value}"${options.cbcPenalty === value ? ' selected' : ''}>${value[0].toUpperCase()+value.slice(1)}</option>`).join('')}</select></label></div>`
+}
+
+export function readStartingRules(fields:FormData):Opening {
+  const dollars = Number(fields.get('startingCash') ?? defaultOpening.startingCash/100)
+  const seed = Number(fields.get('seed') ?? defaultOpening.seed)
+  const scene = fields.get('initialScene')
+  const penalty = fields.get('cbcPenalty')
+  return {startingCash:Number.isSafeInteger(dollars*100) && dollars >= 0 ? dollars*100 : defaultOpening.startingCash,
+    home:fields.get('home') === 'gated' ? 'gated' : 'slum',
+    seed:Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295 ? seed : defaultOpening.seed,
+    openingProfile:fields.get('openingProfile') === 'classic' ? 'classic' : 'guided',
+    initialScene:scene === 'protest' || scene === 'bridge' || scene === 'picket' ? scene : 'clear',
+    cbcPenalty:isNewsPenalty(penalty) ? penalty : 'standard'}
+}
+
+export function targetControls(prefix:string,targets:Targets,seat?:number) {
+  return `<details class="setup-targets"><summary>${seat === undefined ? 'Victory targets' : `Player ${seat} targets`}</summary>
+    <div class="setup-controls">${goals.map(key=>`<label>${key[0].toUpperCase()+key.slice(1)} <input type="number" name="${prefix}-${key}"
+      value="${targets[key]}" min="1" max="100" required></label>`).join('')}</div></details>`
+}
+
+export function readTargets(fields:FormData,prefix:string):Targets {
+  const targets = Object.fromEntries(goals.map(key=>[key,Number(fields.get(`${prefix}-${key}`))]))
+  return isTargets(targets) ? targets : {...defaultTargets}
+}

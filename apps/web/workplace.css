@@ -1,0 +1,74 @@
+.venue[data-workplace-venue]:not([data-venue="techno"]) {
+  --industry-wall: #34392a;
+  --industry-panel: #434934;
+  --industry-ridge: #5d6241;
+  --industry-trim: #ebb261;
+  --industry-header: repeating-linear-gradient(90deg, #c68b41 0 46px, #a26832 46px 48px);
+  --rail: var(--industry-wall);
+  --catalog: var(--industry-panel);
+  --accent: var(--industry-trim);
+  border-color: var(--industry-trim) var(--industry-ridge);
+}
+
+.venue[data-venue="box-factory"] {
+  --industry-wall: #49302d;
+  --industry-panel: #55382f;
+  --industry-ridge: #744a3a;
+  --industry-trim: #e3ae87;
+  --industry-header: repeating-linear-gradient(0deg, #d7ab7c 0 13px, #986542 13px 15px);
+}
+
+.venue[data-venue="cracker-factory"] {
+  --industry-wall: #44332b;
+  --industry-panel: #533f33;
+  --industry-ridge: #705744;
+  --industry-trim: #e2b27c;
+  --industry-header: repeating-linear-gradient(0deg, #e5b77e 0 9px, #ba8d59 9px 11px);
+}
+
+.venue[data-venue="hernias-lumber"] {
+  --industry-wall: #303e32;
+  --industry-panel: #3b4b3a;
+  --industry-ridge: #52614a;
+  --industry-trim: #d8ae70;
+  --industry-header: repeating-linear-gradient(90deg, #c79660 0 23px, #a57649 23px 25px, #dfae70 25px 26px);
+}
+
+.venue[data-venue="warehouse"] {
+  --industry-wall: #313b4d;
+  --industry-panel: #3b465a;
+  --industry-ridge: #505e77;
+  --industry-trim: #c2cce0;
+  --industry-header: repeating-linear-gradient(90deg, #abb6c6 0 10px, #8e9eaf 10px 12px);
+}
+
+.venue[data-workplace-venue]:not([data-venue="techno"]) > .panel-header {
+  background: var(--industry-header);
+  border-bottom-color: var(--industry-ridge);
+  color: #211d19;
+}
+
+.venue[data-workplace-venue]:not([data-venue="techno"]) .catalog {
+  background: repeating-linear-gradient(0deg, var(--industry-panel) 0 14px, var(--industry-wall) 14px 15px);
+}
+
+.workplace-context { margin-block: 2px 8px; }
+.venue[data-warehouse-closed] .workplace-context { color: #ffddae; }
+
+.workplace-role-card {
+  padding: 6px;
+  border: 1px solid var(--industry-ridge, var(--accent));
+  background: #232821;
+}
+
+.workplace-role-card h3 { min-width: 0; }
+.workplace-role-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+  width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.workplace-role-title[aria-expanded="true"] { outline: 1px solid var(--industry-trim, var(--accent)); }

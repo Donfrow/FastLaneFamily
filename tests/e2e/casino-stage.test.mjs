@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {openBrowser,screenshot} from './browser.mjs';
+import {openReferenceServer} from './reference-server.mjs';
+
+const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
+const lan = process.env.FASTLANE_LAN_URL;
+const btn = (scope,name) => scope.getByRole('button',{name,exact:true});
+const viewport = {width:1366,height:768};
+const names = ['Dice Table','Lucky Slots','Buffet'];
+
+async function visitCasino(page) {
+  await page.getByRole('combobox',{name:'Map view'}).selectOption({label:'South End'});
+  await btn(page,'Lucky Strike Casino').click();
+  const venue = page.getByRole('region',{name:'Lucky Strike Casino venue'});
+  await venue.waitFor({timeout:15_000});
+  const greeting = btn(venue,'Dismiss greeting');
+  if (await greeting.isVisible()) await greeting.click();
+  return venue;
+}
+
+async function startLocal(page) {
+  await page.goto(entry);
+  for (const name of ['Play on one screen','Start game','Ready']) await btn(page,name).click();
+  return visitCasino(page);
+}
+
+async function layout(panel, selectors) {
+  return panel.evaluate((root,selectors) => Object.fromEntries(Object.entries(selectors).map(([key,selector]) => {
+    const node = root.querySelector(selector);
+    const {x,y,width,height} = node.getBoundingClientRect();
+    return [key,{x,y,width,height,fill:getComputedStyle(node).backgroundColor}];
+  })),selectors);
+}
+
+test('Casino floor, centered stage and controls, cashier, and V1 palette match the frozen venue', {timeout:65_000}, async () => {
+  const reference = await openReferenceServer('reference/v1');
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const [frozen,page] = await Promise.all([1,2].map(() => browser.newPage({viewport,ignoreHTTPSErrors:true,reducedMotion:'reduce'})));
+    await frozen.goto(`${reference.url}/fewsters-in-the-fast-lane-vga.html`);
+    await frozen.locator('#players').selectOption('1');
+    await frozen.locator('#start-match').click();
+    for (let i=0;i<3 && await frozen.locator('#ready').isVisible();i++) await frozen.locator('#ready').click();
+    await frozen.locator('#stop-casino').click();
+    if (await frozen.locator('#travel').isVisible()) await frozen.locator('#travel').click();
+    const old = frozen.locator('#shop-dialog[open][data-storefront=casino]');
+    await old.waitFor();
+    const venue = await startLocal(page);
+    const floor = venue.getByRole('navigation',{name:'Casino floor'});
+    assert.deepEqual(await floor.getByRole('button').allTextContents(),names);
+    assert.equal(await venue.locator('.rail .venue-actions button').count(),1);
+    assert.equal(await venue.locator('.right-rail .casino-play').count(),0);
+    const oldBoxes = await layout(old,{floor:'#shop-rail',stage:'#casino-scene',controls:'.casino-controls',portrait:'.location-player-rail',cash:'.location-cash',play:'#casino-action'});
+    const boxes = await layout(venue,{floor:'.rail',stage:'.casino-stage',controls:'.casino-controls',portrait:'.right-rail',cash:'.casino-window-cash',play:'.casino-play'});
+    for (const key of Object.keys(boxes)) assert.equal(boxes[key].fill,oldBoxes[key].fill,key);
+    for (const {floor,stage,controls,portrait,cash,play} of [oldBoxes,boxes]) {
+      assert(floor.x + floor.width <= stage.x && stage.x + stage.width <= portrait.x);
+      assert(Math.abs(stage.x-controls.x)<3);
+      assert(Math.abs(stage.width/stage.height-1.5)<0.03);
+      assert(stage.y + stage.height <= controls.y);
+      assert(play.y >= controls.y && cash.y < stage.y);
+      assert(portrait.width>floor.width,JSON.stringify({floor,portrait}));
+    }
+    assert(await venue.locator('img[data-employee-portrait="casino"]').evaluate(async image => {await image.decode(); return image.naturalWidth;}));
+    assert.match(await venue.locator('.casino-window-cash').innerText(),/^Cash \$[\d,.]+$/);
+    for (const [index,name] of names.entries()) {
+      await old.locator('#shop-filter-list button').nth(index).click();
+      const active = btn(floor,name);
+      await active.click();
+      assert.equal(await active.getAttribute('aria-pressed'),'true');
+      await venue.locator('.casino-stage img').evaluate(image => image.decode());
+      assert(await venue.locator('.casino-controls .casino-play').isVisible());
+      assert.equal(await venue.locator('.right-rail .casino-wager-field').count(),0);
+      const stem = ['dice','slots','buffet'][index];
+      await screenshot(frozen,`casino-frozen-v1-${stem}.png`);
+      await screenshot(page,`casino-after-v2-${stem}.png`);
+    }
+    assert.equal(await venue.locator('.casino-wager-field').count(),0);
+    assert.match(await btn(venue,'Eat at buffet').innerText(),/\$20\.00.*1h/);
+  } finally {
+    await browser.close();
+    reference.close();
+  }
+});
+
+test('mobile Casino supports decimal input, rejects invalid drafts, and pays the slot lever directly with reduced motion', {timeout:65_000}, async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    const venue = await startLocal(page);
+    const stake = venue.getByRole('textbox',{name:'Wager ($)',exact:true});
+    assert.equal(await stake.getAttribute('inputmode'),'decimal');
+    const balance = await venue.locator('.casino-window-cash').innerText();
+    await btn(venue,'Max wager using cash on hand').tap();
+    assert.match(await stake.inputValue(),/^\d+\.\d\d$/);
+    assert(Number(await stake.inputValue())>100);
+    await stake.fill('0.001');
+    assert(await btn(venue,'Roll dice').isDisabled());
+    assert(await btn(venue,'Roll dice using the left die').isDisabled());
+    assert.match(await venue.locator('#casino-block').innerText(),/at least \$0\.01/);
+    await stake.fill('12.00');
+    assert.equal(await stake.evaluate(input => document.activeElement === input),true);
+    assert.match(await venue.locator('.casino-terms').innerText(),/Win \$7\.20 net or lose \$12\.00/);
+    assert.equal(await venue.locator('.casino-window-cash').innerText(),balance);
+    await btn(venue,'Lucky Slots').tap();
+    const slots = venue.getByRole('group',{name:'Slot machine',exact:true});
+    await slots.locator('img').evaluate(image => image.decode());
+    const spriteWidths = await slots.evaluate(stage => Promise.all(
+      [['.casino-cabinet','--cabinet'],['.casino-reels','--symbols']].map(async ([selector,property]) => {
+        const cssUrl = getComputedStyle(stage.querySelector(selector)).getPropertyValue(property).trim();
+        const image = new Image();
+        image.src = cssUrl.slice(5,-2);
+        await image.decode();
+        return image.naturalWidth;
+      }),
+    ));
+    assert.deepEqual(spriteWidths,[1086,64]);
+    await screenshot(page,'casino-after-v2-phone.png');
+    await btn(slots,'Pull the slot machine lever').tap();
+    await slots.getByRole('status').filter({hasText:/^Slot machine result:/}).waitFor();
+    assert.equal(await page.getByRole('dialog',{name:'Review service'}).count(),0);
+    assert.equal(await venue.locator('.casino-stage[data-revealing]').count(),0);
+    assert.equal(await slots.locator('.casino-reel [data-symbol]').count(),3);
+    await venue.getByText(/Wagered \$12\.00\. Payout/).waitFor();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('one direct LAN wager locks the stage until reveal and keeps cash and outcomes private', {
+  timeout:65_000,skip:!lan && 'Set FASTLANE_LAN_URL to an isolated LAN authority',
+}, async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const options = {baseURL:new URL(lan).origin,ignoreHTTPSErrors:true,viewport};
+    const [host,owner,peer,tv] = await Promise.all([1,2,3,4].map(() => browser.newPage(options)));
+    const names = ['QA Casino Cedar','QA Casino Maple'];
+    const snapshot = async (page,path='/api/session') => {
+      const response = await page.request.get(path);
+      assert.equal(response.status(),200);
+      return (await response.json()).snapshot;
+    };
+    await host.goto('/');
+    await host.getByRole('link',{name:'Play at the same time',exact:true}).click();
+    await host.getByLabel('Player capacity').selectOption('2');
+    const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
+    await btn(host,'Create room').click();
+    const {snapshot:{code}} = await (await created).json();
+    await btn(host,'Enable TV display').click();
+    const display = host.context().waitForEvent('page');
+    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    const popup = await display;
+    await popup.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
+    await tv.context().addCookies((await host.context().cookies()).filter(cookie=>cookie.name==='flf_display'));
+    await tv.goto('/display');
+    await tv.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
+    await popup.close();
+    for (const [index,page] of [owner,peer].entries()) {
+      await page.goto('/lan');
+      await page.getByLabel('Room code',{exact:true}).fill(code);
+      await btn(page,'Find room').click();
+      await page.getByLabel('Player name',{exact:true}).fill(names[index]);
+      await btn(page,'Join room').click();
+      await page.getByText('Waiting for host to start',{exact:true}).waitFor();
+    }
+    await btn(host,'Start game').click();
+    await Promise.all([owner,peer].map(page => btn(page,'End Week').waitFor()));
+    const casino = await visitCasino(owner);
+    const before = (await snapshot(owner)).player;
+    const peerBefore = (await snapshot(peer)).player;
+    const stake = casino.getByRole('textbox',{name:'Wager ($)',exact:true});
+    await stake.fill('17.13');
+    const cash = casino.locator('.casino-window-cash');
+    const beforeCash = await cash.innerText();
+    const mapCash = owner.locator('.map-cash');
+    assert.equal(await mapCash.innerText(),beforeCash);
+    const hudCash = owner.locator('.hud .stats span').filter({hasText:/^Cash /});
+    const beforeHudCash = await hudCash.innerText();
+    const reveal = owner.evaluate(() => new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        const stage = document.querySelector('.casino-stage[data-revealing]');
+        if (!stage) return;
+        observer.disconnect();
+        const venue = stage.closest('.venue');
+        const action = venue.querySelector('.casino-play');
+        action.click();
+        resolve({cash:venue.querySelector('.casino-window-cash').textContent,
+          mapCash:document.querySelector('.map-cash').textContent,
+          hudCash:document.querySelector('.hud .stats span').textContent,
+          locked:[...venue.querySelectorAll('.casino-floor button, #casino-stake, .casino-stage button, .casino-play')].every(control => control.disabled),
+          receipt:Boolean(venue.querySelector('.result'))});
+      });
+      observer.observe(document.querySelector('main'),{childList:true,subtree:true});
+    }));
+    const isWager = request => new URL(request.url()).pathname === '/api/action' && request.postDataJSON()?.command?.type === 'casinoWager';
+    let requests = 0;
+    owner.on('request',request => {if (isWager(request)) requests++;});
+    const {promise:held,resolve:release} = Promise.withResolvers();
+    await owner.route('**/api/action',async route => {
+      if (isWager(route.request())) await held;
+      await route.continue();
+    });
+    const sent = owner.waitForRequest(isWager);
+    const wager = owner.waitForResponse(response => isWager(response.request()));
+    await owner.bringToFront();
+    try {
+      await btn(casino,'Roll dice using the left die').click();
+      await sent;
+      const controls = casino.locator('.casino-floor button, #casino-stake, .casino-stage button, .casino-play');
+      assert(await controls.evaluateAll(nodes => nodes.length > 0 && nodes.every(node => node.disabled)));
+      assert.equal(await cash.innerText(),beforeCash);
+      assert.equal(await mapCash.innerText(),beforeCash);
+      assert.equal(await hudCash.innerText(),beforeHudCash);
+    } finally {
+      release();
+    }
+    const {receipt,snapshot:{player}} = await (await wager).json();
+    assert.deepEqual(await reveal,{cash:beforeCash,mapCash:beforeCash,hudCash:beforeHudCash,locked:true,receipt:false});
+    assert.equal(receipt.amount,1713);
+    assert.equal(player.minutes,before.minutes-120);
+    assert.equal(player.cash,before.cash-1713+receipt.payout);
+    const dice = casino.getByRole('group',{name:'Dice table',exact:true});
+    await dice.getByRole('status').filter({hasText:`Dice table result: ${receipt.casinoValues.join(', ')}`}).waitFor();
+    assert.equal(await cash.innerText(),`Cash ${(player.cash/100).toLocaleString('en-US',{style:'currency',currency:'USD'})}`);
+    assert.equal(await mapCash.innerText(),await cash.innerText());
+    assert.equal((await hudCash.innerText()).replaceAll(',',''),`Cash $${(player.cash/100).toFixed(2)}`);
+    assert.equal(requests,1);
+    assert.equal(await owner.getByRole('dialog',{name:'Review service'}).count(),0);
+    for (const [page,path] of [[host,'/api/session'],[tv,'/api/display']]) {
+      assert.doesNotMatch(JSON.stringify(await snapshot(page,path)),/"(?:cash|minutes|ledger|casinoValues|staked|payout|receipt)"\s*:/);
+      assert.equal(await page.locator('.casino-window-cash').count(),0);
+      assert.doesNotMatch(await page.locator('#board').textContent(),/Dice table result|Wagered \$17\.13/);
+    }
+    const untouched = (await snapshot(peer)).player;
+    assert.deepEqual([untouched.cash,untouched.minutes,untouched.ledger.casino],[peerBefore.cash,peerBefore.minutes,peerBefore.ledger.casino]);
+    assert.equal(await peer.locator('.casino-window-cash').count(),0);
+    assert.doesNotMatch(await peer.locator('#board').textContent(),/Dice table result|Wagered \$17\.13/);
+
+    await stake.fill('0.001');
+    await btn(casino,'Close venue').click();
+    await casino.waitFor({state:'hidden'});
+    const revisited = await visitCasino(owner);
+    assert.equal(await revisited.getByRole('textbox',{name:'Wager ($)',exact:true}).inputValue(),'17.13');
+    const peerCasino = await visitCasino(peer);
+    assert.equal(await peerCasino.getByRole('textbox',{name:'Wager ($)',exact:true}).inputValue(),'10.00');
+    assert.doesNotMatch(await peerCasino.innerText(),/Dice table result|Wagered \$17\.13/);
+  } finally {
+    await browser.close();
+  }
+});

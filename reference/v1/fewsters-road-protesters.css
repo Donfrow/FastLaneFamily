@@ -1,0 +1,32 @@
+.road-protesters {
+  position: absolute;
+  z-index: 1;
+  width: clamp(32px, 6cqw, 58px);
+  max-width: 10cqw;
+  aspect-ratio: 27 / 17;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 1px));
+}
+
+.road-protesters[data-below-marker] {
+  width: min(clamp(22px, 6cqw, 58px), 7cqw);
+  transform: translate(-50%, 1px);
+}
+
+.road-protesters > canvas {
+  display: block;
+  width: 400%;
+  height: auto;
+  image-rendering: pixelated;
+  animation: road-protesters-signs 800ms steps(4, end) infinite;
+}
+
+@keyframes road-protesters-signs {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .road-protesters > canvas { animation: none; }
+}

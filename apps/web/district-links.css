@@ -1,0 +1,78 @@
+:is(.district-signs, .city-district-links) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.district-signs .district-sign,
+.city-district-links button {
+  position: absolute;
+  min-height: 36px;
+  max-width: 39%;
+  padding: 4px 7px;
+  border: 2px outset #f0d9a0;
+  background: #ffedc5;
+  color: #352736;
+  box-shadow: 2px 2px #26302f;
+  font-size: clamp(11px, 1vw, 14px);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+:is(.district-signs .district-sign, .city-district-links button):is(:hover, :focus-visible) { background: #fff7db; }
+.city-district-links button {
+  left: clamp(12%, var(--district-x), 88%);
+  top: var(--district-y);
+  transform: translate(-50%, -50%);
+  max-width: 22%;
+  min-height: 28px;
+  font-family: "Courier New", monospace;
+  text-transform: uppercase;
+}
+
+.district-sign[data-edge=north], .district-sign[data-edge=south] {
+  left: clamp(14%, var(--exit-position), 86%);
+  transform: translateX(-50%);
+}
+.district-signs .district-sign:is([data-edge=north], [data-edge=south]) { max-width: 25%; }
+.district-sign[data-edge=east], .district-sign[data-edge=west] {
+  top: clamp(24px, var(--exit-position), calc(100% - 24px));
+  transform: translateY(-50%);
+}
+.district-sign[data-edge=north] { top: 2px; }
+.district-sign[data-edge=south] { bottom: 2px; }
+.district-sign[data-edge=east] { right: 2px; }
+.district-sign[data-edge=west] { left: 2px; }
+.district-signs .district-sign[data-lower-exit] {
+  top: auto;
+  bottom: 2px;
+  transform: none;
+  max-width: 23%;
+  font-size: clamp(10px, .9vw, 14px);
+}
+.district-sign-short { display: none; }
+
+@container (max-width: 480px) {
+  .city-district-links button {
+    min-height: 20px;
+    padding: 2px 3px;
+    font-size: clamp(7px, 2.4cqw, 11px);
+  }
+  .district-signs .district-sign {
+    min-height: 26px;
+    max-width: 26%;
+    padding: 2px 4px;
+    font-size: clamp(8px, 2.6cqw, 12px);
+  }
+}
+@container (max-width: 230px) {
+  .district-signs .district-sign { min-height: 20px; padding: 2px; }
+  .city-district-links button { min-height: 16px; padding: 1px 2px; font-size: 8px; white-space: nowrap; }
+  .city-district-links [data-camera=industry] { font-size: min(8px, 3cqw); }
+  .district-sign-name { display: none; }
+  .district-sign-short { display: inline; }
+}
+@container (max-width: 220px) {
+  .district-signs .district-sign { width: 18px; min-height: 18px; }
+  .district-signs .district-sign-short { display: none; }
+}

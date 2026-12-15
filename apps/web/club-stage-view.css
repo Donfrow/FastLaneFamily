@@ -1,0 +1,57 @@
+.club-stage.item-art {
+  position: relative;
+  margin-inline: auto;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  isolation: isolate;
+  background: #251f27;
+}
+
+.club-stage .club-stage-backdrop {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.club-stage .club-stage-dancer {
+  position: absolute;
+  inset: 0;
+  background-image: var(--club-stage-rest);
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .club-stage[data-stage-motion=idle] .club-stage-dancer {
+    animation: club-stage-idle 960ms step-end infinite;
+  }
+
+  .club-stage[data-stage-motion=flourish] .club-stage-dancer {
+    animation: club-stage-flourish 1100ms step-end var(--club-stage-flourish-delay),
+      club-stage-idle 960ms step-end var(--club-stage-idle-delay) infinite;
+  }
+}
+
+@keyframes club-stage-idle {
+  0%, 100% { background-image: var(--club-stage-rest); }
+  8.333%, 91.667% { background-image: var(--club-stage-idle-1); }
+  16.667%, 83.333% { background-image: var(--club-stage-idle-2); }
+  25%, 75% { background-image: var(--club-stage-idle-3); }
+  33.333%, 66.667% { background-image: var(--club-stage-idle-4); }
+  41.667%, 58.333% { background-image: var(--club-stage-idle-5); }
+  50% { background-image: var(--club-stage-idle-peak); }
+}
+
+@keyframes club-stage-flourish {
+  0%, 100% { background-image: var(--club-stage-rest); }
+  8.333%, 91.667% { background-image: var(--club-stage-flourish-1); }
+  16.667%, 83.333% { background-image: var(--club-stage-flourish-2); }
+  25%, 75% { background-image: var(--club-stage-flourish-3); }
+  33.333%, 66.667% { background-image: var(--club-stage-flourish-4); }
+  41.667%, 58.333% { background-image: var(--club-stage-flourish-5); }
+  50% { background-image: var(--club-stage-flourish-peak); }
+}

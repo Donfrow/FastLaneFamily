@@ -1,0 +1,116 @@
+.venue.belongings {
+  --rail: #26384b;
+  --catalog: #192638;
+  --accent: #71869d;
+  width: min(568px, 88%);
+  height: min(461px, var(--window-height));
+  color: #f1f3f5;
+  border-color: #b9c9db #4d6073 #27384c #8498ae;
+  border-radius: 0;
+  background: var(--catalog);
+  box-shadow: 0 0 0 2px #243044, 4px 4px #243044, 7px 7px #14162b94;
+}
+
+.venue.belongings .panel-header {
+  background: linear-gradient(#536c86 0 2px, #394e66 2px calc(100% - 2px), #243549 calc(100% - 2px));
+}
+.venue.belongings > .panel-header h2 { color: #ffe0a1; }
+.venue.belongings .venue-content {
+  grid-template-columns: minmax(160px, 28%) minmax(0, 1fr) clamp(50px, 31%, 198px);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.belongings :is(.rail, .catalog, .right-rail) {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.belongings .rail { overflow-x: hidden; }
+.belongings .catalog {
+  background: repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 12px) var(--catalog);
+}
+.belongings nav > span { color: #c2d3df; font: bold 10px/1.2 'Courier New', monospace; text-transform: uppercase; }
+.belongings nav > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.belongings .rail button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.belongings .venue-actions { margin-top: 6px; }
+.belongings :is(.rail button, .catalog-item, .close) {
+  color: #f1f3f5;
+  background: #304157;
+  border-color: #8194aa #33445b #25364a #677f96;
+  border-radius: 0;
+}
+.belongings :is(.rail button, .catalog-item):is(:hover, [aria-pressed="true"]) {
+  color: #ffe0a1;
+  background: #415970;
+  border-inline-start-color: #d7b679;
+}
+.belongings .catalog-item {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 38px;
+  overflow-wrap: anywhere;
+}
+.belongings .catalog-item::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.belongings .catalog-item[aria-pressed="true"]::before { transform: rotate(135deg); }
+.belongings .catalog-item span { font-weight: bold; }
+.belongings-row-summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.belongings .right-rail { padding: 0; }
+.belongings-idle-portrait {
+  width: min(calc(100% - 12px), 144px);
+  margin: 6px auto;
+  border: 2px inset var(--accent);
+  background: var(--catalog);
+}
+.belongings-idle-portrait img { display: block; width: 100%; height: auto; }
+.belongings .belongings-preview {
+  display: block;
+  width: auto;
+  max-width: calc(100% - 8px);
+  height: clamp(32px, 24%, 116px);
+  margin: 4px auto;
+  border: 1px solid var(--accent);
+  background: var(--catalog);
+  object-fit: contain;
+  image-rendering: auto;
+}
+.belongings-detail .panel-header { padding: 4px 5px; gap: 4px; }
+.belongings-detail h3 { color: #ffe0a1; font-size: clamp(11px, 3cqw, 15px); overflow-wrap: anywhere; }
+.belongings-detail .close { flex: none; width: 28px; height: 28px; min-height: 28px; padding: 0; }
+.belongings :is(.item-details, .result) { background: var(--catalog); padding: 6px; overflow-wrap: anywhere; }
+
+@container (width < 535px) {
+  .venue.belongings .venue-content { grid-template-columns: minmax(0, 1fr) 31%; grid-template-rows: auto minmax(0, 1fr); }
+  .belongings .rail { grid-column: 1; gap: 4px; max-height: min(40cqw, 112px); border-block-end: 1px solid var(--accent); border-inline-end: 0; }
+  .belongings nav > div { display: flex; flex-wrap: wrap; gap: 3px; }
+  .belongings .rail button { min-height: 25px; padding: 2px 4px; font-size: 11px; }
+  .belongings .venue-actions { margin: 0; }
+  .belongings .catalog { grid-row: 2; }
+  .belongings .right-rail { grid-column: 2; grid-row: 1 / 3; }
+}
+
+@container (width <= 345px) {
+  .belongings-idle-portrait { width: min(calc(100% - 10px), 62px); margin-block: 3px; }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  #board > .venue.belongings {
+    inset: 50% auto auto 50%;
+    width: min(568px, 74vw);
+    height: auto;
+    aspect-ratio: 568 / 461;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #board > .venue.belongings { width: min(63%, 510px); height: var(--window-height); }
+}

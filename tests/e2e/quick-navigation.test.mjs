@@ -1,0 +1,538 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+
+const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
+const lanOrigin = process.env.FASTLANE_LAN_URL;
+const first = 'QA Shortcut Cedar';
+const second = 'QA Shortcut Maple';
+const home = 'Slum Lord Apartments';
+const diner = 'Poutine Palace';
+const university = 'Bovine University';
+const tom = 'Tom Hurtin’s';
+const factory = 'Box Factory';
+const work = /^Go to work$/i;
+const shortcuts = [work, 'Fast Food', /^Go home$/i, /^Go to university$/i];
+const toolbar = page => page.getByRole('group', { name: 'Map shortcuts', exact: true });
+const layoutOrder = ['work','food','home','university','phone','city'];
+const opts = { viewport: { width: 1366, height: 768 }, ignoreHTTPSErrors: true, reducedMotion: 'reduce' };
+const btn = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
+const town = page => page.getByRole('region', { name: 'Town board', exact: true });
+const board = page => page.locator('main#board');
+const marker = page => town(page).locator('button[data-workplace][data-go]');
+const review = page => page.getByRole('dialog', { name: 'Travel review', exact: true });
+const venue = (page, name) => page.getByRole('region', { name: name + ' venue', exact: true });
+
+async function boardActions(page) {
+  const frame = town(page).locator('.map-frame');
+  const result = await frame.evaluate(node=>{
+    const map = node.getBoundingClientRect();
+    const viewport = node.closest('.map-viewport');
+    const shell = node.closest('.map-shell');
+    const group = shell?.querySelector('.map-shortcuts');
+    const end = [...viewport.querySelectorAll('button')].find(button=>button.textContent.trim()==='End Week');
+    const menus = node.ownerDocument.querySelector('.map-destination-finder');
+    if (!group || !end || !menus) return {targeting:false};
+    const groupBox = group.getBoundingClientRect();
+    const ending = end.getBoundingClientRect();
+    const shellBox = shell.getBoundingClientRect();
+    const viewportBox = viewport.getBoundingClientRect();
+    const buttons = [...group.querySelectorAll('button')];
+    const range = (child,container) => child.width>0 && child.height>0 && child.x>=container.x-1 && child.y>=container.y-1 &&
+      child.right<=container.right+1 && child.bottom<=container.bottom+1;
+    const clickable = button => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    };
+    return {targeting:true,order:buttons.map(button=>button.dataset.mapIcon),
+      fitted:[groupBox,...buttons.map(button=>button.getBoundingClientRect())].every(box=>range(box,shellBox)) && range(shellBox,viewportBox) && range(ending,viewportBox),
+      toolbarPlacement:groupBox.bottom<=map.top+1 && range(map,shellBox),
+      endLower:ending.y>groupBox.bottom && !group.contains(end),finderOutside:!shell.contains(menus),
+      clickable:[...buttons,end].filter(button=>!button.disabled).every(clickable)};
+  });
+  const size = page.viewportSize();
+  const view = await frame.getAttribute('data-map');
+  assert.deepEqual(result,{targeting:true,order:layoutOrder,fitted:true,toolbarPlacement:true,endLower:true,finderOutside:true,clickable:true},
+    `${view} map at ${size.width}×${size.height}`);
+}
+
+async function assertActionsPrivate(page) {
+  assert.equal(await toolbar(page).count(),0);
+  assert.equal(await page.getByRole('group',{name:'Destination finder',exact:true}).count(),0);
+  for (const name of [...shortcuts,'End Week','Phone','Show City Map']) assert.equal(await btn(page,name).count(),0);
+}
+
+async function exposedPoint(target) {
+  const point = await target.evaluate(node=>{
+    const rect = node.getBoundingClientRect();
+    for (const fx of [.5,.25,.75]) for (const fy of [.5,.25,.75]) {
+      const x = rect.x+rect.width*fx;
+      const y = rect.y+rect.height*fy;
+      if (node.contains(document.elementFromPoint(x,y))) return {x,y};
+    }
+    return null;
+  });
+  assert(point,`${await target.getAttribute('aria-label')} has an exposed actionable point`);
+  return point;
+}
+
+async function see(scope, text) {
+  await scope.getByText(text, { exact: typeof text === 'string' }).first().waitFor();
+}
+
+async function stats(page) {
+  const text = await page.locator('.hud').innerText();
+  const cash = text.match(/Cash\s*\$([\d,]+\.\d{2})/);
+  const hours = text.match(/Hours\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
+  assert(cash && hours, text);
+  return { cash: Math.round(Number(cash[1].replaceAll(',', '')) * 100), minutes: Number(hours[1] ?? 0) * 60 + Number(hours[2] ?? 0) };
+}
+
+async function workplace(page, destination) {
+  await marker(page).waitFor();
+  assert.equal(await marker(page).count(), 1);
+  assert.equal(await marker(page).getAttribute('data-go'), destination);
+  await see(marker(page), 'Work');
+}
+
+async function close(panel, pointer = 'click') {
+  await btn(panel, 'Close venue')[pointer]();
+  await panel.waitFor({ state: 'hidden' });
+}
+
+async function selectTransport(page, mode, pointer) {
+  await btn(toolbar(page), 'Phone')[pointer]();
+  const phone = page.getByRole('dialog', { name: 'Phone', exact: true });
+  await btn(phone, 'Travel')[pointer]();
+  const travel = page.getByRole('dialog', { name: 'Travel', exact: true });
+  await travel.getByRole('combobox',{name:'Travel mode',exact:true}).selectOption({label:mode});
+  await see(travel, 'Current mode ' + mode);
+  await btn(travel, 'Back to Phone')[pointer]();
+  await btn(phone, 'Close Phone')[pointer]();
+}
+
+async function route(page, target, destination, { price = 0, minutes, mode = 'Walk', pointer = 'click', rotate, cancel = false }) {
+  const direct = shortcuts.includes(target) || target instanceof RegExp;
+  if (direct) await selectTransport(page, mode, pointer);
+  const starting = await stats(page);
+  if (direct) {
+    await btn(toolbar(page), target)[pointer]();
+    const arrived = venue(page, destination);
+    await arrived.waitFor();
+    assert.equal(await review(page).count(), 0);
+    assert.deepEqual(await stats(page), { cash: starting.cash - price, minutes: starting.minutes - minutes });
+    const greeting = btn(arrived, 'Dismiss greeting');
+    if (await greeting.isVisible()) await greeting[pointer]();
+    return arrived;
+  }
+  const textTime = [Math.floor(minutes / 60) ? Math.floor(minutes / 60) + 'h' : '', minutes % 60 ? minutes % 60 + 'm' : ''].filter(Boolean).join(' ');
+  const heading = review(page).getByRole('heading', { name: 'Travel to ' + destination, exact: true });
+  await btn(board(page), target)[pointer]();
+  await heading.waitFor();
+  const transport = review(page).getByRole('radio', { name: mode, exact: true });
+  await transport.check();
+  await see(review(page), textTime);
+  await see(review(page), '$' + (price / 100).toFixed(2));
+  assert.deepEqual(await stats(page), starting);
+  if (rotate) {
+    const details = await review(page).innerText();
+    await page.setViewportSize(rotate);
+    assert.equal(await review(page).innerText(), details);
+    assert.deepEqual(await stats(page), starting);
+  }
+  if (cancel) {
+    await btn(review(page), 'Cancel')[pointer]();
+    await review(page).waitFor({ state: 'hidden' });
+    assert.deepEqual(await stats(page), starting);
+    return;
+  }
+  await btn(review(page), 'Confirm trip')[pointer]();
+  const arrived = venue(page, destination);
+  await arrived.waitFor();
+  assert.deepEqual(await stats(page), { cash: starting.cash - price, minutes: starting.minutes - minutes });
+  const greeting = btn(arrived, 'Dismiss greeting');
+  if (await greeting.isVisible()) await greeting[pointer]();
+  return arrived;
+}
+
+async function pass(page, name) {
+  await btn(page, 'End Week').tap();
+  await localTurnNotice(page, name).waitFor();
+  assert.equal(await marker(page).count(), 0);
+  for (const label of shortcuts) assert.equal(await btn(board(page), label).count(), 0);
+  assert.equal(await toolbar(page).count(), 0);
+  await btn(page, 'Ready').tap();
+  assert.equal(await toolbar(page).getByRole('button').count(), 6);
+}
+
+async function dismissPrivateNotices(page) {
+  for (const name of ['Dismiss weekend', 'Dismiss hours notice']) {
+    const notice = btn(page, name);
+    if (await notice.isVisible()) await notice.click();
+  }
+}
+
+test('Frozen V1 map shortcuts connect the same destinations and conceal workplace at handoff', async () => {
+  const travel = await readFile(new URL('../../reference/v1/fewsters-travel.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../reference/v1/fewsters-in-the-fast-lane-vga.html', import.meta.url), 'utf8');
+  assert.match(travel, /fastFoodVenues=\['poutine','tom'\]/);
+  assert.match(travel, /\['go-home',\(\)=>state\.home\]/);
+  assert.match(travel, /\['go-to-university',\(\)=>'uni'\]/);
+  assert.match(travel, /\['go-to-work',\(\)=>workplaceJobs\(\)\[0\]\?\.venue\]/);
+  assert.match(source, /:has\(:is\(#handoff,#match-result\)\[open\]\).*workplace-badge\)\{visibility:hidden\}/);
+  const group = source.match(/<div class="map-shortcuts">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual([...group.matchAll(/<button[^>]+id="([^"]+)"/g)].map(match=>match[1]),
+    ['go-to-work','go-to-fast-food','go-home','go-to-university','open-phone','map-city']);
+});
+
+test('Private shortcuts stay inside the VGA map at desktop, phone, and short landscape sizes', {timeout:75_000},async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({...opts,hasTouch:true});
+    await page.goto(localEntry);
+    await btn(page,'Play on one screen').click();
+    await page.getByLabel('Player 1',{exact:true}).fill(first);
+    await page.getByLabel('Player 2',{exact:true}).fill(second);
+    await btn(page,'Start game').click();
+    await assertActionsPrivate(page);
+    await btn(page,'Ready').click();
+    const map = page.getByRole('combobox',{name:'Map view',exact:true});
+    const views = await map.locator('option').allTextContents();
+    for (const viewport of [opts.viewport,{width:390,height:844},{width:320,height:700},{width:844,height:390},{width:640,height:320}]) {
+      await page.setViewportSize(viewport);
+      for (const view of views) {
+        await map.selectOption({label:view});
+        await boardActions(page);
+      }
+      await btn(toolbar(page),'Show City Map').tap();
+      assert.equal(await map.inputValue(),'city');
+      await screenshot(page,`map-controls-${viewport.width}x${viewport.height}.png`);
+    }
+    for (const viewport of [{width:844,height:390},{width:640,height:320}]) {
+      await page.setViewportSize(viewport);
+      await map.selectOption({label:'Campus & Civic'});
+      const point = await exposedPoint(btn(town(page),university));
+      await page.touchscreen.tap(point.x,point.y);
+      const campus = venue(page,university);
+      await campus.waitFor();
+      await close(campus,'tap');
+    }
+    await btn(town(page),'End Week').tap();
+    await see(page,'Pass to '+second);
+    await assertActionsPrivate(page);
+    await btn(page,'Ready').tap();
+    await boardActions(page);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('The on-map Phone opens over Dollarish and suspends map input without clearing the inspected item', {timeout:60_000},async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({...opts,hasTouch:true});
+    await page.goto(localEntry);
+    await btn(page,'Play on one screen').click();
+    await btn(page,'Start game').click();
+    await btn(page,'Ready').click();
+    await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'West End'});
+    await btn(town(page),'Dollarish').click();
+    const shop = venue(page,'Dollarish');
+    await shop.waitFor();
+    const closeGreeting = btn(shop,'Dismiss greeting');
+    if (await closeGreeting.isVisible()) await closeGreeting.click();
+    const item = shop.locator('[data-item="dollar-beans"]');
+    await item.click();
+    const phone = btn(toolbar(page),'Phone');
+    const dialog = page.getByRole('dialog',{name:'Phone',exact:true});
+    for (const viewport of [opts.viewport,{width:390,height:844}]) {
+      await page.setViewportSize(viewport);
+      const point = await exposedPoint(phone);
+      await page.touchscreen.tap(point.x,point.y);
+      await dialog.waitFor();
+      for (const key of ['Tab','Shift+Tab','Tab']) {
+        await page.keyboard.press(key);
+        assert(await dialog.evaluate(panel=>panel.contains(document.activeElement)));
+      }
+      await btn(dialog,'Game Settings').click();
+      const settings = page.getByRole('dialog',{name:'Game Settings',exact:true});
+      await btn(settings,'Back to Phone').click();
+      await btn(dialog,'Close Phone').click();
+      assert(await phone.evaluate(node=>node===document.activeElement));
+      assert.equal(await item.getAttribute('aria-expanded'),'true');
+    }
+    await close(shop,'tap');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Employment Office and Dollarish both leave their desktop Close and on-map Phone independently clickable', {timeout:55_000},async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage(opts);
+    await page.goto(localEntry);
+    await btn(page,'Play on one screen').click();
+    await btn(page,'Start game').click();
+    await btn(page,'Ready').click();
+    const camera = page.getByRole('combobox',{name:'Map view',exact:true});
+    const phone = btn(toolbar(page),'Phone');
+    for (const [district,name] of [['South End','Employment Office'],['West End','Dollarish']]) {
+      await camera.selectOption({label:district});
+      await btn(town(page),name).click();
+      const shop = venue(page,name);
+      await shop.waitFor();
+      const greeting = btn(shop,'Dismiss greeting');
+      if (await greeting.isVisible()) await greeting.click();
+      await exposedPoint(phone);
+      await exposedPoint(btn(shop,'Close venue'));
+      await phone.click();
+      const dialog = page.getByRole('dialog',{name:'Phone',exact:true});
+      await dialog.waitFor();
+      await btn(dialog,'Close Phone').click();
+      assert(await shop.isVisible());
+      await close(shop);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Local touch map icons travel directly while building clicks can still review a route', {
+  timeout: 80_000,
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({ ...opts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    page.setDefaultTimeout(10_000);
+    await page.goto(localEntry);
+    await btn(page, 'Play on one screen').tap();
+    await page.getByLabel('Player 1', { exact: true }).fill(first);
+    await page.getByLabel('Player 2', { exact: true }).fill(second);
+    await btn(page, 'Start game').tap();
+    await btn(page, 'Ready').tap();
+    await workplace(page, 'poutine');
+    const standard = { mode: 'Rideshare', price: 1300, minutes: 150, pointer: 'tap' };
+    const map = page.getByRole('combobox', { name: 'Map view' });
+    await map.selectOption({ label: 'Main Street' });
+    const initial = await stats(page);
+    const city = btn(toolbar(page), 'Show City Map');
+    assert.equal(await city.getAttribute('aria-pressed'), 'false');
+    await city.tap();
+    assert.equal(await map.inputValue(), 'city');
+    assert.equal(await city.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await stats(page), initial);
+    assert.equal(await toolbar(page).getByRole('button').count(), 6);
+    assert.equal(await btn(board(page), 'Phone').count(), 1);
+    await map.selectOption({ label: 'Main Street' });
+    await route(page, diner, diner, { ...standard, rotate: { width: 844, height: 390 }, cancel: true });
+    const atWork = await route(page, work, diner, standard);
+    await close(atWork, 'tap');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const atHome = await route(page, /^Go home$/i, home, { minutes: 270, pointer: 'tap' });
+    await close(atHome, 'tap');
+    const onCampus = await route(page, /^Go to university$/i, university, { mode: 'Rideshare', price: 1800, minutes: 210, pointer: 'tap' });
+    await close(onCampus, 'tap');
+    await map.selectOption({ label: 'City Map' });
+    const retail = await route(page, 'Wallymart', 'Wallymart', { minutes: 450, pointer: 'tap' });
+    await close(retail, 'tap');
+    const nearest = await route(page, 'Fast Food', tom, { mode: 'Rideshare', price: 800, minutes: 60, pointer: 'tap' });
+    await close(nearest, 'tap');
+
+    await pass(page, second);
+    assert.deepEqual(await stats(page), { cash: 200_000, minutes: 3600 });
+    await pass(page, first);
+    await see(page.locator('.hud'), 'Week 2');
+    await dismissPrivateNotices(page);
+    await town(page).getByRole('img', { name: 'Road closed', exact: true }).first().waitFor();
+    const rerouted = await route(page, work, diner, { mode: 'Rideshare', price: 2200, minutes: 270, pointer: 'tap' });
+    await close(rerouted, 'tap');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Unemployed work stays disabled and a fast-food redirect uses the current trip position', { timeout: 55_000 }, async () => {
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage(opts);
+    page.setDefaultTimeout(10_000);
+    await page.clock.install();
+    await page.goto(localEntry);
+    await btn(page, 'Play on one screen').click();
+    await page.getByRole('combobox', { name: 'Opening profile', exact: true }).selectOption({ label: 'Classic V1' });
+    await btn(page, 'Start game').click();
+    await btn(page, 'Ready').click();
+    const tools = toolbar(page);
+    assert(await btn(tools, work).isDisabled());
+    assert.match(await btn(tools, work).getAttribute('title'), /unemployed/i);
+    assert.equal(await marker(page).count(), 0);
+    assert.equal(await btn(tools, 'Fast Food').getAttribute('title'), diner);
+    const original = await stats(page);
+    await btn(tools, /^Go home$/i).click();
+    const alreadyHome = venue(page, home);
+    await alreadyHome.waitFor();
+    assert.equal(await review(page).count(), 0);
+    assert.deepEqual(await stats(page), original);
+    await close(alreadyHome);
+
+    await page.getByRole('combobox', { name: 'Map view' }).selectOption({ label: 'Industrial' });
+    await btn(town(page), factory).click();
+    await see(review(page), '11h');
+    await btn(review(page), 'Confirm trip').click();
+    await btn(page, 'Interrupt trip').waitFor();
+    await page.clock.fastForward(3_600);
+    await btn(tools, 'Fast Food').click();
+    await see(page.locator('.transit'), 'Traveling to ' + tom);
+    assert.equal(await page.getByRole('dialog', { name: 'Review redirect', exact: true }).count(), 0);
+    await venue(page, tom).waitFor();
+    assert.equal(await venue(page, factory).count(), 0);
+    const arrived = await stats(page);
+    assert.equal(arrived.cash, original.cash);
+    assert(arrived.minutes < original.minutes);
+  } finally {
+    await browser.close();
+  }
+});
+
+async function session(page) {
+  const response = await page.request.get('/api/session');
+  assert(response.ok());
+  return (await response.json()).snapshot;
+}
+
+test('LAN work markers follow each controller’s actual job and never reach the public host', {
+  timeout: 75_000,
+  skip: !lanOrigin && 'Set FASTLANE_LAN_URL to the deployed LAN origin',
+}, async () => {
+  const browser = await openBrowser();
+  let host;
+  try {
+    const baseURL = new URL(lanOrigin).origin;
+    const options = { ...opts, baseURL };
+    host = await browser.newPage(options);
+    const [owner, peer] = await Promise.all([browser.newPage(options), browser.newPage(options)]);
+    const frames = [];
+    for (const page of [host, owner, peer]) page.setDefaultTimeout(10_000);
+    host.on('websocket', socket => {
+      if (new URL(socket.url()).pathname === '/live') socket.on('framereceived', ({ payload }) => frames.push(payload.toString()));
+    });
+    await host.goto(baseURL);
+    await host.getByRole('link', { name: 'Play at the same time', exact: true }).click();
+    await host.getByLabel('Player capacity').selectOption('2');
+    const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
+    await btn(host, 'Create room').click();
+    const { snapshot: { code } } = await (await created).json();
+    await btn(host,'Enable TV display').click();
+    const opening = host.context().waitForEvent('page');
+    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    const permitted = await opening;
+    await permitted.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
+    const tv = await browser.newPage(options);
+    await tv.context().addCookies((await host.context().cookies()).filter(cookie=>cookie.name==='flf_display'));
+    await tv.goto('/display');
+    await tv.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
+    await permitted.close();
+    for (const [page, name] of [[owner, first], [peer, second]]) {
+      await page.goto('/lan');
+      await page.getByLabel('Room code', { exact: true }).fill(code);
+      await btn(page, 'Find room').click();
+      await page.getByLabel('Player name', { exact: true }).fill(name);
+      await btn(page, 'Join room').click();
+      await see(page, 'Waiting for host to start');
+    }
+    await btn(host, 'Start game').click();
+    await Promise.all([owner, peer].map(page => btn(page, 'End Week').waitFor()));
+    await Promise.all([owner,peer].map(boardActions));
+    await Promise.all([host,tv].map(assertActionsPrivate));
+    await workplace(owner, 'poutine');
+    await workplace(peer, 'poutine');
+    await assertActionsPrivate(tv);
+    await owner.getByRole('combobox', { name: 'Map view' }).selectOption({ label: 'South End' });
+    const office = await route(owner, 'Employment Office', 'Employment Office', { minutes: 420 });
+    await btn(office, 'Box Folder at Box Factory').click();
+    await btn(office, 'Apply for Box Folder at Box Factory').click();
+    await see(office, /Hired as Box Folder/);
+    await close(office);
+    await owner.getByRole('combobox', { name: 'Map view' }).selectOption({ label: 'City Map' });
+    await workplace(owner, 'box-factory');
+    await workplace(peer, 'poutine');
+    assert.equal(await marker(host).count(), 0);
+    const factoryTrip = { mode: 'Rideshare', price: 1600, minutes: 180 };
+    const atWork = await route(owner, work, factory, factoryTrip);
+    assert.equal((await session(owner)).player.location, 'box-factory');
+    assert.deepEqual(await stats(peer), { cash: 200_000, minutes: 3600 });
+    await close(atWork);
+    await btn(owner, 'End Week').click();
+    await see(owner, /Waiting for other players/i);
+    assert.equal(await marker(owner).count(), 0);
+    assert.equal(await toolbar(host).count(), 0);
+    assert.equal(await toolbar(owner).count(), 0);
+    for (const label of shortcuts) {
+      assert.equal(await btn(board(owner), label).count(), 0);
+      assert.equal(await btn(board(host), label).count(), 0);
+    }
+    await workplace(peer, 'poutine');
+    const privateKeys = /"(?:workplace|workplaceMarker|job|career|nav|cash|minutes)"\s*:/;
+    assert.doesNotMatch(JSON.stringify(await session(host)), privateKeys);
+    assert(frames.length > 8);
+    for (const frame of frames) assert.doesNotMatch(frame, privateKeys);
+  } finally {
+    try {
+      if (host) {
+        for (const name of [first, second]) {
+          const kick = btn(host, 'Kick player ' + name);
+          if (await kick.isVisible()) {
+            await kick.click();
+            await btn(host, 'Confirm kick').click();
+            await kick.waitFor({ state: 'hidden' });
+          }
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+});
+
+test('In alternating browsers only the active seat receives and can operate the on-map controls', {
+  timeout:65_000,skip:!lanOrigin,
+},async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const options = {...opts,baseURL:new URL(lanOrigin).origin};
+    const [owner,peer] = await Promise.all([browser.newPage(options),browser.newPage(options)]);
+    await owner.goto('/');
+    await owner.getByRole('link',{name:'Take turns on two browsers',exact:true}).click();
+    await owner.getByLabel('Player name',{exact:true}).fill(first);
+    const created = owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/rooms');
+    await btn(owner,'Create room').click();
+    const {snapshot:{code}} = await (await created).json();
+    await peer.goto('/lan');
+    await peer.getByLabel('Room code',{exact:true}).fill(code);
+    await btn(peer,'Find room').click();
+    await peer.getByLabel('Player name',{exact:true}).fill(second);
+    await btn(peer,'Join room').click();
+    await see(peer,'Waiting for host to start');
+    await btn(owner,'Start game').click();
+    await btn(owner,'End Week').waitFor();
+    await assertActionsPrivate(peer);
+    await boardActions(owner);
+    const phone = btn(toolbar(owner),'Phone');
+    await phone.click();
+    const phoneDialog = owner.getByRole('dialog',{name:'Phone',exact:true});
+    await phoneDialog.waitFor();
+    await btn(phoneDialog,'Close Phone').click();
+    assert(await phone.evaluate(node=>node===document.activeElement));
+    await btn(town(owner),'End Week').click();
+    await owner.getByRole('heading',{name:`Waiting for ${second}`,exact:true}).waitFor();
+    await btn(peer,'End Week').waitFor();
+    await assertActionsPrivate(owner);
+    await boardActions(peer);
+    await btn(toolbar(peer),/^Go home$/i).click();
+    await venue(peer,home).waitFor();
+  } finally {
+    await browser.close();
+  }
+});

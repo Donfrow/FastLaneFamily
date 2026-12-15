@@ -1,0 +1,66 @@
+[
+  {
+    "rates": [
+      4,
+      6
+    ],
+    "stories": [
+      [
+        "Community Yard Sale",
+        "You bought a fondue set. It came with a handwritten warning about cheese."
+      ],
+      [
+        "Sunday at the Flea Market",
+        "You haggled for an hour. The seller threw in a clock so you could see how long it took."
+      ],
+      [
+        "The Pancake Breakfast",
+        "The syrup ran out. Someone proposed a moment of silence.",
+        "high-ground-coffee-background.png"
+      ]
+    ]
+  },
+  {
+    "rates": [
+      8,
+      10,
+      12
+    ],
+    "stories": [
+      [
+        "Competitive Bingo",
+        "You bought a second card to improve your odds. It won the first card’s respect."
+      ],
+      [
+        "Miniature Golf",
+        "Your ball took the windmill personally. The windmill declined to comment."
+      ],
+      [
+        "A Night at the Movies",
+        "You got popcorn for the trailers. The feature got the kernels.",
+        "cinemeh-background.png"
+      ]
+    ]
+  },
+  {
+    "rates": [
+      14,
+      16
+    ],
+    "stories": [
+      [
+        "A Table at BJ’s Tavern",
+        "The server asked if you wanted to see the dessert menu. You said yes with the confidence of someone who hadn’t seen the bill.",
+        "bjs-tavern-background.png"
+      ],
+      [
+        "The Pottery Workshop",
+        "You paid for a two-hour lesson. The instructor called your bowl a bold new interpretation of a spoon rest."
+      ],
+      [
+        "Private Karaoke Booth",
+        "You booked a private room so nobody would hear you. The room shared a wall with a birthday party."
+      ]
+    ]
+  }
+]

@@ -1,0 +1,99 @@
+.overlay.newspaper-reader {
+  top: 50%;
+  z-index: 8;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(550px, calc(100% - 22px));
+  overflow: hidden;
+  border-color: #98866b;
+  background: #f4ebd6;
+  color: #242821;
+}
+
+.newspaper-reader .newspaper-masthead-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin-inline: clamp(10px, 4%, 26px);
+  padding-block: 7px;
+  border-block: 2px solid currentColor;
+}
+
+.newspaper-reader .newspaper-masthead-row h2 {
+  font: bold clamp(1rem, 4vw, 2rem)/1.06 Georgia, serif;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.newspaper-reader .newspaper-page {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(10px, 4%, 26px) 14px;
+  font-family: Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.newspaper-reader .newspaper-folio {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 5px;
+  border-bottom: 1px solid currentColor;
+  font: bold .75rem/1.2 system-ui, sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.newspaper-reader .newspaper-headline {
+  margin-block: .35em;
+  color: inherit;
+  font: bold clamp(1.25rem, 5.8vw, 2.5rem)/1.05 Georgia, serif;
+  text-wrap: pretty;
+}
+
+.newspaper-reader .newspaper-deck {
+  margin-block: 4px 10px;
+  font-style: italic;
+}
+
+.newspaper-reader .newspaper-illustration { display: block; width: 100%; height: auto; margin-bottom: 8px; }
+
+.newspaper-reader .newspaper-byline {
+  padding-bottom: 5px;
+  border-bottom: 1px solid currentColor;
+  font: bold .7rem/1.2 system-ui, sans-serif;
+  text-transform: uppercase;
+}
+
+.newspaper-reader .newspaper-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 7px;
+  border-bottom: 2px solid currentColor;
+  font-size: .9rem;
+}
+
+.newspaper-reader .newspaper-columns p + p {
+  border-left: 1px solid currentColor;
+  padding-left: 12px;
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .overlay.newspaper-reader {
+    inset: auto 3px var(--window-margin);
+    width: auto;
+    transform: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .overlay.newspaper-reader {
+    inset: 50% 5px auto auto;
+    width: min(53%, 490px);
+    transform: translateY(-50%);
+  }
+}

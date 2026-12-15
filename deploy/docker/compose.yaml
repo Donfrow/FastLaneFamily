@@ -1,0 +1,52 @@
+name: fastlanefamily
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: fastlanefamily:2-slice-local
+    container_name: FastLaneFamily
+    restart: unless-stopped
+    environment:
+      FASTLANE_BIND: 0.0.0.0
+      FASTLANE_PORT: "8443"
+      FASTLANE_DATA: /app/data
+      FASTLANE_TLS_CERT: /app/certs/leaf.crt
+      FASTLANE_TLS_KEY: /app/certs/leaf.key
+      FASTLANE_GRACE_MS: "${FASTLANE_GRACE_MS:-15000}"
+      FASTLANE_BRIEFING_MS: "${FASTLANE_BRIEFING_MS:-3500}"
+    ports:
+      - "${FASTLANE_LAN_IP:?Set FASTLANE_LAN_IP to the private LAN interface}:${FASTLANE_LAN_PORT:-17442}:8443"
+    networks:
+      - game
+    volumes:
+      - data:/app/data
+      - ./tls/ca.crt:/app/certs/ca.crt:ro
+      - ./tls/leaf.crt:/app/certs/leaf.crt:ro
+      - ./tls/leaf.key:/app/certs/leaf.key:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const {get}=require('node:https');
+          const ca=require('node:fs').readFileSync('/app/certs/ca.crt');
+          const req=get('https://127.0.0.1:8443/healthz',{ca},res=>{
+            res.resume();process.exitCode=res.statusCode===200?0:1
+          });
+          req.on('error',()=>{process.exitCode=1});
+          req.setTimeout(3000,()=>req.destroy());
+      interval: 5s
+      timeout: 4s
+      start_period: 5s
+      retries: 4
+
+networks:
+  game:
+    name: fastlanefamily_network
+
+volumes:
+  data:
+    name: fastlanefamily_data

@@ -1,0 +1,2 @@
+# The frozen V1 snapshot is verified byte for byte against SHA256SUMS.
+/reference/v1/** -text

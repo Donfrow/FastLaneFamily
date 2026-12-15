@@ -1,0 +1,33 @@
+#job-offers-dialog {
+  width: min(480px, calc(100% - 24px));
+}
+
+:is(#job-offer-list, #repository-job-offer-list) {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(#job-offer-list, #repository-job-offer-list) > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px;
+  border: 1px solid var(--edge);
+}
+
+:is(#job-offer-list, #repository-job-offer-list) .subtext {
+  margin: 4px 0 0;
+}
+
+#shop-job-offers:not([hidden]) {
+  margin-bottom: 6px;
+}
+
+[data-vga] #shop-dialog[data-repository-computer] #shop-context {
+  color: var(--muted);
+}

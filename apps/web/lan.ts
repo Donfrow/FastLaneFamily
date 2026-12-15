@@ -1,0 +1,2116 @@
+﻿import {districts,duration,locationById,money,travelDestinationBlock,type Command,type Receipt,type TravelMode} from '../../packages/game-core/index.ts'
+import {defaultTargets,portraitForSeat} from '../../packages/game-core/index.ts'
+import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
+import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
+import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicNewsMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,updatePublicTravel,type BoardView} from './map-view.ts'
+import {action,availableHomeSite,faces,heading,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player,type VenueState} from './venue-view.ts'
+import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
+import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
+import {advancedFoodControl,autoEatControl,belongingsCategories,homeComputer,homeComputerNavigation,preserveDeskFocus,rotateBelongingsPreview} from './food-view.ts'
+import {purchaseCommand,purchaseConfirmation,retailOfferImage,retailOffers,retailPurchase,reviewPurchase,updatePurchasePack,updatePurchaseQuantity,type PurchaseReview,type RetailPurchaseCommand} from './retail-view.ts'
+import {clearRetailInspection,focusRetailAction,focusRetailRow,newRetailVisit,retailCategoryChange,retailReceiptText,retailResult} from './retail-visit.ts'
+import {housingCommand,housingConfirmation,housingPhone,housingReview,type HousingReview} from './housing-view.ts'
+import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,hudAdvancement,learningCommand,learningConfirmation,learningControls,officeApplication,phoneJobAlerts,readLearning,reviewStudy,universityEntryCategory,universityPreferences,type LearningReview} from './career-view.ts'
+import {hudVitals,phoneScores} from './score-view.ts'
+import {mapControls,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
+import {bankConfirmation,bankReview,defaultBankDraft,isBankActionType,setBankTickerPaused,updateBankDraft,type BankReview} from './bank-view.ts'
+import {focusPawnTitle,pawnConfirmation,pawnReview,repairReview,type PawnReview} from './pawn-view.ts'
+import {deliveryConfirmation,deliveryPanel,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
+import {caffeineReceipt} from './caffeine-view.ts'
+import {buffetReport,rememberedCasinoStake,serviceReceipt,serviceReview} from './services-view.ts'
+import {cinemaProgram} from './cinema-view.ts'
+import {casinoStageResult,casinoStageRevealing} from './casino-stage-view.ts'
+import {reviewFocus} from './review-focus.ts'
+import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus} from './venue-feedback.ts'
+import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
+import {redirectCommand,redirectReview} from './trip-view.ts'
+import {preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview} from './transport-view.ts'
+import {isTravelMode,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
+import {hiringConfirmation,hiringLink,hiringPanel,newHiringDraft,reviewOnlineHiring,type HiringReview,type OnlineChannel} from './hiring-view.ts'
+import {clubCommand,isClubRequest} from './club-view.ts'
+import {focusNewsAction,newsResult,newsRivalResponse,newsSubmission,type NewsResult} from './news-view.ts'
+import {weekendPlayback} from './weekend-view.ts'
+import {privateCbcMusic,visibleTurnNoticeSounds} from './turn-notice-view.ts'
+import {weeklyRecapBody} from './recap-view.ts'
+import {noticeState} from './player-notices.ts'
+import {weekStartView} from './week-start-view.ts'
+import {newspaperView} from './newspaper-view.ts'
+import {diagnosticsView} from './diagnostics-view.ts'
+import {venueEntryQuip} from './venue-quip.ts'
+import {pickClubStageCostume} from './club-stage-view.ts'
+import {devicePresentation,shouldReviewTravel,type ReviewedTripQuote} from './presentation-settings.ts'
+import {preserveSettingsSearch,updateSettingsSearch} from './settings-search.ts'
+import {tripRevision} from '../../packages/game-core/travel-redirect.ts'
+import './lan.css'
+
+type Presence = 'connected' | 'recovering' | 'dropped'
+type RoomMode = 'simultaneous' | 'turn-based'
+type Seat = {id:number;name:string;portrait:string;presence:Presence}
+type Snapshot = {
+  type:'snapshot'; role:'host'|'player'; code:string; capacity:number; revision:number; serverTime:number;
+  mode?:RoomMode; manager?:boolean;
+  endedByHost?:boolean;
+  game:BoardView|null; seats:Seat[]; seat?:number; player?:Player|null;
+  pending?:PendingRejoin[];
+}
+type Admission = {code:string;capacity:number;open:boolean;openSeats:number;mode?:RoomMode;dropped:{id:number;name:string}[]}
+type Reply = {snapshot?:Snapshot;receipt?:Receipt;recoverySecret?:string;pending?:boolean}
+type Form = 'home'|'host'|'host-turn-based'|'join'|'recover'
+type Prompt = {kind:'travel';destination:string} |
+  PurchaseReview |
+  {kind:'housing';review:Exclude<HousingReview,{type:'scheduleLease'}>} |
+  {kind:'learning';review:LearningReview} |
+  {kind:'bank';review:BankReview} |
+  {kind:'pawn';review:PawnReview} |
+  {kind:'delivery';review:DeliveryReview} |
+  {kind:'transport';review:TransportReview} |
+  {kind:'hiring';review:HiringReview} |
+  {kind:'kick';seat:number;name:string;week:number} | {kind:'end-game'}
+type Payload = Command extends infer C ? C extends Command ? Omit<C,'id'|'week'|'seat'> : never : never
+
+const board = document.querySelector<HTMLElement>('#board')!
+const travelFocus = reviewFocus(board)
+const sound = gameAudio(board)
+const weekendMusic = weekendPlayback()
+const presentation = devicePresentation()
+const small = matchMedia('(max-width: 720px), (max-height: 520px)')
+const emptyVenue = ():VenueState & {retail:ReturnType<typeof newRetailVisit>} => ({
+  pane:null,category:null,selection:null,preview:0,greeting:null,speaking:false,result:'',purchase:'',resultArt:'',
+  belongings:false,serviceStake:'10.00',retail:newRetailVisit(),
+})
+
+const launch = new URL(location.href).searchParams
+const returningFromTV = launch.get('from') === 'tv'
+let menuRequested = launch.get('menu') === '1'
+const requestedMode = menuRequested ? launch.get('play') : null
+let screen:Form = requestedMode === 'turns' ? 'host-turn-based' : requestedMode === 'together' ? 'host' : 'home'
+let snapshot:Snapshot|null = null
+let admission:Admission|null = null
+let code = ''
+let chosenSeat:number|null = null
+let joinName = ''
+let joinPortrait = ''
+let joinTargets = {...defaultTargets}
+let hostCapacity = 3
+let opening = {...defaultOpening}
+let advancedFood = false
+let setupTransport:TransportProfile = 'starter'
+let learningOptions = defaultLearning
+let intro = true
+let approval = false
+let rejected = false
+let notice = ''
+let recoverySecret = ''
+let tvRoom: string|undefined
+let socket:WebSocket|undefined
+let reconnectTimer:number|undefined
+let approvalTimer:number|undefined
+let signal = ''
+let revisionTime = 0
+let sessionEpoch = 0
+let refreshingSession:number|undefined
+let frame = 0
+let camera = 'city'
+let transport:TravelMode|undefined
+let venue = emptyVenue()
+let prompt:Prompt|null = null
+let phone = false
+let statsPanel = false
+let settings = false
+let transportPanel = false
+let transportResult = ''
+let hiringChannel:OnlineChannel|null = null
+let hiringDraft = newHiringDraft()
+let hiringResult = ''
+let housingPanel = false
+let arrearsInput = ''
+let housingResult = ''
+const universityView = universityPreferences(true)
+const casinoStakes = new Map<string,string>()
+let management = false
+const notices = noticeState()
+let newspaper:NonNullable<Parameters<typeof newspaperView>[0]>|undefined
+let deliveryPage: DeliveryPage | null = null
+let deliveryDraft = newDeliveryDraft()
+let deliveryResult = ''
+let pawnPreview: string | null = null
+let bankOpen = false
+let bankDraft = defaultBankDraft()
+let bankTickerPaused = false
+let busy = false
+let greetingTimer:number|undefined
+let talkTimer:number|undefined
+let recap = false
+let interruptedTrip:string|undefined
+
+function clearGreeting() {
+  clearTimeout(greetingTimer)
+  clearTimeout(talkTimer)
+  venue.greeting = null
+  venue.speaking = false
+}
+
+function dismissVenueFeedback() {
+  venue.feedback = undefined
+  clearGreeting()
+}
+
+function clearOfficeInspection() {
+  venue.selection = null
+  venue.result = ''
+  dismissVenueFeedback()
+  const catalog = board.querySelector('.career-catalog')
+  if (catalog) catalog.scrollTop = 0
+}
+
+function say(message:string,kind:'visit'|'purchase' = 'visit') {
+  clearGreeting()
+  const {greetingSeconds} = presentation.preferences
+  if (greetingSeconds === 0) return
+  venue.greeting = message
+  venue.greetingKind = kind
+  venue.speaking = !presentation.reducedMotion
+  talkTimer = window.setTimeout(() => {
+    venue.speaking = false
+    const mouth = board.querySelector<HTMLElement>('.mouth')
+    if (mouth) mouth.hidden = true
+  },Math.min(3200,greetingSeconds*1000))
+  greetingTimer = window.setTimeout(() => {
+    board.querySelector('.greeting:not([data-venue-feedback])')?.remove()
+    const mouth = board.querySelector<HTMLElement>('.mouth')
+    if (mouth) mouth.hidden = true
+    clearGreeting()
+  },greetingSeconds*1000)
+}
+
+function refreshPresentation() {
+  if (presentation.reducedMotion) venue.speaking = false
+  if (presentation.preferences.greetingSeconds === 0) clearGreeting()
+  render()
+}
+
+function controllerSeatScope(room:Snapshot|null) {
+  return room?.role === 'player' && room.seat !== undefined ? `${room.code}:${room.seat}` : undefined
+}
+
+function rememberSeatStake(raw:string) {
+  const seat = controllerSeatScope(snapshot)
+  const stake = rememberedCasinoStake(raw)
+  if (seat && stake) casinoStakes.set(seat,stake)
+}
+
+function showVenue(id:string,recenter = true) {
+  newspaper = undefined
+  if (recenter && small.matches) camera = locationById.get(id)?.district ?? 'city'
+  clearGreeting()
+  bankOpen = false
+  bankDraft = defaultBankDraft()
+  pawnPreview = null
+  const player = snapshot?.player
+  const seat = controllerSeatScope(snapshot)
+  venue = {...emptyVenue(),pane:id,category:id === 'uni'
+    ? universityEntryCategory(player,universityView.read(seat).category) : venueCategories(id,player)[0] ?? null,
+    stageCostume:id === 'bare' ? pickClubStageCostume() : undefined}
+  if (id === 'casino' && seat) venue.serviceStake = casinoStakes.get(seat) ?? venue.serviceStake
+  if (faces[id] && !(id === 'warehouse' && snapshot?.game?.town.warehouseClosed)) {
+    say(venueEntryQuip(id,faces[id].greeting,player?.services.casino ?? undefined))
+  }
+}
+
+function startTrip(quote:ReviewedTripQuote|null) {
+  if (busy || !quote?.affordable) return
+  prompt = null
+  void transact(async () => {
+    clearGreeting()
+    venue = emptyVenue()
+    await playerAction({type:'travel',destination:quote.destination,mode:quote.mode,quoteVersion:quote.version})
+    hiringChannel = null
+    phone = false
+    statsPanel = false
+  })
+}
+
+function resetPrivate() {
+  travelFocus.reset()
+  newspaper = undefined
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  sound.stop()
+  clearGreeting()
+  venue = emptyVenue()
+  prompt = null
+  phone = false
+  statsPanel = false
+  settings = false
+  transportPanel = false
+  transport = undefined
+  transportResult = ''
+  hiringChannel = null
+  hiringDraft = newHiringDraft()
+  hiringResult = ''
+  housingPanel = false
+  arrearsInput = ''
+  housingResult = ''
+  recap = false
+  notices.clear()
+  deliveryPage = null
+  deliveryDraft = newDeliveryDraft()
+  deliveryResult = ''
+  pawnPreview = null
+  bankOpen = false
+  bankDraft = defaultBankDraft()
+  interruptedTrip = undefined
+}
+
+function canManage(room:Snapshot|null) {
+  return room?.role === 'host' || room?.manager === true
+}
+
+function canPlay(room:Snapshot|null) {
+  const {role,mode,game,player,seat} = room ?? {}
+  return role === 'player' && game?.phase === 'active' && player?.phase === 'playing' &&
+    (mode !== 'turn-based' || game.active === seat)
+}
+
+function update(next:Snapshot) {
+  if (snapshot?.code === next.code && snapshot.role === next.role && next.revision < snapshot.revision) return
+  const previous = snapshot
+  const player = next.player
+  const prior = previous?.player
+  const exhaustedOnRoute = canPlay(previous) && prior?.trip && !player?.trip && player?.recap?.endedByTravel &&
+    player.recap.week === previous?.game?.week && prior.recap?.week !== player.recap.week
+  revisionTime = next.serverTime - Date.now()
+  snapshot = next
+  if (menuRequested) {
+    const normalEntry = new URL(location.href)
+    normalEntry.searchParams.delete('menu')
+    history.replaceState(null,'',normalEntry)
+    menuRequested = false
+  }
+  code = next.code
+  rejected = false
+  notice = ''
+  approval = false
+
+  if (next.role === 'player') {
+    if ((canPlay(previous) && !canPlay(next)) || previous?.game?.week !== next.game?.week) {
+      resetPrivate()
+      management = false
+    }
+    if (player && canPlay(next)) {
+      if (!canPlay(previous) || !prior || prior.startedWeek !== player.startedWeek) {
+        sound.stop()
+        camera = presentation.startMap(player.location)
+      } else if (prior.trip && !player.trip) {
+        if (prior.trip.id !== interruptedTrip && player.location === prior.trip.destination) showVenue(player.location)
+        interruptedTrip = undefined
+      }
+      const trip = player.trip
+      if (trip && !trip.hold && (!prior?.trip || trip.id !== prior.trip.id || tripRevision(trip) !== tripRevision(prior.trip)) &&
+        needsCityRoute(camera,trip.nodes)) camera = 'city'
+    }
+  }
+  render()
+  if (exhaustedOnRoute && !signal) sound.fx('endturn')
+}
+
+function removed(reason:string) {
+  sessionEpoch++
+  snapshot = null
+  rejected = true
+  signal = ''
+  clearTimeout(reconnectTimer)
+  resetPrivate()
+  management = false
+  if (document.hasFocus()) history.replaceState(null,'','/lan')
+  notice = reason
+  render()
+}
+
+function connect() {
+  if (socket?.readyState === WebSocket.OPEN || socket?.readyState === WebSocket.CONNECTING || !snapshot) return
+  const transportUrl = new URL('/live',location.href)
+  transportUrl.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const live = new WebSocket(transportUrl)
+  socket = live
+  live.addEventListener('open',() => {
+    if (socket !== live) return
+    signal = ''
+    render()
+  })
+  live.addEventListener('message',event => {
+    if (socket !== live) return
+    const packet = JSON.parse(String(event.data)) as Snapshot | {type:'removed'|'replaced'}
+    if (packet.type === 'snapshot') update(packet)
+    if (packet.type === 'removed') removed('You were removed by the host.')
+    if (packet.type === 'replaced') removed(snapshot?.role === 'host'
+      ? 'Host controls moved to another browser.' : 'This seat was recovered on another device.')
+  })
+  live.addEventListener('close',() => {
+    if (socket !== live || !snapshot) return
+    signal = 'Connection lost. Reconnecting…'
+    render()
+    clearTimeout(reconnectTimer)
+    reconnectTimer = window.setTimeout(refreshSession,900)
+  })
+}
+
+async function refreshSession() {
+  const room = snapshot
+  const epoch = sessionEpoch
+  if (!room || refreshingSession === epoch) return
+  clearTimeout(reconnectTimer)
+  refreshingSession = epoch
+  try {
+    const {snapshot:next} = await request<Reply>('/api/session')
+    if (epoch !== sessionEpoch || snapshot?.code !== room.code || !next) return
+    if (signal || next.revision > snapshot.revision) update(next)
+  } catch (error) {
+    if (epoch === sessionEpoch && error instanceof ApiError && [401,403,404,410].includes(error.status)) {
+      removed('This connection ended. Enter the room code to recover a dropped seat.')
+    }
+  } finally {
+    if (refreshingSession === epoch) refreshingSession = undefined
+    if (epoch === sessionEpoch) connect()
+  }
+}
+
+window.addEventListener('pageshow',event=>{ if (event.persisted) void refreshSession() })
+window.addEventListener('online',()=>{ void refreshSession() })
+document.addEventListener('visibilitychange',()=>{
+  if (document.visibilityState === 'visible') void refreshSession()
+})
+
+class ApiError extends Error {
+  constructor(message:string,readonly status:number) { super(message) }
+}
+async function request<T>(path:string, body?:unknown):Promise<T> {
+  const response = await fetch(path,body === undefined ? {} : {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(payload.error ?? 'Could not connect to the room server.',response.status)
+  return payload as T
+}
+
+async function transact(task:() => Promise<void>) {
+  if (busy) return
+  const epoch = sessionEpoch
+  busy = true
+  notice = ''
+  try {
+    await task()
+  } catch (error) {
+    if (epoch === sessionEpoch) notice = error instanceof Error ? error.message : 'The request failed.'
+  } finally {
+    busy = false
+    render()
+  }
+}
+
+async function host(path:string, body:unknown) {
+  const epoch = sessionEpoch
+  const reply = await request<Reply>(path,body)
+  if (epoch !== sessionEpoch) return
+  if (reply.recoverySecret) recoverySecret = reply.recoverySecret
+  if (reply.snapshot) {
+    update(reply.snapshot)
+    connect()
+  }
+}
+
+function followApproval() {
+  clearTimeout(approvalTimer)
+  approvalTimer = window.setTimeout(async () => {
+    if (!approval) return
+    try {
+      const reply = await request<Reply>('/api/recovery')
+      if (reply.snapshot) {
+        update(reply.snapshot)
+        connect()
+        return
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status !== 503) {
+        approval = false
+        admission = null
+        chosenSeat = null
+        screen = 'home'
+        notice = error.message
+        render()
+        return
+      }
+    }
+    followApproval()
+  },850)
+}
+
+function seatForm(kind:'join'|'create-turn-based', fallback:string) {
+  const portrait = joinPortrait || fallback
+  return `<form data-form="${kind}">
+    <label>Player name <input name="name" maxlength="24" value="${escape(joinName)}" required autocomplete="off"></label>
+    <div class="portrait-picker">${portraitImage(portrait,'setup',portraitName(portrait))}
+      <select name="portrait" aria-label="Player portrait"><option value="">Automatic</option>${portraitOptions(joinPortrait)}</select></div>
+    ${targetControls('target',joinTargets)}
+    ${kind === 'create-turn-based' ? startingRules(opening,true)+advancedFoodControl(advancedFood)+transportSettings(setupTransport)+learningControls(learningOptions) : ''}
+    <div class="setup-buttons"><button class="primary" type="submit">${kind === 'join' ? 'Join room' : 'Create room'}</button>${action('intro-music','Play intro music')}</div>
+    </form>`
+}
+
+function roomAdmission() {
+  const seats = admission?.dropped ?? []
+  if (!admission) return ''
+  const joinable = admission.open && admission.openSeats > 0
+  const title = joinable ? 'Join room ' : 'Rejoin room '
+  let details = admission.open ? '<p>This lobby is full.</p>' : '<p>No dropped seats are available.</p>'
+  if (joinable) {
+    const nextPortrait = portraitForSeat(admission.capacity-admission.openSeats+1)
+    details = seatForm('join',nextPortrait)
+  } else if (seats.length) {
+    details = `<section aria-label="Select a dropped seat">
+      <h3>Select a dropped seat</h3><div class="seat-picker">${seats.map(({id,name}) =>
+        action('pick:'+id,`Seat ${id} · ${escape(name)}`,`aria-pressed="${chosenSeat === id}"`)).join('')}</div>
+      ${chosenSeat !== null ? action('rejoin',`Rejoin Seat ${chosenSeat}`,'class="primary"') : ''}
+      </section>`
+  }
+  const style = admission.mode === 'turn-based' ? '<p>Two players take turns in separate browsers.</p>' : '<p>Players act at the same time. The host has a separate map screen.</p>'
+  return heading(title+escape(code),'home','Close room lookup')+style+details
+}
+
+function entryView() {
+  const status = notice ? `<p class="room-notice" role="status">${escape(notice)}</p>` : ''
+  const hostSetup = !rejected && !approval && screen === 'host'
+  let content = `${heading('Play across browsers','local','Return to play menu')}
+    <form data-form="find"><label>Join with a room code <input aria-label="Room code" name="code" value="${escape(code)}" maxlength="12" required autocomplete="off" autocapitalize="characters"></label><button type="submit" class="primary">Find room</button></form>
+    <div class="play-choices" role="group" aria-label="Start a new room">
+      <div>${action('host-turn-based','Take turns on two browsers')}<p>You play first. The other player joins with your code.</p></div>
+      <div>${action('host','Play at the same time')}<p>You host the map on a separate screen. Each player joins from their own browser.</p></div>
+    </div>
+    <div class="room-entry-actions">${menuRequested ? action('resume-room','Resume room') : ''}${action('recover','Recover a host')}</div>`
+  if (rejected) content = `${heading('Room disconnected','local','Return to local game')}${action('home','Find a room')}`
+  else if (approval) content = `${heading('Waiting for host approval','cancel-recovery','Cancel recovery')}<p>Ask the host to approve your request in person.</p>`
+  else if (hostSetup) content = `${heading('Play at the same time','home','Back to room menu')}
+    <div class="host-setup-primary"><button type="submit" form="host-room-setup" class="primary">Create room</button></div>
+    <div class="host-setup-settings" role="region" aria-label="Room settings" tabindex="0">
+      <p>This browser shows the host map. Each player joins from their own browser and plays at the same time.</p>
+      <form id="host-room-setup" data-form="create">
+        <label>Player capacity <select name="capacity">${[1,2,3,4,5,6].map(n => `<option ${n === hostCapacity ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${startingRules(opening,true)}
+        ${advancedFoodControl(advancedFood)}
+        ${learningControls(learningOptions)}
+        ${transportSettings(setupTransport)}
+        <div class="setup-buttons">${action('intro-music','Play intro music')}</div>
+      </form>
+    </div>
+    <div class="host-setup-scroll" role="group" aria-label="Scroll room settings" hidden>
+      ${action('host-settings-up','Scroll up')}
+      ${action('host-settings-down','Scroll down')}
+    </div>`
+  else if (screen === 'host-turn-based') content = `${heading('Take turns on two browsers','home','Back to room menu')}
+    <p>You play first. Share the room code with one other player. End Week passes control to the other browser.</p>${seatForm('create-turn-based',portraitForSeat(1))}`
+  else if (screen === 'recover') content = `${heading('Recover a host','home','Close host recovery')}
+    <form data-form="recover"><label>Room code <input name="code" required maxlength="12" autocomplete="off"></label>
+    <label>Recovery secret <input type="password" name="secret" required autocomplete="off"></label><button type="submit" class="primary">Recover host</button></form>`
+  else if (screen === 'join') content = roomAdmission()
+  return `<section class="overlay room-entry${hostSetup ? ' host-setup' : ''}">${content}${status}</section>`
+}
+
+function sizeHostSetup(scrollTop?:number) {
+  const settings = board.querySelector<HTMLElement>('.host-setup-settings')
+  const controls = board.querySelector<HTMLElement>('.host-setup-scroll')
+  if (!settings || !controls) return
+  const previousScroll = scrollTop ?? settings.scrollTop
+  controls.hidden = true
+  controls.hidden = settings.scrollHeight <= settings.clientHeight + 1
+  settings.scrollTop = previousScroll
+}
+
+function kickoff() {
+  const game = snapshot?.game
+  if (!game || game.phase === 'over') return ''
+  if (prompt?.kind !== 'kick') return ''
+  return `<section class="overlay confirm room-kick" role="dialog" aria-label="Kick player">
+    ${heading('Kick player','cancel','Close kick confirmation')}
+    <div class="review-content"><p>Remove ${escape(prompt.name)} (Seat ${prompt.seat}) from Week ${prompt.week}?</p>
+    <footer>${action('cancel','Cancel')}${action('confirm-kick','Confirm kick','class="primary"')}</footer></div>
+  </section>`
+}
+
+function endGameReview(room:Snapshot) {
+  if (prompt?.kind !== 'end-game' || !room.game || room.game.phase === 'over') return ''
+  return `<section class="overlay confirm room-kick" role="dialog" aria-modal="true" aria-label="End game">
+    ${heading('End game','cancel','Close end game confirmation')}
+    <div class="review-content"><p>End the game in room ${escape(room.code)} for everyone? No winner will be declared.</p>
+    <footer>${action('cancel','Cancel')}${action('confirm-end-game','End game for everyone','class="primary"')}</footer></div>
+  </section>`
+}
+
+function recoveryDownload() {
+  return recoverySecret ? action('download','Download host recovery secret') : ''
+}
+
+function hostView(room:Snapshot) {
+  const game = room.game
+  const winner = room.seats.filter(seat => game?.winners.includes(seat.id)).map(seat => escape(seat.name)).join(' and ')
+  const started = Boolean(game)
+  const ended = game?.phase === 'over'
+  const seatCards = room.seats.map(seat => {
+    const current = game?.seats.find(entry => entry.id === seat.id)
+    const position = publicVenueLabel(current)
+    return `<li data-seat="${seat.id}"><div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong>Seat ${seat.id} · ${escape(seat.name)}</strong>
+      ${publicSeatStatusMarkup(current,seat.presence)}${position ? `<span id="public-location-${seat.id}" data-public-location>${escape(position)}</span>` : ''}${publicTravelMarkup(current)}</div></div>
+      ${!started || ended ? '' : action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"${position ? ` aria-describedby="public-location-${seat.id}"` : ''}`)}</li>`
+  })
+  return `<section class="room-banner" aria-label="Host room controls"><div><span>Host</span><h1>Room <strong>${escape(room.code)}</strong></h1></div>
+    <p>${room.endedByHost ? 'Game ended by host' : ended ? (winner ? winner + ' won' : 'Room closed') : publicWeekLabel(game)} · ${room.seats.length}/${room.capacity} players</p>
+    ${publicClosureMarkup(game)}
+    ${sound.musicControl()}
+    ${started ? '' : action('start','Start game',room.seats.length ? 'class="primary"' : 'disabled')}
+    ${started && !ended ? action('end-game','End game') : ''}
+    ${recoveryDownload()}
+    ${tvRoom === room.code ? `<a class="tv-launch" href="/display"${returningFromTV ? '' : ' target="fastlane-tv" rel="noopener"'}>Open TV display</a>` : action('enable-tv','Enable TV display')}
+    ${action('room-menu','Room menu')}
+    </section>
+    <section class="room-roster" aria-label="Room roster"><h2>Players</h2><ul>${seatCards.join('')}</ul>
+    ${rejoinControls(room.pending ?? [])}
+    </section>
+    ${publicNewsMarkup(game)}
+    ${kickoff()}${endGameReview(room)}`
+}
+
+function turnRoster(room:Snapshot, kick = false) {
+  return `<ul class="turn-roster">${room.seats.map(seat => `<li data-seat="${seat.id}">
+    <div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong>Seat ${seat.id} · ${escape(seat.name)}</strong>
+    <span>${escape(seat.presence)}${room.game?.phase === 'active' && room.game.active === seat.id ? ' · Taking their turn' : ''}</span></div></div>
+    ${kick && seat.id !== room.seat ? action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"`) : ''}</li>`).join('')}</ul>`
+}
+
+function turnManagement(room:Snapshot) {
+  if (!room.manager || !management) return ''
+  if (prompt?.kind === 'kick') return kickoff()
+  return `<section class="overlay turn-management" role="dialog" aria-label="Room controls">
+    ${heading('Room controls','close-management','Close room controls')}
+    <div class="turn-management-content"><p>Room ${escape(room.code)}</p>${turnRoster(room,room.game?.phase !== 'over')}
+    ${rejoinControls(room.pending ?? [])}${recoveryDownload()}${action('room-menu','Room menu')}</div></section>`
+}
+
+function localMapControls() {
+  return `<label class="camera">Map <select aria-label="Map view"${busy ? ' disabled' : ''}><option value="city">City Map</option>${districts.map(({id,name}) =>
+    `<option value="${id}" ${camera === id ? 'selected' : ''}>${escape(name)}</option>`).join('')}</select></label>`
+}
+
+function review(player:Player) {
+  if (player.trip?.hold) return redirectReview(player.trip)
+  if (prompt?.kind === 'delivery') return deliveryConfirmation(prompt.review,'cancel')
+  if (prompt?.kind === 'pawn') return pawnConfirmation(prompt.review,'cancel')
+  if (prompt?.kind === 'bank') return bankConfirmation(prompt.review,'cancel')
+  if (prompt?.kind === 'learning') return learningConfirmation(prompt.review,'cancel')
+  if (prompt?.kind === 'housing') return housingConfirmation(prompt.review,'cancel')
+  if (prompt?.kind === 'travel') {
+    const destination = locationById.get(prompt.destination)!
+    const travelMode = selectedTravelMode(player,transport)
+    const {quote,fallback} = reviewedTrip(player,snapshot!.game!.town,prompt.destination,travelMode)
+    return `<section class="overlay confirm private" role="dialog" aria-modal="true" aria-label="Travel review">
+      ${heading('Travel to '+escape(destination.name),'cancel','Close travel review')}
+      <div class="review-content">${travelOptions(player,travelMode,'transport')}${localMapControls()}
+      ${fallback ? `<p>Chauffeur unavailable. This trip uses ${fallback}.</p>` : ''}
+      ${quote ? `<p>Travel time <strong>${duration(quote.minutes)}</strong> · Fare <strong>${money(quote.fare)}</strong></p>` : '<p>No route is available.</p>'}
+      ${quote && !quote.arrives ? '<p>The week ends before you arrive.</p>' : ''}
+      ${quote && !quote.affordable ? '<p>You cannot afford this fare.</p>' : ''}
+      <footer>${action('cancel','Cancel')}${action('confirm-travel','Confirm trip',quote?.affordable ? 'class="primary"' : 'disabled')}</footer></div></section>`
+  }
+  if (prompt?.kind === 'buy') return purchaseConfirmation(prompt,'cancel')
+  if (prompt?.kind === 'transport') return transportConfirmation(prompt.review,'cancel')
+  if (prompt?.kind === 'hiring') return hiringConfirmation(prompt.review,'cancel')
+  if (player.trip) return `<aside class="overlay transit private" role="status">Traveling to ${escape(locationById.get(player.trip.destination)!.name)}
+    ${action('interrupt','Interrupt trip')}</aside>`
+  return ''
+}
+
+function recapView(player:Player) {
+  if (deliveryPage) return deliveryPanel(player,deliveryPage,deliveryDraft,deliveryResult,presentation.preferences,
+    deliveryPage === 'computer-prime' && venue.homeComputerOpen ? homeComputerNavigation('delivery',player) : '')
+  if (!recap && !phone && !settings && !housingPanel && !transportPanel) return ''
+  const history = player.recap
+  const title = recap ? 'Previous Week Recap' : settings ? 'Game Settings' : housingPanel ? 'Housing' : transportPanel ? 'Travel' : statsPanel ? 'Current Stats' : 'Phone'
+  const contents = settings ? `${presentation.settingsMarkup(sound.controls(),autoEatControl(player),presentation.preferences.debug ? diagnosticsView(player) : '')}
+    ${action('close-phone','Back to Phone')}`
+    : housingPanel ? `${housingPhone(player,arrearsInput,housingResult)}${action('close-phone','Back to Phone')}`
+    : transportPanel ? `${travelPhone(player,transportResult,busy)}${action('close-phone','Back to Phone')}` : recap ? weeklyRecapBody(history)
+    : statsPanel ? `${phoneScores(player,presentation.preferences.showStatInfo)}${action('close-phone','Back to Phone')}`
+    : `${action('settings','Game Settings')}${action('phone-stats','Current Stats')}${action('housing','Housing')}${action('travel-phone','Travel')}${action('recap','Previous Week Recap')}${phoneAppLinks(player)}${player.hiring.access.phone ? hiringLink('phone') : ''}${phoneJobAlerts(player)}${action('room-menu','Room menu')}`
+  return `<section class="overlay phone private${recap ? ' weekly-recap' : statsPanel && title === 'Current Stats' ? ' current-stats' : ''}" role="dialog" aria-label="${title}">${heading(title,'close-phone','Close '+title)}<div class="phone-content">${contents}</div></section>`
+}
+
+function displayedCash(player:Player) {
+  const stage = venue.casinoResult
+  return venue.casinoPendingCash ?? (stage && casinoStageRevealing(stage,presentation.reducedMotion) ? stage.previousCash : player.cash)
+}
+
+function controllerMapControls(player:Player,town:NonNullable<Snapshot['game']>['town'],week:number) {
+  const disabled = Boolean(prompt || player.trip || phone || deliveryPage || hiringChannel || busy || signal || management)
+  const travelDisabled = Boolean(prompt || player.trip?.hold || phone || deliveryPage || hiringChannel || busy || signal || management || newspaper)
+  return mapControls(player,town,Date.now()+revisionTime,{map:camera,week,cash:displayedCash(player),audio:sound.settings,
+    showHealth:presentation.preferences.showStateValues,
+    settleOnVenueExit:Boolean(venue.pane && player.settleOnVenueExit),
+    travelDisabled,phoneDisabled:disabled,cityDisabled:travelDisabled,endDisabled:disabled || Boolean(newspaper)})
+}
+
+function controllerView(room:Snapshot,finder:string) {
+  const {game,player} = room
+  const seat = room.seats.find(entry => entry.id === room.seat)
+  const turns = room.mode === 'turn-based'
+  const managerButton = turns && room.manager && game ? action('management','Room controls',prompt || phone ? 'disabled' : '') : ''
+  if (!game || !player || !canPlay(room)) {
+    const winner = room.seats.filter(player => game?.winners.includes(player.id)).map(player => escape(player.name)).join(' and ')
+    const creatorInLobby = turns && room.manager && !game
+    const active = turns && game?.phase === 'active' ? room.seats.find(entry => entry.id === game.active) : undefined
+    const canStart = room.seats.length === 2
+    const summary = !game ? creatorInLobby ? canStart ? 'Ready to start' : 'Waiting for another player' : 'Waiting for host to start'
+      : game.phase === 'over' ? (room.endedByHost ? 'Game ended by host' : winner ? winner + ' won' : 'Room closed')
+      : game.phase === 'briefing' ? `Week ${game.week} briefing`
+      : turns ? active ? 'Waiting for '+escape(active.name) : 'Waiting for your turn'
+      : 'Waiting for other players'
+    return `<section class="overlay gate" aria-label="Player waiting area"><p>Room ${escape(room.code)} · Seat ${room.seat}</p>
+      <h2 data-waiting-summary tabindex="-1">${summary}</h2>${turns && game?.phase === 'active' ? `<p>Week ${game.week}</p>` : ''}
+      ${turns && !game ? turnRoster(room) : `<p>${escape(seat?.name ?? '')}</p>`}
+      ${creatorInLobby ? `${canStart ? '' : '<p>Share the room code with the second player. They can select Find room in their browser.</p>'}${action('start','Start game',canStart ? 'class="primary"' : 'disabled')}${recoveryDownload()}${rejoinControls(room.pending ?? [])}` : managerButton}
+      ${action('room-menu','Room menu')}
+      ${game?.town.news && game.phase === 'briefing' ? `<aside class="briefing"><h3>${escape(game.town.news.title)}</h3><p>${escape(game.town.news.info)}</p></aside>` : ''}
+      ${player?.recap ? action('recap','Previous Week Recap') : ''}
+      </section>${player ? recapView(player) : ''}${turnManagement(room)}`
+  }
+  if (player.startPending) return weekStartView(game.week,notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo))
+  const cash = displayedCash(player)
+  return `<header class="hud private" aria-label="Player controls">
+    <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}</div>
+    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
+    <div class="shortcuts">${prompt?.kind === 'travel' ? '' : localMapControls()}${action('recenter','Recenter')}
+      ${finder}${managerButton}</div></header>
+    ${venueView(player,{...venue,
+      purchase:venue.pane && isRetailSubview(venue.pane,venue.category,bankOpen) ? venue.retail.receipt : venue.purchase,
+      purchasedPreview:venue.retail.purchasedPreview,retailResult:venue.retail.outcome,retailError:venue.retail.error,
+      showEducationTree:universityView.read(controllerSeatScope(room)).showTree,showActionTimes:presentation.preferences.showActionTimes,
+      showJobRequirements:presentation.preferences.showJobRequirements,showJobDescriptions:presentation.preferences.showJobDescriptions,
+      showStatInfo:presentation.preferences.showStatInfo,showComprehensiveInfo:presentation.preferences.showComprehensiveInfo,
+      bankOpen,bankDraft,bankTickerPaused,arrearsInput,housingResult,pawnPreview,warehouseClosed:game.town.warehouseClosed,stageReducedMotion:presentation.reducedMotion,
+      homeScene:{...venue.homeScene,campOccupied:game.town.parkOccupied}})}
+    ${hiringChannel ? hiringPanel(player,hiringChannel,hiringDraft,hiringResult,presentation.preferences,
+      hiringChannel === 'computer' && venue.homeComputerOpen ? homeComputerNavigation('online',player) : '') : recapView(player)}${review(player)}${turnManagement(room)}${newspaperView(newspaper)}
+    ${!prompt && !venue.pane && !player.trip && !phone && !deliveryPage && !management ? notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''}`
+}
+
+function render() {
+  travelFocus.capture()
+  const restoreTravelControlFocus = preserveTravelControlFocus(board)
+  const restoreVenueFeedbackFocus = preserveVenueFeedbackFocus(board,venue.feedback)
+  const restoreMapShortcutFocus = preserveMapShortcutFocus(board)
+  const restoreDeskFocus = preserveDeskFocus(board)
+  const previousPhoneMenu = Boolean(board.querySelector('.phone[aria-label="Phone"]'))
+  const view = snapshot?.game ?? undefined
+  const host = snapshot?.role === 'host'
+  const playing = canPlay(snapshot)
+  const map = host ? 'city' : camera
+  const contentScroll = board.querySelector('.venue-content')?.scrollTop ?? 0
+  const hostSetupScroll = board.querySelector('.host-setup-settings')?.scrollTop ?? 0
+  const catalogScroll = board.querySelector('.career-catalog')?.scrollTop ?? 0
+  const hiringScroll = board.querySelector('.hiring-catalog')?.scrollTop ?? 0
+  const deliveryScroll = board.querySelector('.delivery-catalog')?.scrollTop ?? 0
+  const hadWeekStart = Boolean(board.querySelector('.week-start-panel'))
+  const previousWait = board.querySelector('[data-waiting-summary]')?.textContent
+  const hadTurn = Boolean(board.querySelector('.your-turn'))
+  const startScroll = board.querySelector('.week-start-notices')?.scrollTop ?? 0
+  const reading = Boolean(board.querySelector('.newspaper-reader'))
+  const recapScroll = board.querySelector('.weekly-recap .phone-content')?.scrollTop ?? 0
+  const restoreSettingsSearch = preserveSettingsSearch(board)
+  const oldRedirect = Boolean(board.querySelector('[aria-label="Review redirect"]'))
+  const rosterScroll = board.querySelector('.room-roster')?.scrollTop ?? 0
+  const focused = document.activeElement instanceof HTMLElement && board.contains(document.activeElement) ? document.activeElement : null
+  const activeAction = venueCatalogRow(focused) || focused?.dataset.mapIcon ? undefined : focused?.dataset.action
+  const activeName = focused instanceof HTMLInputElement ? focused.name : ''
+  const activeValue = focused instanceof HTMLInputElement ? focused.value : ''
+  const privatePlayer = snapshot?.player
+  const controls = playing && view && privatePlayer && !privatePlayer.startPending ? controllerMapControls(privatePlayer,view.town,view.week) : undefined
+  const privatePawn = controls && privatePlayer ? {seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
+  const world = mapMarkup(map,view,Boolean(controls && !newspaper),workplace(privatePlayer),host,controls,privatePawn)
+  const content = !snapshot ? entryView() :
+    (host ? hostView(snapshot) : controllerView(snapshot,controls?.finder ?? '')) +
+    (notice || signal ? `<p class="room-status" role="status">${escape(notice || signal)}</p>` : '')
+  if (host) {
+    let mapLayer = board.querySelector<HTMLElement>('.host-world')
+    let overlayLayer = board.querySelector<HTMLElement>('.host-overlays')
+    if (!mapLayer || !overlayLayer) {
+      board.innerHTML = '<div class="host-world"></div><div class="host-overlays"></div>'
+      mapLayer = board.querySelector<HTMLElement>('.host-world')!
+      overlayLayer = board.querySelector<HTMLElement>('.host-overlays')!
+      mapLayer.innerHTML = world
+    } else {
+      const next = document.createElement('template')
+      next.innerHTML = world
+      const displayed = mapLayer.querySelector('.map-frame')!
+      displayed.querySelector('.pawns')!.replaceWith(next.content.querySelector('.pawns')!)
+      displayed.querySelectorAll('.closure, .road-protesters').forEach(mark => mark.remove())
+      displayed.append(...next.content.querySelectorAll('.closure, .road-protesters'))
+    }
+    overlayLayer.innerHTML = content
+  } else {
+    renderPlayerMarkup(board,world+content)
+  }
+  sizeHostSetup(hostSetupScroll)
+  announcePublicTravel(board,host && !snapshot?.endedByHost ? snapshot?.code : undefined,view)
+  const player = snapshot?.player
+  const owner = player ? `lan:${snapshot?.code}:${player.id}:${view?.week}` : ''
+  const weekendCue = weekendMusic(owner,Boolean(board.querySelector('.weekend-card')) && !signal)
+  if (!snapshot && !approval && !rejected && intro && (screen === 'host' || screen === 'host-turn-based' || (screen === 'join' && admission?.open && admission.openSeats))) {
+    sound.use({track:'introtheme',owner:'lan:setup'})
+  } else if (view?.phase === 'briefing' && view.town.news) {
+    sound.use({track:'cbcnews',owner:`lan:briefing:${snapshot?.code}:${view.week}`})
+  } else if (playing && player && !signal) {
+    const locationCue = playLocationMusic(venue.pane,Boolean(deliveryPage && deliveryPage !== 'services'),hiringChannel)
+      ? (venue.pane && !player.trip ? venueMusic(venue.pane,owner,player.home) : travelMusic(sound.settings.jones,owner)) : undefined
+    sound.use(weekendCue ?? privateCbcMusic(board,owner) ?? locationCue)
+  } else sound.use()
+  sound.turnNotices(owner,playing && !signal ? visibleTurnNoticeSounds(board) : [])
+  const startNotices = board.querySelector('.week-start-notices')
+  if (startNotices) startNotices.scrollTop = startScroll
+  if (playing && snapshot?.player?.startPending && !hadWeekStart) {
+    board.querySelector<HTMLElement>('.week-start-notices, [data-action="acknowledge-week"]')?.focus({preventScroll:true})
+  }
+  if (newspaper && !reading) board.querySelector<HTMLButtonElement>('[data-action="close-newspaper"]')?.focus({preventScroll:true})
+  const body = board.querySelector('.venue-content')
+  if (body) body.scrollTop = contentScroll
+  const careerCatalog = board.querySelector('.career-catalog')
+  if (careerCatalog) careerCatalog.scrollTop = catalogScroll
+  const hiringCatalog = board.querySelector('.hiring-catalog')
+  if (hiringCatalog) {
+    hiringCatalog.scrollTop = hiringScroll
+    if (focused?.dataset.hiringJob) hiringCatalog.querySelector<HTMLElement>(`[data-hiring-job="${CSS.escape(focused.dataset.hiringJob)}"]`)?.focus({preventScroll:true})
+    else if (focused instanceof HTMLSelectElement && focused.name === 'hiring-venue') {
+      board.querySelector<HTMLElement>('[name="hiring-venue"]')?.focus({preventScroll:true})
+    }
+  }
+  const deliveryCatalog = board.querySelector('.delivery-catalog')
+  if (deliveryCatalog) deliveryCatalog.scrollTop = deliveryScroll
+  const recapContent = board.querySelector('.weekly-recap .phone-content')
+  if (recapContent) recapContent.scrollTop = recapScroll
+  restoreSettingsSearch()
+  drawCourseLinks(board)
+  if (focused instanceof HTMLSelectElement && focused.name === 'news-target') {
+    board.querySelector<HTMLSelectElement>('[name="news-target"]')?.focus({preventScroll:true})
+  }
+  const roster = board.querySelector('.room-roster')
+  if (roster) roster.scrollTop = rosterScroll
+  if (activeAction) {
+    Array.from(board.querySelectorAll<HTMLElement>('button[data-action]')).find(button => button.dataset.action === activeAction)?.focus({preventScroll:true})
+  } else if (activeName === 'transport' || activeName === 'meal-destination') {
+    board.querySelector<HTMLInputElement>(`input[name="${activeName}"][value="${activeValue}"]`)?.focus({preventScroll:true})
+  } else if (activeName === 'better-job-alerts') {
+    board.querySelector<HTMLInputElement>('[name="better-job-alerts"]')?.focus({preventScroll:true})
+  } else if (['arrears-amount','bank-amount','bank-shares','service-stake','office-employer','remote-employer','delivery-search'].includes(activeName) && focused instanceof HTMLInputElement) {
+    const input = board.querySelector<HTMLInputElement>(`input[name="${activeName}"]`)
+    input?.focus({preventScroll:true})
+    input?.setSelectionRange(focused.selectionStart,focused.selectionEnd)
+  }
+  if (!oldRedirect && player?.trip?.hold) board.querySelector<HTMLButtonElement>('[aria-label="Review redirect"] [data-action="cancel-redirect"]')?.focus({preventScroll:true})
+  if (snapshot?.mode === 'turn-based' && view?.phase === 'active' && !management) {
+    const waiting = board.querySelector<HTMLElement>('[data-waiting-summary]')
+    const yourTurn = board.querySelector<HTMLElement>('.your-turn')
+    if (waiting && (waiting.textContent !== previousWait || focused?.matches('[data-waiting-summary]'))) waiting.focus({preventScroll:true})
+    if (yourTurn && (!hadTurn || focused?.matches('.your-turn'))) yourTurn.focus({preventScroll:true})
+  }
+  restoreMapShortcutFocus()
+  restoreDeskFocus()
+  if (!previousPhoneMenu && phone && !deliveryPage && !hiringChannel) {
+    board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
+  } else if (previousPhoneMenu && !phone && !deliveryPage) {
+    board.querySelector<HTMLButtonElement>('.map-shortcuts [data-map-icon="phone"]:not(:disabled)')?.focus({preventScroll:true})
+  }
+  restoreTravelControlFocus()
+  travelFocus.rendered()
+  restoreVenueFeedbackFocus()
+  cancelAnimationFrame(frame)
+  if (!view) return
+  const updateTime = mapTimeUpdater(board,privatePlayer)
+  const animate = () => {
+    const now = Date.now()+revisionTime
+    placePawns(board,map,view,now,!presentation.reducedMotion)
+    updateTime?.(now)
+    if (host) updatePublicTravel(board,view,now)
+    if (view.seats.some(seat => seat.trip)) frame = requestAnimationFrame(animate)
+  }
+  animate()
+}
+
+async function playerAction(payload:Payload) {
+  const epoch = sessionEpoch
+  const room = snapshot
+  if (!room?.player || !room.game || room.seat === undefined || signal || !canPlay(room)) {
+    throw new Error('You cannot act until your turn is active.')
+  }
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-')
+  const command = {...payload,id,week:room.game.week,seat:room.seat} as Command
+  const submit = () => request<Reply>('/api/action',{command})
+  let reply
+  try {
+    reply = await submit()
+  } catch (error) {
+    if (!(error instanceof TypeError) || epoch !== sessionEpoch) throw error
+    reply = await submit()
+  }
+  if (epoch !== sessionEpoch) throw new Error('This seat is no longer connected.')
+  const receipt = reply.receipt
+  if (!receipt?.ok) throw new Error(receipt?.message ?? 'The action was rejected.')
+  if (reply.snapshot) update(reply.snapshot)
+  return receipt
+}
+
+function closeVenue(onClosed?:()=>void) {
+  if (!venue.pane || busy || !canPlay(snapshot)) return
+  const visit = venue
+  const cameraControl = board.querySelector<HTMLSelectElement>('.camera select')
+  if (cameraControl) cameraControl.disabled = true
+  return transact(async () => {
+    const receipt = await playerAction({type:'closeVenue'})
+    if (venue !== visit) return
+    clearGreeting()
+    venue = emptyVenue()
+    if (!receipt.settled && canPlay(snapshot)) onClosed?.()
+  })
+}
+
+function venueDepartureBlocked() {
+  return phone || deliveryPage || hiringChannel || newspaper || management || recap || settings || housingPanel || transportPanel ||
+    venue.belongings || venue.homeComputerOpen || (venue.pane === 'library' && bankOpen) ||
+    (venue.pane === 'casino' && casinoStageRevealing(venue.casinoResult,presentation.reducedMotion))
+}
+
+function changeCamera(next:string,focusSelect = false) {
+  const player = snapshot?.player
+  if (!canPlay(snapshot) || !player || player.startPending || busy || signal || venueDepartureBlocked() ||
+      player.trip?.hold || (prompt && prompt.kind !== 'travel')) {
+    render()
+    return
+  }
+  if (next === camera) return
+  const showView = () => {
+    if (prompt?.kind === 'travel') {
+      travelFocus.cancel()
+      prompt = null
+    }
+    camera = next
+  }
+  const restoreFocus = () => {
+    if (focusSelect) board.querySelector<HTMLSelectElement>('.camera select')?.focus({preventScroll:true})
+  }
+  if (!player.trip && venue.pane) {
+    void closeVenue(showView)?.then(restoreFocus)
+  } else {
+    showView()
+    render()
+    restoreFocus()
+  }
+}
+
+closeVenueOnOutsidePointer(board,()=>{
+  const player = snapshot?.player
+  if (!venue.pane || !canPlay(snapshot) || !player || player.startPending || busy || signal || prompt || player.trip || venueDepartureBlocked()) return null
+  return board.querySelector<HTMLElement>('.venue[data-venue]')
+},()=>{ void closeVenue() })
+
+function commitPawn(review:PawnReview,player:Player) {
+  const storefront = venue
+  return transact(async () => {
+    const receipt = await playerAction(review.command)
+    if (venue !== storefront || snapshot?.player?.id !== player.id) return
+    if (!receipt.ok || review.command.type === 'repairAppliance') {
+      venue.result = receipt.message
+      return
+    }
+    pawnPreview = review.itemId
+    venue.purchase = receipt.message
+    venue.result = ''
+    travelFocus.commitReceipt('.venue .purchase',receipt.message)
+    if (review.command.type === 'buyPawn') {
+      say(purchaseQuip(player.pawn.listings.find(listing=>listing.item.id === review.itemId)?.item),'purchase')
+    }
+    if (review.command.type === 'buyPawn' || review.command.type === 'redeemPawn') sound.fx('buy')
+  })
+}
+
+function showNewsOutcome(outcome:NewsResult) {
+  venue.selection = null
+  venue.result = ''
+  venue.resultArt = ''
+  venue.newsResult = outcome
+  if (outcome.speech) say(outcome.speech,'purchase')
+  else clearGreeting()
+  if (!phone) travelFocus.commitReceipt('.venue .press-desk-inspector [role="status"]',outcome.message)
+}
+
+function buyRetail(command:RetailPurchaseCommand,player:Player) {
+  const storefront = venue
+  const revision = venue.retail.revision
+  const week = snapshot?.game?.week
+  const seat = controllerSeatScope(snapshot)
+  const sameVisit = () => venue === storefront && canPlay(snapshot) && snapshot?.player?.id === player.id &&
+    snapshot?.game?.week === week && controllerSeatScope(snapshot) === seat
+  void transact(async () => {
+    let receipt:Receipt
+    try {
+      receipt = await playerAction(command)
+    } catch (error) {
+      if (sameVisit() && venue.retail.revision === revision) {
+        venue.retail.error = error instanceof Error ? error.message : 'The purchase was rejected.'
+      }
+      return
+    }
+    if (!sameVisit()) return
+    const id = command.type === 'buyPhone' ? command.itemId : command.item
+    const item = player.shop.find(item=>item.id === id)
+    venue.retail.receipt = command.type === 'buyPhone' ? deliveryReceipt(receipt,command) : caffeineReceipt(retailReceiptText(receipt,command,item),player.retail.caffeine,
+      snapshot?.player?.retail.caffeine,presentation.preferences.showActionTimes || presentation.preferences.showComprehensiveInfo)
+    sound.actionCue(receipt,player.minutes,'buy')
+    if (venue.retail.revision !== revision) return
+    venue.selection = id
+    venue.retail.purchasedPreview = id
+    venue.retail.outcome = undefined
+    venue.retail.error = ''
+    venue.result = ''
+    venue.resultArt = ''
+    say(purchaseQuip(item),'purchase')
+    if (!phone) travelFocus.commitReceipt('.venue .purchase',venue.retail.receipt)
+    newspaper = receipt.newspaper
+  })
+}
+
+function download() {
+  if (!recoverySecret) return
+  const url = URL.createObjectURL(new Blob([code+'\n'+recoverySecret+'\n'],{type:'text/plain'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'FastLaneFamily-host-'+code+'.txt'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url),1000)
+  recoverySecret = ''
+}
+
+board.addEventListener('submit',event => {
+  const form = event.target
+  if (!(form instanceof HTMLFormElement)) return
+  event.preventDefault()
+  const params = new FormData(form)
+  void transact(async () => {
+    if (form.dataset.form === 'find') {
+      code = String(params.get('code')).trim().toUpperCase()
+      admission = await request<Admission>('/api/admission',{code})
+      chosenSeat = null
+      joinName = ''
+      joinPortrait = ''
+      screen = 'join'
+    } else if (form.dataset.form === 'join' || form.dataset.form === 'create-turn-based') {
+      const portrait = String(params.get('portrait') ?? '')
+      joinName = String(params.get('name')).trim()
+      joinPortrait = portrait
+      const identity = {name:joinName,portrait:portrait || undefined,targets:readTargets(params,'target')}
+      if (form.dataset.form === 'join') await host('/api/join',{code,...identity})
+      else await host('/api/rooms',{mode:'turn-based',...identity,...readStartingRules(params),advancedFood:params.get('advanced-food') === 'on',transportProfile:readTransport(params),...readLearning(params)})
+    } else if (form.dataset.form === 'create') {
+      await host('/api/rooms',{capacity:Number(params.get('capacity')),...readStartingRules(params),advancedFood:params.get('advanced-food') === 'on',transportProfile:readTransport(params),...readLearning(params)})
+    } else if (form.dataset.form === 'recover') {
+      await host('/api/host/recover',{code:String(params.get('code')).trim().toUpperCase(),secret:String(params.get('secret')).trim()})
+    }
+  })
+})
+
+board.addEventListener('input',event => {
+  const input = event.target
+  if (input instanceof HTMLInputElement) {
+    if (input.name === 'settings-search') updateSettingsSearch(input)
+    else if (input.name === 'delivery-search' && deliveryPage === 'food' && !prompt) {
+      deliveryDraft.search = input.value
+      if (!snapshot?.player?.delivery.food.offers.some(offer=>offer.item.id === deliveryDraft.selection && foodOfferVisible(offer,deliveryDraft))) {
+        deliveryDraft.selection = null
+      }
+      render()
+    } else if (input.name === 'office-employer' && venue.pane === 'employment' && !prompt) {
+      venue.officeEmployer = input.value
+      venue.officeBusiness = 'all'
+      clearOfficeInspection()
+      render()
+    } else if (input.name === 'remote-employer' && hiringChannel && !prompt) {
+      hiringDraft.employer = input.value
+      hiringDraft.selection = null
+      const catalog = board.querySelector('.hiring-catalog')
+      if (catalog) catalog.scrollTop = 0
+      render()
+    } else if (input.name === 'arrears-amount') arrearsInput = input.value
+    else if (input.name === 'service-stake' && !prompt && !busy && !casinoStageRevealing(venue.casinoResult,presentation.reducedMotion)) {
+      venue.serviceStake = input.value
+      rememberSeatStake(input.value)
+      render()
+    }
+    else updateBankDraft(input,bankDraft)
+  }
+})
+
+board.addEventListener('change',event => {
+  const input = event.target
+  const travelPlayer = transportPanel && canPlay(snapshot) && !prompt ? snapshot?.player : null
+  const travelChange = travelPlayer && readPhoneTravelChange(input,travelPlayer.version)
+  if (travelChange) {
+    if (busy) {
+      render()
+      return
+    }
+    const controls = board.querySelector<HTMLFieldSetElement>('.phone .transport-modes')
+    if (controls) controls.disabled = true
+    void transact(async () => {
+      const receipt = await playerAction(travelChange)
+      transportResult = receipt.message
+      transport = undefined
+    }).then(() => {
+      const name = travelChange.type === 'choosePhoneTravelMode' ? 'phone-travel-mode' : 'remember-transport'
+      if (document.activeElement === document.body) board.querySelector<HTMLElement>(`.phone [name="${name}"]`)?.focus({preventScroll:true})
+    })
+    return
+  }
+  if (input instanceof HTMLInputElement && input.name === 'office-hints' && venue.pane === 'employment' && !prompt) {
+    venue.officeHints = input.checked
+    if (venue.feedback?.kind === 'application') dismissVenueFeedback()
+    render()
+    board.querySelector<HTMLInputElement>('[name="office-hints"]')?.focus({preventScroll:true})
+    return
+  }
+  if (input instanceof HTMLSelectElement && input.name === 'office-job-level' && venue.pane === 'employment' && !prompt) {
+    venue.officeLevel = input.value
+    clearOfficeInspection()
+    render()
+    board.querySelector<HTMLSelectElement>('select[name="office-job-level"]')?.focus({preventScroll:true})
+    return
+  }
+  if (input instanceof HTMLSelectElement && input.name === 'purchase-pack' && prompt?.kind === 'buy') {
+    updatePurchasePack(prompt,input.value)
+    render()
+    board.querySelector<HTMLSelectElement>('select[name="purchase-pack"]')?.focus({preventScroll:true})
+    return
+  }
+  if (input instanceof HTMLSelectElement && input.name === 'purchase-quantity' && prompt?.kind === 'buy') {
+    updatePurchaseQuantity(prompt,input.value)
+    render()
+    board.querySelector<HTMLSelectElement>('select[name="purchase-quantity"]')?.focus({preventScroll:true})
+    return
+  }
+  if (input instanceof HTMLSelectElement && input.name === 'news-target' && venue.pane === 'news' && !prompt && !phone) {
+    venue.newsTarget = Number(input.value) || undefined
+    render()
+    board.querySelector<HTMLSelectElement>('select[name="news-target"]')?.focus({preventScroll:true})
+    return
+  }
+  if (input instanceof HTMLSelectElement && input.name === 'hiring-venue' && hiringChannel) {
+    hiringDraft.venue = input.value
+    hiringDraft.selection = null
+    const list = board.querySelector('.hiring-catalog')
+    if (list) list.scrollTop = 0
+    render()
+    return
+  }
+  if (input instanceof HTMLSelectElement && updateBankDraft(input,bankDraft)) return
+  if (input instanceof HTMLSelectElement && input.name === 'prime-category' && deliveryPage && !prompt && isPrimeCategory(input.value)) {
+    deliveryDraft.primeCategory = input.value
+    deliveryDraft.selection = null
+    render()
+    return
+  }
+  if (input instanceof HTMLSelectElement && deliveryPage === 'food' && !prompt) {
+    if (input.name === 'delivery-menu' && isDeliveryMenu(input.value)) {
+      deliveryDraft.category = input.value
+      if (input.value !== 'all') deliveryDraft.tipCategory = input.value
+      deliveryDraft.selection = null
+      deliveryDraft.single = false
+    } else if (input.name === 'delivery-tip-category' && isDeliveryCategory(input.value)) deliveryDraft.tipCategory = input.value
+    else if (input.name === 'delivery-serving') deliveryDraft.single = input.value === 'single'
+    else if (input.name === 'delivery-tip' && snapshot?.player && canPlay(snapshot)) {
+      const quoteVersion = snapshot.player.version
+      void transact(async () => {
+        await playerAction({type:'deliveryTip',category:deliveryTipCategory(deliveryDraft),percent:Number(input.value),quoteVersion})
+      })
+      return
+    } else return
+    render()
+    return
+  }
+  if (input instanceof HTMLSelectElement && input.matches('.camera select')) {
+    changeCamera(input.value,true)
+  } else if (input instanceof HTMLInputElement && input.name === 'transport' && isTravelMode(input.value)) {
+    transport = input.value
+    render()
+  } else if (input instanceof HTMLInputElement && input.name === 'advanced-food') {
+    advancedFood = input.checked
+  } else if (input instanceof HTMLSelectElement && input.name === 'capacity' && input.form?.dataset.form === 'create') {
+    hostCapacity = Number(input.value)
+  } else if (input instanceof HTMLSelectElement && input.name === 'transportProfile' && input.form) {
+    setupTransport = readTransport(new FormData(input.form))
+  } else if ((input instanceof HTMLSelectElement || input instanceof HTMLInputElement) &&
+      input.form && ['home','startingCash','seed','openingProfile','initialScene','cbcPenalty'].includes(input.name) &&
+      input.validity.valid) {
+    opening = readStartingRules(new FormData(input.form))
+  } else if (input instanceof HTMLInputElement && input.name === 'meal-destination' && prompt?.kind === 'buy') {
+    prompt.store = input.value === 'store'
+  } else if (input instanceof HTMLInputElement && input.dataset.setting === 'auto-eat' && canPlay(snapshot)) {
+    void transact(async () => { await playerAction({type:'setAutoEat',enabled:input.checked}) })
+  } else if (input instanceof HTMLInputElement && input.name === 'better-job-alerts' && canPlay(snapshot)) {
+    if (busy) render()
+    else void transact(async () => { await playerAction({type:'setBetterJobAlerts',enabled:input.checked}) })
+  } else if (input instanceof HTMLInputElement && presentation.change(input)) {
+    if (input.dataset.setting === 'greeting') {
+      input.value = String(presentation.preferences.greetingSeconds)
+      if (!presentation.preferences.greetingSeconds) clearGreeting()
+    } else refreshPresentation()
+  } else if (input instanceof HTMLSelectElement && input.form && (input.name === 'studyPercent' || input.name === 'careerTime')) {
+    learningOptions = readLearning(new FormData(input.form))
+  } else if (input instanceof HTMLSelectElement && input.name === 'portrait' && input.form) {
+    const fields = new FormData(input.form)
+    joinName = String(fields.get('name') ?? '')
+    joinPortrait = input.value
+    joinTargets = readTargets(fields,'target')
+    if (fields.has('startingCash')) opening = readStartingRules(fields)
+    learningOptions = readLearning(fields)
+    if (fields.has('transportProfile')) setupTransport = readTransport(fields)
+    render()
+    board.querySelector<HTMLSelectElement>('select[name=portrait]')?.focus({preventScroll:true})
+  } else if (input instanceof HTMLInputElement && sound.change(input)) {
+    render()
+  }
+})
+
+board.addEventListener('click',event => {
+  if (!(event.target instanceof Element)) return
+  const button = event.target.closest<HTMLButtonElement>('button')
+  if (venue.greeting && !phone && !prompt && !deliveryPage && !hiringChannel && venue.pane &&
+      isRetailSubview(venue.pane,venue.category,bankOpen) && event.target.closest('.retail-venue') &&
+      button?.dataset.action !== 'dismiss-greeting') {
+    clearGreeting()
+    board.querySelector('.greeting:not([data-venue-feedback])')?.remove()
+    const mouth = board.querySelector<HTMLElement>('.mouth')
+    if (mouth) mouth.hidden = true
+  }
+  if (!button || button.disabled) return
+  if (sound.toggle(button.dataset.audio)) {
+    render()
+    board.querySelector<HTMLButtonElement>(`[data-audio="${button.dataset.audio}"]`)?.focus({preventScroll:true})
+    return
+  }
+  if (deliveryPage && !button.closest('.delivery-panel,.confirm')) return
+  if (hiringChannel && !button.closest('.hiring,.confirm')) return
+  const {action:name,item,owned,course,job,study,apply:application,bankAction,bankFull,bankTab,stock,pawnTab,pawnKey,repair,
+    buyItem,chooseItem,storeItem,phoneService,deliveryPage:nextDeliveryPage,deliveryItem,deliveryPicker,serviceOption} = button.dataset
+  const retailItem = buyItem ?? storeItem
+  if (name === 'host-settings-up' || name === 'host-settings-down') {
+    const settings = board.querySelector<HTMLElement>('.host-setup-settings')
+    if (settings) {
+      const direction = name === 'host-settings-down' ? 1 : -1
+      settings.scrollTop += direction*Math.max(1,Math.floor(settings.clientHeight*.8))
+    }
+    return
+  }
+  const priorReview = prompt
+  const room = snapshot
+  const player = room?.player
+  if (name === 'home-computer-site' && player && canPlay(room) && !busy && !prompt && !phone && !player.trip && venue.homeComputerOpen) {
+    if (button.getAttribute('aria-current') === 'page') return
+    const site = availableHomeSite(player,venue.pane,button.dataset.homeSite)
+    if (!site) return
+    hiringChannel = site === 'online' ? 'computer' : null
+    deliveryPage = site === 'delivery' ? 'computer-prime' : null
+    bankOpen = site === 'payments' || site === 'accounts'
+    venue.category = bankOpen ? site === 'payments' ? 'payments' : 'savings' : null
+    venue.selection = null
+    if (hiringChannel) { hiringDraft = newHiringDraft(); hiringResult = '' }
+    if (deliveryPage) { deliveryDraft = newDeliveryDraft(); deliveryResult = '' }
+    render()
+    board.querySelector<HTMLElement>('.home-computer-nav [aria-current="page"]')?.focus({preventScroll:true})
+    return
+  }
+  const go = quickTarget(button,player,room?.game?.town,Date.now()+revisionTime)
+  if (venue.pane === 'casino' && casinoStageRevealing(venue.casinoResult,presentation.reducedMotion)) return
+  if (canPlay(room) && notices.dismiss(name)) {
+    board.querySelector('.week-start-notices')?.scrollTo(0,0)
+    render()
+    board.querySelector<HTMLElement>('.private-notices button, .week-start-footer button')?.focus({preventScroll:true})
+    return
+  }
+  if (canPlay(room) && player?.startPending) {
+    if (name === 'acknowledge-week' && !busy) {
+      void transact(async () => { await playerAction({type:'acknowledgeWeek'}) })
+    }
+    return
+  }
+  if (newspaper) {
+    if (name !== 'close-newspaper' && name !== 'phone') return
+    newspaper = undefined
+    if (name === 'phone') phone = true
+    render()
+    return
+  }
+  if (name === 'local') location.href = '/'
+  else if (name === 'room-menu') location.href = '/lan?menu=1'
+  else if (name === 'resume-room') location.href = '/lan'
+  else if (name === 'intro-music') intro = button.textContent === 'Play intro music'
+  else if (name === 'host' || name === 'host-turn-based' || name === 'recover') {
+    screen = name
+    if (name === 'host') hostCapacity = 3
+    joinName = ''
+    joinPortrait = ''
+    advancedFood = false
+    joinTargets = {...defaultTargets}
+    opening = {...defaultOpening}
+    learningOptions = defaultLearning
+    notice = ''
+  } else if (name === 'home') {
+    screen = 'home'
+    approval = false
+    rejected = false
+    notice = ''
+  } else if (name === 'cancel-recovery') {
+    void transact(async () => {
+      await request('/api/recovery/cancel',{})
+      clearTimeout(approvalTimer)
+      approval = false
+      chosenSeat = null
+      screen = 'home'
+    })
+    return
+  } else if (name?.startsWith('pick:')) chosenSeat = Number(name.slice(5))
+  else if (name === 'rejoin' && chosenSeat !== null) {
+    void transact(async () => {
+      const reply = await request<Reply>('/api/rejoin',{code,seat:chosenSeat})
+      if (reply.snapshot) {
+        update(reply.snapshot)
+        connect()
+      } else if (reply.pending) {
+        approval = true
+        followApproval()
+      }
+    })
+    return
+  }
+  else if (name === 'download') download()
+  else if (name === 'enable-tv' && room?.role === 'host') {
+    void transact(async()=>{
+      await request('/api/host/display',{})
+      tvRoom = room.code
+    })
+    return
+  }
+  else if (name === 'start' && canManage(room)) {
+    void transact(() => host('/api/host/start',{}))
+    return
+  } else if (room?.role === 'host' && room.game && room.game.phase !== 'over' && name === 'end-game') {
+    prompt = {kind:'end-game'}
+    render()
+    board.querySelector<HTMLButtonElement>('[aria-label="End game"] footer [data-action="cancel"]')?.focus()
+    return
+  } else if (room?.role === 'host' && name === 'confirm-end-game' && prompt?.kind === 'end-game') {
+    prompt = null
+    void transact(() => host('/api/host/end',{code:room.code}))
+    return
+  } else if (room?.manager && name === 'management') management = !management
+  else if (name === 'close-management') management = false
+  else if (room && canManage(room) && name?.startsWith('kick:')) {
+    const seat = room.seats.find(seat => seat.id === Number(name.slice(5)))
+    if (seat) prompt = {kind:'kick',seat:seat.id,name:seat.name,week:room.game?.week ?? 0}
+  } else if (name === 'confirm-kick' && canManage(room) && prompt?.kind === 'kick') {
+    const {seat,week} = prompt
+    prompt = null
+    void transact(() => host('/api/host/kick',{seat,week}))
+    return
+  } else if (name?.startsWith('approve:') && canManage(room)) {
+    void transact(() => host('/api/host/approve',{requestId:name.slice(8)}))
+    return
+  } else if (name === 'cancel') {
+    if (prompt) travelFocus.cancel()
+    prompt = null
+  }
+  else if (player && name === 'recap') recap = true
+  else if (player && name === 'settings') settings = true
+  else if (player && name === 'phone-stats' && phone && canPlay(room)) {
+    statsPanel = true
+    render()
+    board.querySelector<HTMLButtonElement>('.phone-content [data-action="close-phone"]')?.focus()
+    return
+  }
+  else if (player && name === 'housing' && canPlay(room)) {
+    housingPanel = true
+    arrearsInput = ''
+    housingResult = ''
+  }
+  else if (name === 'close-phone') {
+    if (recap) recap = false
+    else if (settings) settings = false
+    else if (housingPanel) housingPanel = false
+    else if (transportPanel) transportPanel = false
+    else if (statsPanel) {
+      backFromStats()
+      return
+    }
+    else phone = false
+  } else if (player && room?.game && canPlay(room) && !management) {
+    if (button.dataset.camera && !phone) {
+      changeCamera(button.dataset.camera)
+      return
+    }
+    const careerPlanTrip = name === 'go-to-university' && hiringChannel && player.career.planTarget?.id === hiringDraft.selection
+    const phoneTrip = name === 'phone-workplace' && statsPanel && go === workplace(player)
+    if (go && !prompt && (!phone || careerPlanTrip || phoneTrip)) {
+      if (busy) return
+      const blocked = go !== player.location && room.game.town.protest?.venue === go
+        ? travelDestinationBlock(room.game.town,go) : undefined
+      if (blocked) {
+        notice = blocked
+        render()
+        return
+      }
+      if (go !== player.location && venue.pane && player.settleOnVenueExit) {
+        void closeVenue()
+        return
+      }
+      if (go === 'uni' && name === 'go-to-university' && player.career.plan) {
+        universityView.update(controllerSeatScope(room),{category:'career-plan'})
+      }
+      const trip = player.trip
+      if (trip) {
+        if (trip.hold || trip.destination === go) return
+        void transact(async () => {
+          await playerAction({type:'redirectTravel',destination:go,tripId:trip.id,routeRevision:tripRevision(trip)})
+        })
+        return
+      }
+      if (player.location === go) {
+        if (venue.pane === go && !careerPlanTrip && !phoneTrip) return
+        if (careerPlanTrip || phoneTrip) {
+          hiringChannel = null
+          phone = false
+          statsPanel = false
+        }
+        showVenue(go,false)
+      }
+      else {
+        const trip = reviewedTrip(player,room.game.town,go,selectedTravelMode(player,transport))
+        if (shouldReviewTravel(presentation.preferences.confirmTravelDestination,Boolean(button.dataset.quick),trip)) {
+          prompt = {kind:'travel',destination:go}
+        } else if (trip.quote?.affordable) {
+          startTrip(trip.quote)
+          return
+        } else notice = trip.quote ? `You need ${money(trip.quote.fare)} for the fare.`
+          : player.minutes ? 'No route is available.' : 'No time left this week.'
+      }
+    } else if ((item || owned) && !prompt && !phone) {
+      if (venue.pane && isRetailSubview(venue.pane,venue.category,bankOpen)) {
+        clearRetailInspection(venue.retail)
+      }
+      venue.selection = button.matches('.retail-item-title,.workplace-role-title') && venue.selection === item ? null : item ?? owned ?? null
+      venue.result = ''
+      venue.resultArt = ''
+    } else if (name === 'phone' && !prompt) phone = true
+    else if (name === 'open-hiring' && !prompt && !player.trip) {
+      const channel = button.dataset.hiringChannel
+      if ((channel !== 'computer' && channel !== 'phone') || !player.hiring.access[channel]) return
+      travelFocus.openNestedPanel('hiring',button)
+      hiringChannel = channel
+      hiringDraft = newHiringDraft()
+      hiringResult = ''
+    } else if (name === 'close-hiring' && !prompt) hiringChannel = null
+    else if ((name === 'hiring-jobs' || name === 'hiring-applications') && hiringChannel && !prompt) {
+      hiringDraft.tab = name === 'hiring-jobs' ? 'jobs' : 'applications'
+      hiringDraft.selection = null
+      hiringResult = ''
+      const list = board.querySelector('.hiring-catalog')
+      if (list) list.scrollTop = 0
+    } else if (button.dataset.hiringJob && hiringChannel && !prompt) {
+      hiringDraft.selection = button.dataset.hiringJob
+      hiringResult = ''
+    } else if (name === 'save-career-plan' && hiringChannel && hiringDraft.selection && !prompt && !busy) {
+      const {selection:job} = hiringDraft
+      const channel = hiringChannel
+      void transact(async () => {
+        const receipt = await playerAction({type:'careerPlan',job,channel,quoteVersion:player.version})
+        hiringResult = receipt.message
+        universityView.update(controllerSeatScope(room),{category:'career-plan'})
+      })
+      return
+    } else if ((name === 'file-online-job' || name === 'review-job-offer') && hiringChannel && !prompt && !busy) {
+      const review = reviewOnlineHiring(player,hiringDraft.selection,hiringChannel,name === 'review-job-offer')
+      if (review) prompt = {kind:'hiring',review}
+    } else if (name === 'watch-job' && !prompt && !busy) {
+      const job = hiringChannel ? hiringDraft.selection : button.dataset.watchJob
+      if (!job || !player.hiring.access.watch) return
+      void transact(async () => {
+        const receipt = await playerAction({type:'watchJob',job,enabled:!player.hiring.watched.includes(job),quoteVersion:player.version})
+        if (hiringChannel) hiringResult = receipt.message
+        else venue.result = receipt.message
+      })
+      return
+    } else if (name === 'confirm-hiring' && prompt?.kind === 'hiring' && !busy) {
+      const {review} = prompt
+      prompt = null
+      void transact(async () => {
+        const receipt = await playerAction(review.command)
+        hiringResult = receipt.message
+        sound.actionCue(receipt,player.minutes,receipt.hired ? 'gotjob' : undefined)
+      })
+      return
+    }
+    else if (name === 'travel-phone' && !prompt && !player.trip) {
+      transportPanel = true
+      transportResult = ''
+      render()
+      board.querySelector<HTMLSelectElement>('select[name="phone-travel-mode"]')?.focus({preventScroll:true})
+      return
+    } else if (name === 'review-scooter' && transportPanel && !prompt) {
+      const review = reviewTransport(player)
+      if (review) prompt = {kind:'transport',review}
+    } else if (name === 'confirm-transport' && prompt?.kind === 'transport' && !busy) {
+      const {review} = prompt
+      prompt = null
+      void transact(async () => {
+        const receipt = await playerAction(review.command)
+        transportResult = receipt.message
+        transport = undefined
+        sound.actionCue(receipt,player.minutes,'buy')
+      })
+      return
+    }
+    else if (name === 'recenter') {
+      changeCamera(locationById.get(player.location)?.district ?? 'city')
+      return
+    }
+    else if (name === 'open-delivery' && !prompt && !player.trip && isDeliveryPage(nextDeliveryPage)) {
+      if (!deliveryPage) travelFocus.openNestedPanel('delivery',button)
+      deliveryPage = nextDeliveryPage
+      deliveryDraft = newDeliveryDraft()
+      deliveryResult = ''
+    } else if (name === 'close-delivery' && !prompt) deliveryPage = null
+    else if (deliveryPicker && deliveryPage && !prompt) {
+      deliveryDraft.selection = deliveryPicker
+      deliveryResult = ''
+    } else if (isDeliveryPurchase(name) && !prompt && !player.trip) {
+      const review = deliveryReview(player,name,deliveryItem ?? phoneService,deliveryDraft,deliveryPage,presentation.preferences.showStatInfo)
+      if (review) prompt = {kind:'delivery',review}
+    } else if ((name === 'confirm-redirect' || name === 'cancel-redirect') && player.trip?.hold) {
+      const command = redirectCommand(player.trip,name === 'confirm-redirect' ? 'confirmRedirect' : 'cancelRedirect')!
+      if (name === 'cancel-redirect') travelFocus.cancel()
+      void transact(async () => { await playerAction(command) })
+      return
+    } else if (!busy && !prompt && !phone && !deliveryPage && !player.trip &&
+        ((name === 'play-film' && venue.pane === 'cinema') ||
+         (name === 'book-treatment' && venue.pane === 'hospital' && venue.feedback?.kind !== 'consultation') ||
+         (name === 'play-casino' && venue.pane === 'casino' && !casinoStageRevealing(venue.casinoResult,presentation.reducedMotion)))) {
+      const option = name === 'book-treatment' ? button.dataset.treatment : name === 'play-film' ? button.dataset.film : venue.selection
+      const review = serviceReview(player,venue.pane,option ?? null,venue.serviceStake ?? '10.00')
+      if (!review) return
+      if (name === 'play-casino') clearGreeting()
+      void transact(async () => {
+        if (name === 'play-casino') {
+          venue.casinoPendingCash = player.cash
+          venue.casinoResult = undefined
+          venue.result = ''
+          render()
+        }
+        const receipt = await playerAction(review.command).finally(()=>{ venue.casinoPendingCash = undefined })
+        venue.result = serviceReceipt(receipt,review)
+        venue.buffetReport = buffetReport(receipt)
+        venue.resultArt = ''
+        if (review.command.type === 'casinoWager') {
+          const stage = casinoStageResult(receipt,review.command.game,player.cash)
+          venue.casinoResult = stage
+          if (stage && casinoStageRevealing(stage,presentation.reducedMotion)) {
+            window.setTimeout(()=>{ if (venue.casinoResult === stage) render() },Math.max(0,stage.revealUntil-Date.now()))
+          }
+        }
+        if (review.command.type === 'medicalVisit' && venue.pane === 'hospital') {
+          venue.selection = review.command.treatment
+          clearGreeting()
+          venue.feedback = consultationFeedback(review.command.treatment,receipt)
+        }
+        if (receipt.ok && review.command.type === 'watchFilm' && venue.pane === 'cinema') {
+          clearRetailInspection(venue.retail)
+          venue.selection = review.command.poster
+          say(purchaseQuip(),'purchase')
+        }
+        sound.actionCue(receipt,player.minutes,
+          review.command.type === 'watchFilm' || review.command.type === 'medicalVisit' ? 'buy' : undefined)
+      })
+      return
+    } else if (serviceOption && !prompt && !phone && !busy && venue.feedback?.kind !== 'consultation') {
+      if (venue.pane === 'cinema') clearRetailInspection(venue.retail)
+      venue.selection = serviceOption
+      venue.result = ''
+      venue.resultArt = ''
+      venue.casinoResult = undefined
+      clearGreeting()
+    } else if (name === 'casino-max' && venue.pane === 'casino' && !prompt && !phone && !busy) {
+      venue.serviceStake = (player.cash/100).toFixed(2)
+      rememberSeatStake(venue.serviceStake)
+    } else if (name === 'confirm-delivery' && prompt?.kind === 'delivery') {
+      if (busy) return
+      const {review} = prompt
+      prompt = null
+      void transact(async () => {
+        const receipt = await playerAction(review.command)
+        const message = caffeineReceipt(deliveryReceipt(receipt,review.command),player.retail.caffeine,
+          snapshot?.player?.retail.caffeine,presentation.preferences.showActionTimes || presentation.preferences.showComprehensiveInfo)
+        if (review.command.type === 'activatePhone') {
+          venue.result = message
+          venue.selection = 'phone-active'
+        }
+        else deliveryResult = message
+        travelFocus.commitReceipt(review.command.type === 'activatePhone' ? '.venue .result' : '.delivery-panel .purchase',message)
+        if (review.command.type !== 'cancelFood') sound.actionCue(receipt,player.minutes,'buy')
+      })
+      return
+    }
+    else if ((name === 'schedule-lease' || name === 'prepay-rent' || name === 'remote-prepay-rent' || name === 'pay-arrears') && !prompt && !player.trip) {
+      const remote = name === 'remote-prepay-rent'
+      const type = name === 'schedule-lease' ? 'scheduleLease' : name === 'pay-arrears' ? 'payRentArrears' : 'prepayRent'
+      const review = housingReview(player,type,arrearsInput,remote)
+      if (typeof review === 'string') {
+        if (type === 'payRentArrears' || remote) housingResult = review
+        else venue.purchase = review
+      } else if (review.type === 'scheduleLease') {
+        if (venue.pane !== review.quote.home || busy) return
+        const currentVenue = venue
+        void transact(async () => {
+          const receipt = await playerAction(housingCommand(review))
+          if (venue !== currentVenue) return
+          venue.purchase = receipt.message
+          travelFocus.commitReceipt('.venue .purchase',receipt.message)
+        })
+        return
+      } else prompt = {kind:'housing',review}
+    } else if (name === 'confirm-housing' && prompt?.kind === 'housing') {
+      if (busy) return
+      const {review} = prompt
+      prompt = null
+      void transact(async () => {
+        const receipt = await playerAction(housingCommand(review))
+        if (review.type === 'payRentArrears' || (review.type === 'prepayRent' && review.remote)) {
+          housingResult = receipt.message
+          arrearsInput = ''
+        } else venue.purchase = receipt.message
+      })
+      return
+    } else if (name === 'confirm-learning' && prompt?.kind === 'learning') {
+      if (busy) return
+      const {review} = prompt
+      prompt = null
+      void transact(async () => {
+        const receipt = await playerAction(learningCommand(review))
+        venue.result = receipt.message
+        sound.actionCue(receipt,player.minutes)
+      })
+      return
+    } else if (name === 'confirm-bank' && prompt?.kind === 'bank') {
+      if (busy) return
+      const {review} = prompt
+      prompt = null
+      void transact(async () => {
+        const receipt = await playerAction(review.command)
+        venue.purchase = receipt.message
+        venue.result = ''
+        travelFocus.commitReceipt('.venue .purchase',receipt.message)
+        if (review.command.type === 'depositSavings' || review.command.type === 'withdrawSavings') bankDraft.amount = ''
+      })
+      return
+    } else if (name === 'confirm-pawn' && prompt?.kind === 'pawn') {
+      if (busy) return
+      const {review} = prompt
+      prompt = null
+      void commitPawn(review,player)
+      return
+    } else if (name === 'pawn-tab' && !prompt && !phone) {
+      venue.category = pawnTab ?? null
+      venue.selection = null
+      pawnPreview = null
+      venue.pawnDraft = undefined
+      venue.result = ''
+    } else if (name === 'pawn-direct' && venue.pane === 'pawn' && !prompt && !phone && !busy) {
+      const review = pawnReview(player,venue.category,button.dataset.pawnOffer ?? null)
+      if (review && (review.command.type === 'buyPawn' || review.command.type === 'redeemPawn')) {
+        venue.selection = null
+        void commitPawn(review,player)
+      }
+      return
+    } else if (pawnKey && !prompt && !phone) {
+      venue.selection = venue.selection === pawnKey ? null : pawnKey
+      pawnPreview = null
+      venue.pawnDraft = undefined
+      venue.result = ''
+      clearGreeting()
+    } else if (name === 'pawn-action' && venue.pane === 'pawn' && !prompt && !phone && !busy) {
+      const key = button.dataset.pawnOffer ?? null
+      const review = pawnReview(player,venue.category,key)
+      if (!review || (review.command.type !== 'pawnAppliance' && review.command.type !== 'sellAppliance')) return
+      venue.pawnDraft = review
+      venue.selection = key
+      pawnPreview = null
+      venue.result = ''
+      clearGreeting()
+      render()
+      board.querySelector<HTMLButtonElement>('[data-action="confirm-pawn-inline"]')?.focus({preventScroll:true})
+      return
+    } else if (name === 'cancel-pawn-inline' && venue.pawnDraft && !prompt && !phone) {
+      const key = venue.selection
+      venue.selection = null
+      venue.pawnDraft = undefined
+      render()
+      focusPawnTitle(board,key)
+      return
+    } else if (name === 'confirm-pawn-inline' && venue.pawnDraft && !prompt && !phone && !busy) {
+      const review = venue.pawnDraft
+      venue.selection = null
+      venue.pawnDraft = undefined
+      void commitPawn(review,player)
+      return
+    } else if (repair && !prompt && !phone) {
+      const copy = player.food.appliances.find(entry => entry.id === Number(repair))
+      const review = copy && repairReview(player,copy)
+      if (review) prompt = {kind:'pawn',review}
+    } else if (name === 'close-home-inspector' && !prompt && !phone && venue.homeScene?.inspector) {
+      const opener = venue.homeScene.inspector === 'rent' ? 'show-rent-info' : 'show-lease-info'
+      venue.homeScene = undefined
+      render()
+      board.querySelector<HTMLButtonElement>(`[data-action="${opener}"]`)?.focus({preventScroll:true})
+      return
+    } else if ((name === 'show-rent-info' || name === 'show-lease-info') && !prompt && !phone && (venue.pane === 'slum' || venue.pane === 'gated')) {
+      if ((name === 'show-rent-info') !== (player.home === venue.pane)) return
+      venue.homeScene = {inspector:name === 'show-rent-info' ? 'rent' : 'lease'}
+      venue.homeComputerOpen = bankOpen = false
+      venue.result = venue.resultArt = ''
+      render()
+      board.querySelector<HTMLButtonElement>('.home-inspector-header .close')?.focus({preventScroll:true})
+      return
+    } else if (name === 'open-computer' && !prompt && !phone && homeComputer(player,venue.pane)) {
+      venue.homeScene = undefined
+      venue.result = venue.resultArt = ''
+      venue.homeComputerOpen = true
+    } else if (name === 'close-computer' && !prompt && venue.homeComputerOpen) {
+      venue.homeComputerOpen = false
+      bankOpen = false
+    } else if (name === 'bank-ticker-toggle' && !prompt && !phone) {
+      bankTickerPaused = !bankTickerPaused
+      setBankTickerPaused(board,bankTickerPaused)
+      return
+    } else if ((name === 'open-bank' || name === 'close-bank' || name === 'bank-tab') && !prompt && !phone) {
+      if (venue.pane === 'library') {
+        clearRetailInspection(venue.retail)
+        venue.resultArt = ''
+        venue.preview = 0
+      }
+      bankOpen = name !== 'close-bank'
+      venue.category = name === 'close-bank' && venue.pane === 'library' ? venueCategories(venue.pane,player)[0] ?? null : bankTab ?? null
+      venue.selection = null
+      venue.result = ''
+      if (name === 'close-bank' && !venue.homeComputerOpen) venue.purchase = ''
+    } else if (stock && !prompt && !phone) {
+      venue.selection = stock
+      bankDraft.shares = '1'
+      venue.result = ''
+      clearGreeting()
+    } else if (isBankActionType(bankAction) && !prompt && !phone) {
+      const review = bankReview(player,bankAction,venue.selection,bankDraft,bankFull === 'true')
+      if (typeof review === 'string') venue.result = review
+      else prompt = {kind:'bank',review}
+    } else if (venue.pane === 'news' && button.dataset.newsAction && !prompt && !phone) {
+      venue.selection = venue.selection === button.dataset.newsAction ? null : button.dataset.newsAction
+      venue.newsResult = undefined
+      venue.result = ''
+      venue.resultArt = ''
+      clearGreeting()
+    } else if (venue.pane === 'news' && name === 'submit-news' && !prompt && !phone && !busy) {
+      const type = button.dataset.newsSubmit
+      const response = newsRivalResponse(player,type,venue.newsTarget)
+      if (response) showNewsOutcome(response)
+      else {
+        const command = newsSubmission(player,type,venue.newsTarget)
+        if (!command) return
+        const desk = venue
+        void transact(async () => {
+          const receipt = await playerAction(command)
+          const current = snapshot?.player
+          if (venue !== desk || !canPlay(snapshot) || current?.id !== player.id) return
+          showNewsOutcome(newsResult(command.type,receipt,player.minutes - current.minutes))
+          sound.actionCue(receipt,player.minutes)
+        })
+        return
+      }
+    } else if (name === 'club-tab' && !prompt && !phone) {
+      venue.category = button.dataset.clubTab ?? null
+      venue.selection = null
+      venue.result = ''
+    } else if (button.dataset.clubRole && !prompt && !phone) {
+      venue.selection = button.dataset.clubRole
+      clearGreeting()
+    } else if (name === 'club-action' && venue.pane === 'bare' && !prompt && !phone && !busy && isClubRequest(button.dataset.clubAction)) {
+      const command = clubCommand(player,button.dataset.clubAction)
+      if (!command) return
+      const currentVenue = venue
+      void transact(async () => {
+        const receipt = await playerAction(command)
+        if (venue !== currentVenue) return
+        venue.result = receipt.message
+        if (receipt.ok && command.type === 'relaxAtClub') venue.stageFlourishedAt = Date.now()
+        sound.actionCue(receipt,player.minutes,command.type === 'workClub' ? 'work' : command.type === 'relaxAtClub' ? 'relax' : undefined)
+      })
+      return
+    } else if ((name === 'save-career-plan' || name === 'clear-career-plan') && !prompt && !phone && !busy) {
+      const job = name === 'clear-career-plan' ? null : button.dataset.planJob
+      if (job === undefined) return
+      void transact(async () => {
+        const receipt = await playerAction({type:'careerPlan',job,quoteVersion:player.version})
+        venue.result = receipt.message
+        universityView.update(controllerSeatScope(room),{category:job === null ? defaultUniversityCategory : 'career-plan'})
+        if (job === null) {
+          venue.category = defaultUniversityCategory
+          venue.selection = null
+        }
+      })
+      return
+    } else if (name === 'education-tree' && venue.pane === 'uni' && !prompt && !phone) {
+      const key = controllerSeatScope(room)
+      universityView.update(key,{showTree:!universityView.read(key).showTree})
+    } else if (name === 'office-business' && venue.pane === 'employment' && !prompt && !phone) {
+      venue.officeBusiness = button.dataset.officeBusiness ?? 'all'
+      venue.officeEmployer = ''
+      clearOfficeInspection()
+    } else if (name === 'close-office-details' && venue.pane === 'employment' && !prompt && !phone) {
+      const previous = venue.selection
+      venue.selection = null
+      venue.result = ''
+      dismissVenueFeedback()
+      render()
+      focusOfficeJob(board,previous)
+      return
+    } else if (name === 'career-category' && !prompt && !phone) {
+      const nextCategory = button.dataset.category ?? null
+      if (venue.pane === 'employment' && (venue.category ?? 'all') === nextCategory) return
+      venue.category = nextCategory
+      if (venue.pane === 'employment') clearOfficeInspection()
+      else {
+        if (venue.pane === 'uni') universityView.update(controllerSeatScope(room),{category:venue.category})
+        venue.selection = null
+        venue.result = ''
+        const catalog = board.querySelector('.career-catalog')
+        if (catalog) catalog.scrollTop = 0
+      }
+    } else if ((course || job) && !prompt && !phone) {
+      venue.selection = job && job === venue.selection ? null : course ?? job ?? null
+      venue.result = ''
+      venue.feedback = undefined
+      clearGreeting()
+      if (course && button.hasAttribute('data-course-prerequisite')) {
+        venue.category = courseInspectionCategory(player,venue.category,course)
+        universityView.update(controllerSeatScope(room),{category:venue.category})
+        render()
+        focusInspectedCourse(board,course)
+        return
+      }
+    } else if (application && venue.pane === 'employment' && !prompt && !phone && !busy) {
+      const command = officeApplication(player,application)
+      if (!command) return
+      venue.selection = application
+      venue.result = ''
+      dismissVenueFeedback()
+      void transact(async () => {
+        const receipt = await playerAction(command)
+        if (venue.pane === 'employment') {
+          venue.result = receipt.message
+          venue.feedback = applicationFeedback(application,receipt)
+        }
+        sound.actionCue(receipt,player.minutes,receipt.hired ? 'gotjob' : 'nojob')
+      })
+      return
+    } else if (study && !prompt && !phone) {
+      if (!button.hasAttribute('data-study-prerequisite')) venue.selection = study
+      const review = reviewStudy(player,study)
+      if (review) prompt = {kind:'learning',review}
+    }
+    else if (name === 'dismiss-greeting') dismissVenueFeedback()
+    else if (name === 'dismiss-news-inspector' && venue.pane === 'news' && !prompt && !phone) {
+      const origin = venue.newsResult?.type ?? venue.selection
+      venue.selection = null
+      venue.newsResult = undefined
+      render()
+      focusNewsAction(board,origin)
+      return
+    }
+    else if (name === 'dismiss-retail-details') {
+      const origin = venue.selection
+      venue.selection = null
+      venue.retail.revision++
+      render()
+      if (venue.belongings && origin) board.querySelector<HTMLElement>(`[data-owned="${CSS.escape(origin)}"]`)?.focus({preventScroll:true})
+      else focusRetailRow(board,origin)
+      return
+    }
+    else if (name === 'dismiss-retail-error') venue.retail.error = ''
+    else if (name === 'dismiss-result') {
+      const origin = venue.retail.outcome?.kind
+      venue.retail.outcome = undefined
+      venue.result = ''
+      venue.resultArt = ''
+      venue.homeScene = undefined
+      if (origin) {
+        render()
+        focusRetailAction(board,origin)
+        return
+      }
+    } else if (name === 'belongings' && player.location === player.home) {
+      venue.belongings = true
+      venue.category = belongingsCategories.find(name=>name===button.dataset.belongingsCategory) ?? 'All'
+      venue.homeScene = undefined
+      venue.selection = null
+      venue.result = ''
+    } else if (name === 'back-apartment') {
+      venue.belongings = false
+      venue.selection = null
+      venue.result = ''
+    } else if (name?.startsWith('belongings-category-')) {
+      venue.category = belongingsCategories[Number(name.slice('belongings-category-'.length))]
+      venue.selection = null
+      venue.result = ''
+    } else if (name === 'eat-stock' || name === 'discard-stock') {
+      void transact(async () => {
+        const receipt = await playerAction({type:name === 'eat-stock' ? 'eatStock' : 'discardStock',entry:Number(button.dataset.entry)})
+        venue.result = receipt.message
+        venue.resultArt = ''
+        venue.homeScene = undefined
+      })
+      return
+    } else if (name === 'use-gear' || name === 'choose-costume') {
+      const item = button.dataset.gear ?? button.dataset.costume
+      if (!item || !venue.belongings || busy || prompt) return
+      void transact(async () => {
+        const receipt = await playerAction({type:name === 'use-gear' ? 'useGear' : 'chooseCostume',item,quoteVersion:player.version})
+        venue.result = receipt.message
+        if (name === 'use-gear') sound.actionCue(receipt,player.minutes)
+      })
+      return
+    } else if (name?.startsWith('category-') && venue.pane && !prompt && !phone) {
+      const next = venueCategories(venue.pane,player)[Number(name.slice(9))]
+      if (!next || next === venue.category) return
+      const shared = isRetailSubview(venue.pane,venue.category,bankOpen) && isRetailSubview(venue.pane,next,bankOpen)
+      const transition = retailCategoryChange(player,venue.category,next,venue.selection,venue.preview)
+      venue.category = next
+      venue.selection = shared ? transition.selection : null
+      venue.preview = shared && venue.pane !== 'cinema' ? transition.preview : 0
+      clearRetailInspection(venue.retail,shared)
+      venue.result = ''
+      if (!venue.retail.outcome) venue.resultArt = ''
+      const catalog = board.querySelector('.retail-items')
+      if (catalog) catalog.scrollTop = 0
+    } else if (chooseItem && venue.pane && !prompt && !phone && !busy) {
+      const review = reviewPurchase(player,chooseItem)
+      if (review?.item.packs?.length || review?.item.quantities?.length) prompt = review
+    } else if (retailItem && venue.pane && !prompt && !phone && !busy) {
+      const command = retailPurchase(player,retailItem,Boolean(storeItem))
+      if (command) buyRetail(command,player)
+      return
+    } else if (name === 'confirm-buy' && prompt?.kind === 'buy') {
+      if (busy) return
+      const command = purchaseCommand(prompt)
+      prompt = null
+      buyRetail(command,player)
+      return
+    } else if (name === 'confirm-travel' && prompt?.kind === 'travel') {
+      const {quote} = reviewedTrip(player,room.game.town,prompt.destination,selectedTravelMode(player,transport))
+      startTrip(quote)
+      return
+    } else if (name === 'interrupt' && player.trip) {
+      if (busy || player.trip.hold) return
+      const tripId = player.trip.id
+      const routeRevision = tripRevision(player.trip)
+      interruptedTrip = tripId
+      void transact(async () => {
+        const receipt = await playerAction({type:'interruptTravel',tripId,routeRevision})
+        if (receipt.arrived && snapshot?.player?.phase === 'playing') showVenue(receipt.arrived)
+      })
+      return
+    } else if (name === 'close-venue') {
+      if (!prompt && !phone && !player.trip) void closeVenue()
+      return
+    } else if (name === 'end' || name === 'work' || name === 'work-for-week' || name === 'garbage' || name === 'relax' || name === 'relax-for-week') {
+      if (busy || prompt || phone || player.trip) return
+      const type = name === 'end' ? 'endWeek'
+        : name === 'work-for-week' ? 'workForWeek' : name === 'relax-for-week' ? 'relaxForWeek' : name
+      const visit = venue
+      const revision = venue.retail.revision
+      const retailAction = venue.pane && isRetailSubview(venue.pane,venue.category,bankOpen) &&
+        (name === 'work' || name === 'work-for-week' || name === 'garbage') ? name : undefined
+      void transact(async () => {
+        const receipt = await playerAction({type})
+        if (venue !== visit) return
+        if (type === 'endWeek') {
+          clearGreeting()
+          venue = emptyVenue()
+        } else {
+          const cue = type === 'work' || type === 'workForWeek' ? 'work'
+            : type === 'relax' || type === 'relaxForWeek' ? 'relax' : 'eatgarbage'
+          sound.actionCue(receipt,player.minutes,cue)
+          if (retailAction && venue.retail.revision === revision) {
+            venue.retail.revision++
+            venue.selection = null
+            venue.result = ''
+            venue.resultArt = type === 'garbage' ? 'garbage-can' : ''
+            venue.retail.error = ''
+            venue.retail.outcome = retailResult(retailAction,receipt,player.minutes - (snapshot?.player?.minutes ?? player.minutes))
+          } else if (!retailAction) {
+            if (venue.pane === 'news') {
+              venue.selection = null
+              venue.newsResult = undefined
+              clearGreeting()
+            }
+            venue.result = receipt.message
+            venue.resultArt = type === 'garbage' ? 'garbage-can' : ''
+            if (venue.pane === 'slum' || venue.pane === 'gated' || venue.pane === 'west-park' || venue.pane === 'river-park') {
+              venue.homeScene = receipt.ok ? homeActionResult(type,player,snapshot?.player ?? undefined) : undefined
+              venue.homeComputerOpen = false
+            }
+          }
+        }
+      })
+      return
+    }
+  } else return
+  if (!priorReview && prompt) travelFocus.open(button)
+  render()
+})
+
+function backFromStats() {
+  statsPanel = false
+  render()
+  board.querySelector<HTMLButtonElement>('.phone [data-action="phone-stats"]')?.focus()
+}
+
+document.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || event.repeat || snapshot?.player?.startPending) return
+  if (event.target instanceof Element && event.target !== document.body && !board.contains(event.target)) return
+  if (newspaper) newspaper = undefined
+  else if (prompt) {
+    event.preventDefault()
+    travelFocus.cancel()
+    prompt = null
+  }
+  else if (snapshot?.player?.trip?.hold) {
+    event.preventDefault()
+    travelFocus.cancel()
+    const command = redirectCommand(snapshot.player.trip,'cancelRedirect')!
+    void transact(async () => { await playerAction(command) })
+    return
+  }
+  else if (deliveryPage) deliveryPage = null
+  else if (hiringChannel) hiringChannel = null
+  else if (!phone && bankOpen && (venue.homeComputerOpen || venue.pane === 'library')) {
+    bankOpen = false
+    if (venue.pane === 'library') {
+      venue.category = venueCategories(venue.pane,snapshot?.player)[0] ?? null
+      venue.selection = null
+    }
+  }
+  else if (!phone && venue.homeComputerOpen) venue.homeComputerOpen = false
+  else if (management) management = false
+  else if (recap) recap = false
+  else if (settings) settings = false
+  else if (housingPanel) housingPanel = false
+  else if (transportPanel) transportPanel = false
+  else if (statsPanel) {
+    event.preventDefault()
+    backFromStats()
+    return
+  }
+  else if (phone) phone = false
+  else if (venue.pane && board.querySelector<HTMLButtonElement>('.home-inspector-header .close')) {
+    event.preventDefault()
+    board.querySelector<HTMLButtonElement>('.home-inspector-header .close')?.click()
+    return
+  }
+  else if (venue.feedback || venue.greeting) dismissVenueFeedback()
+  else if (venue.pane && canPlay(snapshot) && !busy) {
+    event.preventDefault()
+    const newsClose = board.querySelector<HTMLButtonElement>('.venue .press-desk-inspector [data-action="dismiss-news-inspector"]')
+    if (newsClose?.getClientRects().length) {
+      newsClose.click()
+      return
+    }
+    const retailClose = board.querySelector<HTMLButtonElement>('.venue :is([data-action="dismiss-retail-details"],[data-action="dismiss-retail-error"],.retail-action-result [data-action="dismiss-result"])')
+    if (retailClose?.getClientRects().length) {
+      retailClose.click()
+      return
+    }
+    const inspector = board.querySelector<HTMLElement>('.venue .right-rail :is(.retail-inspector,.office-job-details,.workplace-role-inspector,.pawn-details)')
+    if (inspector?.getClientRects().length) {
+      const opener = venueCatalogRow(board.querySelector(`.venue button[aria-controls="${CSS.escape(inspector.id)}"][aria-expanded="true"]`))
+      venue.selection = null
+      if (venue.pane === 'pawn') venue.pawnDraft = undefined
+      render()
+      if (opener) board.querySelector<HTMLButtonElement>(`.venue ${opener}`)?.focus({preventScroll:true})
+      return
+    }
+    void closeVenue()
+    return
+  }
+  else return
+  render()
+})
+
+window.setInterval(() => {
+  if (presentation.reducedMotion || !venue.pane || venue.selection || prompt || phone || deliveryPage || venue.resultArt ||
+      venue.retail.purchasedPreview || venue.retail.outcome) return
+  if (venue.belongings) {
+    rotateBelongingsPreview(board)
+    return
+  }
+  const player = snapshot?.player
+  if (venue.pane === 'cinema') {
+    if (!player || cinemaProgram(player,venue.category,null,venue.preview).count < 2) return
+    venue.preview++
+    render()
+    return
+  }
+  const group = player ? retailOffers(player,venue.category) : []
+  const image = board.querySelector<HTMLImageElement>('.item-art')
+  if (!image || group.length < 2) return
+  const offer = group[++venue.preview % group.length]
+  image.src = retailOfferImage(offer,venue.pane)
+  image.alt = offer.item.name
+},2400)
+
+presentation.watch(refreshPresentation)
+window.addEventListener('resize',()=>sizeHostSetup())
+render()
+if (!menuRequested) {
+  void request<Reply>('/api/session').then(reply => {
+    if (reply.snapshot) {
+      const room = reply.snapshot
+      update(room)
+      connect()
+      if (returningFromTV && room.role === 'host') {
+        void request<{hostControls:boolean;snapshot:{code:string}}>('/api/display').then(display=>{
+          if (display.hostControls && display.snapshot.code === snapshot?.code && snapshot.role === 'host') {
+            tvRoom = snapshot.code
+            render()
+          }
+        }).catch(()=>undefined)
+      }
+    }
+  }).catch(() => {
+    void request<Reply>('/api/recovery').then(reply => {
+      if (reply.snapshot) {
+        update(reply.snapshot)
+        connect()
+      } else if (reply.pending) {
+        approval = true
+        render()
+        followApproval()
+      }
+    }).catch(() => undefined)
+  })
+}
