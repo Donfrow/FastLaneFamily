@@ -255,7 +255,7 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     await btn(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
     for (const [page, name] of [[owner, first], [guest, second]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

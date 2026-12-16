@@ -8,17 +8,33 @@ iptables -w -P INPUT DROP
 iptables -w -P FORWARD DROP
 
 iptables -w -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-iptables -w -A OUTPUT -p tcp -d 172.30.252.2 --dport 8443 -j ACCEPT
-
 run_unprivileged() {
-  exec setpriv --reuid 65532 --regid 65532 --clear-groups \
+  uid="$1"
+  shift
+  exec setpriv --reuid "$uid" --regid "$uid" --clear-groups \
     --bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs "$@"
 }
 
-if [ "${1:-}" = lan ]; then
-  iptables -w -A INPUT -i eth0 -p tcp --dport 8443 --syn -j ACCEPT
-  iptables -w -A OUTPUT -o eth0 -p tcp -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j ACCEPT
-  run_unprivileged socat TCP4-LISTEN:8443,reuseaddr,fork TCP4:172.30.252.2:8443
+if [ "${1:-}" != lan ]; then
+  for resolver in 1.1.1.1 1.0.0.1; do
+    iptables -w -A OUTPUT -p udp -d "$resolver" --dport 53 -j ACCEPT
+    iptables -w -A OUTPUT -p tcp -d "$resolver" --dport 53 -j ACCEPT
+  done
+fi
+
+if [ "${1:-}" = lan ] || [ "${1:-}" = public ]; then
+  if [ "$1" = lan ]; then
+    iptables -w -A INPUT -i eth0 -p tcp --dport 8443 --syn -j ACCEPT
+    iptables -w -A OUTPUT -o eth0 -p tcp -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j ACCEPT
+  else
+    iptables -w -A INPUT -i eth1 -s 172.30.252.3 -p tcp --dport 8443 --syn -j ACCEPT
+    iptables -w -A OUTPUT -o eth1 -d 172.30.252.3 -p tcp -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j ACCEPT
+  fi
+  iptables -w -A OUTPUT -o eth1 -p tcp -d 172.30.252.2 --dport 8443 -j ACCEPT
+  umask 077
+  cat /run/fastlane/leaf.crt /run/fastlane/leaf.key > /tmp/fastlane-lan.pem
+  chown 1000:1000 /tmp/fastlane-lan.pem
+  run_unprivileged 1000 node /app/run-ingress.mjs "$1"
 fi
 
 test "${1:-}" = tunnel
@@ -27,10 +43,7 @@ cp /run/fastlane/ca.crt /tmp/fastlanefamily-ca.crt
 chmod 0444 /tmp/fastlanefamily-ca.crt
 iptables -w -A INPUT -i lo -j ACCEPT
 iptables -w -A OUTPUT -o lo -j ACCEPT
-for resolver in 1.1.1.1 1.0.0.1; do
-  iptables -w -A OUTPUT -p udp -d "$resolver" --dport 53 -j ACCEPT
-  iptables -w -A OUTPUT -p tcp -d "$resolver" --dport 53 -j ACCEPT
-done
+iptables -w -A OUTPUT -p tcp -d 172.30.252.5 --dport 8443 -j ACCEPT
 
 # Cloudflare's global IPv4 tunnel endpoints, excluding optional services.
 for edge in \
@@ -43,5 +56,5 @@ do
 done
 
 # Permanently remove namespace administration from the running connector.
-run_unprivileged cloudflared tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 \
+run_unprivileged 65532 cloudflared tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 \
   run --token-file /run/tunnel-token/token

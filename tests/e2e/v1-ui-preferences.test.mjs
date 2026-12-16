@@ -363,7 +363,7 @@ async function session(page,path='/api/session') {
 }
 
 async function join(page,code,name) {
-  await page.goto('/lan');
+  await page.goto('/network');
   await page.getByLabel('Room code',{exact:true}).fill(code);
   await btn(page,'Find room').click();
   await page.getByLabel('Player name',{exact:true}).fill(name);
@@ -391,8 +391,11 @@ for (const mode of ['alternating','simultaneous']) test(`${mode} browsers keep l
     const host = first;
     const owner = simultaneous ? second : first;
     const peer = simultaneous ? third : second;
-    await host.goto('/');
-    await host.getByRole('link',{name:simultaneous ? 'Play at the same time' : 'Take turns on two browsers',exact:true}).click();
+    if (simultaneous) {
+      await host.goto('/');
+      await host.getByRole('link',{name:'Play at the same time',exact:true}).click();
+    }
+    else await host.goto('/network?menu=1&play=turns');
     if (simultaneous) await host.getByLabel('Player capacity').selectOption('2');
     else await host.getByLabel('Player name',{exact:true}).fill(names[0]);
     const created = host.waitForResponse(response=>new URL(response.url()).pathname==='/api/rooms');

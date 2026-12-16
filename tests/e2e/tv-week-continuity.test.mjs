@@ -78,7 +78,7 @@ test('TV mode keeps the screen awake while visible and releases it on exit',{
     await status.getByText('Keep-awake is active.',{exact:true}).waitFor();
     assert.deepEqual(await tv.evaluate(()=>[window.wakeTest.requests,window.wakeTest.releases]),[3,1]);
     await tv.getByRole('link',{name:'Exit TV display',exact:true}).click();
-    await tv.waitForURL('**/lan?from=tv');
+    await tv.waitForURL('**/network?from=tv');
     assert.equal(await tv.evaluate(()=>sessionStorage.getItem('wake-test-releases')),'2');
   } finally {
     await browser.close();
@@ -113,7 +113,7 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
     const {snapshot:{code}} = await created.json();
     assert.equal((await post(player,'/api/join',{code,name:'News Controller'})).status(),201);
     assert((await post(host,'/api/host/display',{code})).ok());
-    await Promise.all([host.goto('/lan'),tv.goto('/display'),player.goto('/lan')]);
+    await Promise.all([host.goto('/network'),tv.goto('/display'),player.goto('/network')]);
     await host.bringToFront();
     await button(host,'Start game').click();
     const endWeek = async week => {
@@ -198,13 +198,13 @@ test('the host can exit TV mode and approve a rejoin directly on the TV',{
     assert.equal((await player.request.post('/api/join',{headers,data:{code,name:'TV Returning Player'}})).status(),201);
     assert.ok((await tv.request.post('/api/host/display',{headers,data:{}})).ok());
     await viewer.context().addCookies((await hostContext.cookies()).filter(cookie=>cookie.name==='flf_display'));
-    await Promise.all([tv.goto('/display'),viewer.goto('/display'),player.goto('/lan')]);
+    await Promise.all([tv.goto('/display'),viewer.goto('/display'),player.goto('/network')]);
     assert.ok((await tv.request.post('/api/host/start',{headers,data:{}})).ok());
     await button(player,'End Week').waitFor();
     await viewer.getByText('Connected',{exact:true}).waitFor();
     await player.close();
     await tv.getByText('Disconnected',{exact:true}).waitFor({timeout:35_000});
-    await returning.goto('/lan?menu=1');
+    await returning.goto('/network?menu=1');
     await returning.getByLabel('Room code',{exact:true}).fill(code);
     await button(returning,'Find room').click();
     await button(returning,'Seat 1 · TV Returning Player').click();
@@ -258,7 +258,7 @@ test('only the host can end an active game from the TV, after confirmation',{
     const cookies = (await host.context().cookies()).filter(cookie=>cookie.name==='flf_display');
     await viewer.context().addCookies(cookies);
     const tv = await hostContext.newPage();
-    await Promise.all([host.goto('/lan'),player.goto('/lan'),tv.goto('/display'),viewer.goto('/display')]);
+    await Promise.all([host.goto('/network'),player.goto('/network'),tv.goto('/display'),viewer.goto('/display')]);
     await button(host,'Start game').click();
     await button(player,'End Week').waitFor();
     await button(host,'Minimize host info').click();
@@ -293,7 +293,7 @@ test('only the host can end an active game from the TV, after confirmation',{
     await host.reload();
     await reloaded;
     await button(host,'Play at the same time').waitFor();
-    await Promise.all([tv.waitForURL('**/lan'),tv.reload()]);
+    await Promise.all([tv.waitForURL('**/network'),tv.reload()]);
     await button(tv,'Play at the same time').waitFor();
     await button(host,'Play at the same time').click();
     const newRoom = host.waitForResponse(reply=>new URL(reply.url()).pathname === '/api/rooms');
@@ -325,10 +325,10 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       const targets = index===0 ? {money:1,comfort:1,education:1,career:1} : {money:100,comfort:100,education:100,career:100};
       const joined = await page.request.post('/api/join',{headers,data:{code,name:names[index],targets}});
       assert.equal(joined.status(),201);
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByText('Waiting for host to start',{exact:true}).waitFor();
     }
-    await host.goto('/lan');
+    await host.goto('/network');
     await button(host,'Enable TV display').click();
     const opened = host.context().waitForEvent('page');
     await host.getByRole('link',{name:'Open TV display',exact:true}).click();

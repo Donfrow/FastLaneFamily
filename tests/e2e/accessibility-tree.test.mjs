@@ -160,8 +160,7 @@ test('Chrome AX announces alternating LAN waiting and active turns without expos
   try {
     const inspectCreator = await examiner(creator, 'lan-creator', browser.version());
     const inspectJoiner = await examiner(joiner, 'lan-joiner', browser.version());
-    await creator.goto(new URL('/', lanEntry).href);
-    await creator.getByRole('link', { name: 'Take turns on two browsers' }).tap();
+    await creator.goto(new URL('/network?menu=1&play=turns',lanEntry).href);
     await creator.getByLabel('Player name', { exact: true }).fill(first);
     const createResponse = creator.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await button(creator, 'Create room').tap();

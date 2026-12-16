@@ -306,7 +306,7 @@ test('Deployed orders commit once across retry, carry to next week, and stay on 
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const browserOptions = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
     const [host, owner, other] = await Promise.all([0, 1, 2].map(() => browser.newPage(browserOptions)));
     const frames = [];

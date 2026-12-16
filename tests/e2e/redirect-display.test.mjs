@@ -50,7 +50,7 @@ test('TV display grants only a public map and touch redirects pause, cancel and 
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 } };
     const host = await browser.newPage(options);
     const display = await browser.newPage(options);
@@ -209,7 +209,7 @@ async function soloTravel(browser, name, seed) {
   const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
   await btn(host, 'Create room').click();
   const { snapshot: { code } } = await (await created).json();
-  await join(driver, '/lan', code, name);
+  await join(driver, '/network', code, name);
   await btn(host, 'Start game').click();
   await btn(driver, 'End Week').waitFor();
   const close = async () => {

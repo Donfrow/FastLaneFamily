@@ -109,8 +109,8 @@ test('V2 local browser presents chosen V1 portraits and independent music contro
 
     const firstPicker = page.getByRole('combobox', { name: 'Player 1 portrait' });
     const secondPicker = page.getByRole('combobox', { name: 'Player 2 portrait' });
-    assert.equal(await firstPicker.locator('option').count(), 12);
-    assert.equal(await secondPicker.locator('option').count(), 12);
+    assert.equal(await firstPicker.locator('option[value="mason"]').textContent(), 'Mason');
+    assert.equal(await secondPicker.locator('option[value="mason"]').textContent(), 'Mason');
     await secondPicker.selectOption({ label: 'Teal Beanie' });
     const drawn = await portrait(page, '#setup', 'beanie');
     assert.match(await drawn.getAttribute('src'), /^data:image\/png;base64,/);
@@ -189,7 +189,7 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 } };
     const host = await browser.newPage(options);
     const first = await browser.newPage(options);
@@ -200,6 +200,7 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
     await button(host, 'Play at the same time').click();
     await track(host, intro, 'live');
     await host.getByRole('combobox', { name: 'Player capacity' }).selectOption('3');
+    await host.getByRole('combobox', { name: 'Opening profile' }).selectOption('guided');
     const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await button(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
@@ -218,7 +219,10 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
     await screenshot(host, 'v2-host-portraits.png');
 
     const secondStore = await poutine(visitor);
-    await secondStore.getByRole('img', { name: /Poutine Palace cashier/i }).waitFor();
+    const standIn = secondStore.locator('[data-worker-portrait]');
+    await standIn.waitFor();
+    const initialWorker = await standIn.getAttribute('data-portrait-id');
+    assert(['brad', 'beanie'].includes(initialWorker));
     const backdrop = secondStore.locator('.portrait img[aria-hidden="true"]').first();
     await backdrop.waitFor();
     const backdropNode = await backdrop.elementHandle();
@@ -234,10 +238,8 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
     assert.equal((await partial.body()).length, 32);
     await button(firstStore, 'Work shift').click();
     await firstStore.getByText(/earned \$90\.00/).waitFor();
-    const standIn = secondStore.locator('[data-worker-portrait]');
-    await standIn.waitFor();
-    assert.equal(await standIn.getAttribute('data-portrait-id'), 'brad');
-    assert(await backdropNode.evaluate(image => image.isConnected), 'Worker substitution keeps the same backdrop node mounted');
+    assert.equal(await standIn.getAttribute('data-portrait-id'), initialWorker);
+    assert(await backdropNode.evaluate(image => image.isConnected), 'Working a shift keeps the same backdrop node mounted');
     assert.equal(await secondStore.locator('.mouth').count(), 0);
     assert.equal(await secondStore.getByRole('img', { name: /Poutine Palace cashier/i }).count(), 0);
     const visitorEffects = await visitor.evaluate(() => [...window.qaMedia.tracks].some(([url, event]) => /sfx_work/i.test(url) && event.played));
@@ -248,9 +250,8 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
     await button(host,'Kick player QA Clerk').click();
     await button(host,'Confirm kick').click();
     await first.getByText(/You were removed by the host/i).waitFor();
-    await secondStore.getByRole('img',{name:/Poutine Palace cashier/i}).waitFor();
-    await standIn.waitFor({state:'hidden'});
-    assert(await backdropNode.evaluate(image=>image.isConnected),'Restoring the default clerk keeps the original backdrop node');
+    await secondStore.getByRole('img',{name:'Teal Beanie at work',exact:true}).waitFor();
+    assert(await backdropNode.evaluate(image=>image.isConnected),'Changing workers keeps the original backdrop node');
     await track(first,privateMusic,'quiet');
 
     const beanieStore = await poutine(beanie);

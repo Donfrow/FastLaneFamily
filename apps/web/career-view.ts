@@ -424,20 +424,22 @@ export function learningConfirmation(review:LearningReview,cancel:string) {
 }
 
 let courseObserver:ResizeObserver | undefined
-export function drawCourseLinks(board:HTMLElement) {
-  courseObserver?.disconnect()
+export function drawCourseLinks(board:HTMLElement,observe = true) {
+  if (observe) courseObserver?.disconnect()
   const canvas = board.querySelector<HTMLCanvasElement>('.course-links:not([hidden])')
   const list = canvas?.parentElement
-  const ctx = canvas?.getContext('2d')
+  const ctx = canvas?.localName === 'canvas' ? canvas.getContext('2d') : null
   if (!canvas || !list || !ctx) return
   const links = [...list.querySelectorAll<HTMLElement>('[data-course-row]')]
   const rows = new Map(links.map(row => [row.dataset.courseRow,row]))
   const draw = () => {
     const bounds = list.getBoundingClientRect()
+    if (!observe && (bounds.width > 4096 || bounds.height > 4096)) return
     canvas.width = Math.ceil(bounds.width)
     canvas.height = Math.ceil(bounds.height)
     for (const row of links) {
-      const target = row.querySelector<HTMLElement>('.course-title')!
+      const target = row.querySelector<HTMLElement>('.course-title')
+      if (!target) continue
       const end = target.getBoundingClientRect()
       for (const prerequisite of row.dataset.links?.split(' ') ?? []) {
         const source = rows.get(prerequisite)?.querySelector<HTMLElement>('.course-title')
@@ -460,6 +462,7 @@ export function drawCourseLinks(board:HTMLElement) {
     }
   }
   draw()
+  if (!observe) return
   courseObserver = new ResizeObserver(draw)
   courseObserver.observe(list)
 }

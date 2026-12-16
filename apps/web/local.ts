@@ -13,7 +13,7 @@ import {clearRetailInspection,focusRetailAction,focusRetailRow,newRetailVisit,re
 import {housingCommand,housingConfirmation,housingPhone,housingReview,type HousingReview} from './housing-view.ts'
 import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,hudAdvancement,learningCommand,learningConfirmation,learningControls,officeApplication,phoneJobAlerts,readLearning,reviewStudy,universityEntryCategory,universityPreferences,type LearningReview} from './career-view.ts'
 import {hudVitals,phoneScores} from './score-view.ts'
-import {mapControls,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
+import {compactControllerQuery,dockMapClocks,mapControls,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
 import {bankConfirmation,bankReview,defaultBankDraft,isBankActionType,setBankTickerPaused,updateBankDraft,type BankReview} from './bank-view.ts'
 import {focusPawnTitle,pawnConfirmation,pawnReview,repairReview,type PawnReview} from './pawn-view.ts'
 import {deliveryConfirmation,deliveryPanel,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
@@ -48,7 +48,7 @@ const travelFocus = reviewFocus(board)
 const audio = gameAudio(board)
 const weekendMusic = weekendPlayback()
 const presentation = devicePresentation()
-const narrow = matchMedia('(max-width: 720px), (max-height: 520px)')
+const narrow = matchMedia(compactControllerQuery)
 type Pending = {kind:'travel'; destination:string} |
   PurchaseReview |
   {kind:'housing'; review:Exclude<HousingReview,{type:'scheduleLease'}>} | {kind:'learning'; review:LearningReview} |
@@ -102,7 +102,6 @@ let officeEmployer = ''
 let officeHints = false
 let preview = 0
 let greeting: string | null = null
-let greetingKind: 'visit' | 'purchase' = 'visit'
 let speaking = false
 let result = ''
 let purchase = ''
@@ -142,12 +141,11 @@ function clearOfficeInspection() {
   if (catalog) catalog.scrollTop = 0
 }
 
-function say(text:string, kind:'visit'|'purchase' = 'visit') {
+function say(text:string) {
   dismissGreeting()
   const {greetingSeconds} = presentation.preferences
   if (greetingSeconds === 0) return
   greeting = text
-  greetingKind = kind
   speaking = !presentation.reducedMotion
   speechTimer = window.setTimeout(() => {
     speaking = false
@@ -312,10 +310,10 @@ function setupView() {
   if (!setup) return `<section class="overlay lobby welcome"><h1>FastLaneFamily</h1>
     <div class="play-choices" role="group" aria-label="Ways to play">
       <div>${action('setup','Play on one screen','class="primary"')}<p>Pass the same device after each turn.</p></div>
-      <div><a class="play-choice" href="/lan?menu=1&amp;play=turns">Take turns on two browsers</a><p>Share a room code. One player acts at a time.</p></div>
-      <div><a class="play-choice" href="/lan?menu=1&amp;play=together">Play at the same time</a><p>Each player has a browser. An extra browser shows the host map.</p></div>
+      <div><a class="play-choice" href="/network?menu=1&amp;play=devices">Take Turns with Different Devices</a><p>Take turns from your own devices, with or without a TV.</p></div>
+      <div><a class="play-choice" href="/network?menu=1&amp;play=together">Play at the same time</a><p>Each player has a browser. An extra browser shows the host map.</p></div>
     </div>
-    <a class="play-choice secondary-choice" href="/lan?menu=1">Join with a room code</a></section>`
+    <a class="play-choice secondary-choice" href="/network?menu=1">Join with a room code</a></section>`
   const options = Array.from({length:6},(_,index) => `<option ${setupCount === index+1 ? 'selected' : ''}>${index+1}</option>`)
   const names = Array.from({length:setupCount},(_,index) => {
     const chosen = setupPortraits[index]
@@ -328,8 +326,7 @@ function setupView() {
   const title = state ? 'New Game' : 'Play on one screen'
   return `<section class="overlay lobby${state ? ' setup-draft' : ''}" role="dialog" aria-label="${title}"${state ? ' aria-modal="true"' : ''}>${heading(title,'cancel-setup','Close setup')}
     <form id="setup"><div class="setup-controls"><label>Players <select name="count" aria-label="Players">${options.join('')}</select></label></div>
-      ${startingRules(opening,true)}<div class="setup-names">${names.join('')}</div><p class="demo">${opening.openingProfile === 'classic'
-        ? 'Players start unemployed and travel on foot.' : 'Players start with a Poutine Palace job and rideshare access.'}</p>
+      ${startingRules(opening)}<div class="setup-names">${names.join('')}</div>
       ${advancedFoodControl(setupAdvancedFood)}
       ${transportSettings(setupTransport)}
       ${learningControls(learningOptions)}
@@ -472,12 +469,13 @@ function render() {
     ? document.activeElement : undefined
   const travelModeFocused = current?.name === 'travel-mode' ? current.value : ''
   const controls = player && state?.phase === 'active' && !player.startPending && !setup ? playerMapControls(player) : undefined
+  const clocks = dockMapClocks(controls,narrow.matches)
   const privatePawn = controls && player ? {seatId:player.id,clubOutfit:player.clubOutfit} : undefined
   renderPlayerMarkup(board,mapMarkup(pan,view,Boolean(controls && !newspaper),workplace(player),false,controls,privatePawn) + (
     !state ? setupView() : state.phase === 'handoff' ? turnNoticeView(state) : state.phase === 'over'
       ? matchResultView(state)+(player ? phoneView(player) : '')
       : player?.startPending ? weekStartView(state.week,notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo),player.name)
-      : player ? hud(player,controls?.finder ?? '')+venueView(player,{pane,category,selection,preview,greeting,greetingKind,speaking,result,
+      : player ? hud(player,controls?.finder ?? '')+clocks+venueView(player,{pane,category,selection,preview,greeting,speaking,result,
           purchase:pane && isRetailSubview(pane,category,bankOpen) ? retailVisit.receipt : purchase,resultArt,
           purchasedPreview:retailVisit.purchasedPreview,retailResult:retailVisit.outcome,retailError:retailVisit.error,
           belongings,showEducationTree:universityView.read(String(player.id)).showTree,officeLevel,officeBusiness,officeEmployer,officeHints,showActionTimes:presentation.preferences.showActionTimes,showStatInfo:presentation.preferences.showStatInfo,
@@ -650,7 +648,7 @@ function showNewsOutcome(outcome:NewsResult) {
   result = ''
   resultArt = ''
   newsOutcome = outcome
-  if (outcome.speech) say(outcome.speech,'purchase')
+  if (outcome.speech) say(outcome.speech)
   else dismissGreeting()
   travelFocus.commitReceipt('.venue .press-desk-inspector [role="status"]',outcome.message)
 }
@@ -672,7 +670,7 @@ function buyRetail(command:RetailPurchaseCommand,player:Player) {
     activePlayer()?.retail.caffeine,presentation.preferences.showActionTimes || presentation.preferences.showComprehensiveInfo)
   result = ''
   resultArt = ''
-  say(purchaseQuip(item),'purchase')
+  say(purchaseQuip(item))
   audio.actionCue(receipt,player.minutes,'buy')
   travelFocus.commitReceipt('.venue .purchase',retailVisit.receipt)
   newspaper = receipt.newspaper
@@ -689,7 +687,7 @@ function commitPawn(review:PawnReview,player:Player|null) {
   result = ''
   travelFocus.commitReceipt('.venue .purchase',receipt.message)
   if (review.command.type === 'buyPawn') {
-    say(purchaseQuip(player?.pawn.listings.find(listing=>listing.item.id === review.itemId)?.item),'purchase')
+    say(purchaseQuip(player?.pawn.listings.find(listing=>listing.item.id === review.itemId)?.item))
   }
   if (review.command.type === 'buyPawn' || review.command.type === 'redeemPawn') audio.fx('buy')
 }
@@ -962,7 +960,7 @@ board.addEventListener('click',event => {
     if (receipt.ok && review.command.type === 'watchFilm') {
       clearRetailInspection(retailVisit)
       selection = review.command.poster
-      say(purchaseQuip(),'purchase')
+      say(purchaseQuip())
     }
     audio.actionCue(receipt,player?.minutes,
       review.command.type === 'watchFilm' || review.command.type === 'medicalVisit' ? 'buy' : undefined)
@@ -1624,5 +1622,6 @@ window.setInterval(() => {
 },2400)
 
 presentation.watch(refreshPresentation)
+narrow.addEventListener('change',render)
 render()
 

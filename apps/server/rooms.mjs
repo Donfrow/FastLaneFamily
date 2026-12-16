@@ -34,8 +34,16 @@ function lobbyPortraits(room) {
   return { taken, automatic };
 }
 
+export function isPlayerManagedMode(mode) {
+  return mode === 'turn-based' || mode === 'device-turns';
+}
+
+export function allowsTurnCast(room) {
+  return room.mode === 'turn-cast' || (room.mode === 'device-turns' && !room.hidePlayerTurns);
+}
+
 export function canManage(room, session) {
-  return session.role === 'host' || (room.mode === 'turn-based' && session.seat === 1);
+  return session.role === 'host' || (isPlayerManagedMode(room.mode) && session.seat === 1);
 }
 
 export function pendingRejoins(room, now = Date.now()) {
@@ -47,6 +55,14 @@ export function pendingRejoins(room, now = Date.now()) {
 }
 
 export function snapshot(room, session, now = Date.now()) {
+  const match = room.match;
+  const hidesPlayerTurns = room.mode === 'device-turns' && room.hidePlayerTurns;
+  const hiddenTurn = hidesPlayerTurns &&
+    (match?.phase !== 'active' || match.active !== session.seat || match.seats[session.seat - 1]?.phase !== 'playing');
+  const game = !match ? null : hiddenTurn
+    ? { week: match.week, phase: match.phase, active: match.active, winners: [...match.winners] }
+    : projectPublic(match);
+  if (game && hidesPlayerTurns && !hiddenTurn) game.seats = game.seats.filter(seat => seat.id === session.seat);
   const view = {
     type: 'snapshot',
     role: session.role,
@@ -55,7 +71,8 @@ export function snapshot(room, session, now = Date.now()) {
     capacity: room.capacity,
     revision: room.revision,
     serverTime: now,
-    game: room.match ? projectPublic(room.match) : null,
+    game,
+    ...(room.mode === 'device-turns' ? { hidePlayerTurns: room.hidePlayerTurns ?? false } : {}),
     seats: room.seats.filter(seat => seat.presence !== 'removed').map(rosterEntry),
   };
   if (room.endedByHost) view.endedByHost = true;
@@ -65,7 +82,7 @@ export function snapshot(room, session, now = Date.now()) {
   if (session.role === 'player') {
     if (canManage(room, session)) view.manager = true;
     view.seat = session.seat;
-    view.player = room.match ? projectPlayer(room.match, session.seat) : null;
+    view.player = match && !hiddenTurn ? projectPlayer(match, session.seat) : null;
   }
   return view;
 }
@@ -125,7 +142,7 @@ export function openRooms(path, { grace, briefing, changed }) {
     };
   }
 
-  function create({ capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
+  function create({ capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
     openingProfile, initialScene, cbcPenalty, targets }, now) {
     let code;
     do {
@@ -133,12 +150,13 @@ export function openRooms(path, { grace, briefing, changed }) {
     } while (load(code));
     const token = newToken();
     const recoverySecret = newToken();
-    const turnBased = mode === 'turn-based';
+    const playerManaged = isPlayerManagedMode(mode);
     const room = save({
       schemaVersion: 1, code, capacity, mode, seed, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
       openingProfile, initialScene, cbcPenalty, created: now, revision: 0,
-      host: turnBased ? null : verifier(token), hostRecovery: verifier(recoverySecret),
-      seats: turnBased ? [makeSeat(1, name, portrait, token, now,targets)] : [],
+      ...(mode === 'device-turns' ? { hidePlayerTurns } : {}),
+      host: playerManaged ? null : verifier(token), hostRecovery: verifier(recoverySecret),
+      seats: playerManaged ? [makeSeat(1, name, portrait, token, now,targets)] : [],
       requests: [], match: null, briefingUntil: null,
     });
     return { room, token, recoverySecret };
@@ -147,7 +165,7 @@ export function openRooms(path, { grace, briefing, changed }) {
   function recoverHost(room, secret, now) {
     requireRoom(room.hostRecovery && verifier(secret) === room.hostRecovery, 403, 'The host recovery secret is invalid or has already been used.');
     const token = newToken();
-    if (room.mode === 'turn-based') grant(room, room.seats[0], verifier(token), now);
+    if (isPlayerManagedMode(room.mode)) grant(room, room.seats[0], verifier(token), now);
     else room.host = verifier(token);
     room.hostRecovery = null;
     save(room);
@@ -169,6 +187,7 @@ export function openRooms(path, { grace, briefing, changed }) {
   function admission(room) {
     return {
       code: room.code, capacity: room.capacity, mode: room.mode ?? 'simultaneous', advancedFood: room.advancedFood ?? false, open: !room.match,
+      ...(room.mode === 'device-turns' ? { hidePlayerTurns: room.hidePlayerTurns ?? false } : {}),
       ended: room.match?.phase === 'over',
       openSeats: room.match ? 0 : room.capacity - room.seats.length,
       ...(!room.match ? { portraits: lobbyPortraits(room) } : {}),
@@ -255,8 +274,10 @@ export function openRooms(path, { grace, briefing, changed }) {
   function start(room, now) {
     requireRoom(!room.match && room.seats.length > 0, 409, 'Add at least one player before starting.');
     requireRoom(room.mode !== 'turn-based' || room.seats.length === 2, 409, 'Wait for the second player to join before starting.');
+    requireRoom(room.mode !== 'turn-cast' || room.seats.length >= 2, 409, 'At least two players must join before starting TV turns.');
+    requireRoom(room.mode !== 'device-turns' || room.seats.length >= 2, 409, 'At least two players must join before starting device turns.');
     room.match = createMatch({ names: room.seats.map(({ name }) => name), portraits: room.seats.map(({ id, portrait }) => portrait ?? portraitForSeat(id)),
-      mode: room.mode ?? 'simultaneous', seed: room.seed, advancedFood: room.advancedFood ?? false,
+      mode: isPlayerManagedMode(room.mode) || room.mode === 'turn-cast' ? 'turn-based' : room.mode ?? 'simultaneous', seed: room.seed, advancedFood: room.advancedFood ?? false,
       studyPercent: room.studyPercent, careerTime: room.careerTime, transportProfile:room.transportProfile,
       startingCash:room.startingCash, home:room.home, openingProfile:room.openingProfile, initialScene:room.initialScene, cbcPenalty:room.cbcPenalty,
       targets:room.seats.map(seat=>seat.targets) });
@@ -282,7 +303,7 @@ export function openRooms(path, { grace, briefing, changed }) {
   }
 
   function kick(room, id, week, now) {
-    requireRoom(room.mode !== 'turn-based' || id !== 1, 409, 'The room creator cannot remove their own seat.');
+    requireRoom(!isPlayerManagedMode(room.mode) || id !== 1, 409, 'The room creator cannot remove their own seat.');
     requireRoom(room.match && room.match.phase !== 'over' && room.match.week === week, 409, 'The game or week changed. Select the player again.');
     const seat = room.seats[id - 1];
     requireRoom(seat && seat.presence !== 'removed', 409, 'This seat has already been removed.');

@@ -1,4 +1,4 @@
-import {defaultTargets,isOpeningProfile,isTargets,type OpeningProfile,type Targets} from '../../packages/game-core/index.ts'
+import {defaultTargets,isOpeningProfile,isTargets,newMatchOpening,type OpeningProfile,type Targets} from '../../packages/game-core/index.ts'
 import {isNewsPenalty,type Penalty} from '../../packages/game-core/news.ts'
 
 const goals = (['money','comfort','education','career'] as const)
@@ -8,17 +8,17 @@ type Opening = {
   initialScene:'clear'|'protest'|'bridge'|'picket';
   cbcPenalty:Penalty;
 }
-export const defaultOpening:Opening = {startingCash:200000,home:'slum',seed:42,openingProfile:'guided',initialScene:'clear',cbcPenalty:'standard'}
+export const defaultOpening:Opening = newMatchOpening
 const scenes:Record<Opening['initialScene'],string> = {clear:'Clear',protest:'Protest',bridge:'Bridge closure',picket:'Picket'}
 
-export function startingRules(options:typeof defaultOpening,includeHome:boolean,simultaneous = false) {
-  return `<div class="setup-controls">${includeHome ? `<label>Starting home <select name="home">
+export function startingRules(options:Opening) {
+  return `<div class="setup-controls"><label>Starting home <select name="home">
     <option value="slum">Slum Lord Apartments</option><option value="gated" ${options.home === 'gated' ? 'selected' : ''}>Gated Community</option>
-    </select></label>` : ''}
+    </select></label>
     <label>Starting cash ($)<input type="number" name="startingCash" min="0" max="90071992547409" step="1" value="${options.startingCash/100}" required></label>
     <label>Town seed<input type="number" name="seed" min="0" max="4294967295" step="1" value="${options.seed}" required></label>
     <label>Opening profile <select name="openingProfile">
-      ${simultaneous ? `<option value="fresh"${options.openingProfile === 'fresh' ? ' selected' : ''}>Fresh start</option>` : ''}
+      <option value="fresh"${options.openingProfile === 'fresh' ? ' selected' : ''}>Fresh start</option>
       <option value="guided"${options.openingProfile === 'guided' ? ' selected' : ''}>Guided start</option>
       <option value="classic"${options.openingProfile === 'classic' ? ' selected' : ''}>Classic V1</option>
     </select></label>

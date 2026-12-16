@@ -156,7 +156,7 @@ test('A LAN shelf price commits once with exact versioned cents, keeps hours, an
     await popup.close();
 
     for (const [page,name] of [[owner,'QA Receipt Cedar'],[peer,'QA Receipt Maple']]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await btn(page,'Find room').click();
       await page.getByLabel('Player name',{exact:true}).fill(name);

@@ -35,7 +35,7 @@ async function layout(panel, selectors) {
 
 test('Casino floor, centered stage and controls, cashier, and V1 palette match the frozen venue', {timeout:65_000}, async () => {
   const reference = await openReferenceServer('reference/v1');
-  const browser = await openBrowser({confirmTravelDestination:false});
+  const browser = await openBrowser({confirmTravelDestination:false,showActionTimes:true});
   try {
     const [frozen,page] = await Promise.all([1,2].map(() => browser.newPage({viewport,ignoreHTTPSErrors:true,reducedMotion:'reduce'})));
     await frozen.goto(`${reference.url}/fewsters-in-the-fast-lane-vga.html`);
@@ -116,6 +116,13 @@ test('mobile Casino supports decimal input, rejects invalid drafts, and pays the
       }),
     ));
     assert.deepEqual(spriteWidths,[1086,64]);
+    for (const width of [320,390,430]) {
+      await page.setViewportSize({width,height:844});
+      const {cabinet,lever} = await layout(slots,{cabinet:'.casino-cabinet',lever:'.casino-lever'});
+      const pivot = (lever.x + lever.width / 2 - cabinet.x) / cabinet.width;
+      assert(Math.abs(pivot - .93) < .02,`The lever pivot meets the painted cabinet edge at ${width}px (got ${pivot})`);
+    }
+    await page.setViewportSize({width:390,height:844});
     await screenshot(page,'casino-after-v2-phone.png');
     await btn(slots,'Pull the slot machine lever').tap();
     await slots.getByRole('status').filter({hasText:/^Slot machine result:/}).waitFor();
@@ -157,7 +164,7 @@ test('one direct LAN wager locks the stage until reveal and keeps cash and outco
     await tv.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
     await popup.close();
     for (const [index,page] of [owner,peer].entries()) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await btn(page,'Find room').click();
       await page.getByLabel('Player name',{exact:true}).fill(names[index]);

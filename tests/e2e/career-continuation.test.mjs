@@ -52,7 +52,7 @@ async function withCareer(fixture,play) {
       const page = await browser.newPage({baseURL,viewport:{width:1366,height:768},reducedMotion:'reduce'});
       page.setDefaultTimeout(8000);
       await page.context().addCookies([{url:baseURL,name:'flf_session',value:`${fixture.room.code}.${token}`,httpOnly:true}]);
-      await page.goto('/lan');
+      await page.goto('/network');
       return page;
     };
     const [host,page,peer] = await Promise.all(fixture.tokens.map(open));

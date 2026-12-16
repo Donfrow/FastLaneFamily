@@ -1,0 +1,7 @@
+{
+  "name": "fastlanefamily-connection-audit",
+  "private": true,
+  "dependencies": {
+    "maxmind": "5.1.1"
+  }
+}

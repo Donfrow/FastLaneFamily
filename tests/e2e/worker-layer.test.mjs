@@ -6,10 +6,13 @@ import { openBrowser } from './browser.mjs';
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const button = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
 const illustratedWorkers = [
+  ['Brent', 'brent'],
   ['Brad', 'brad'],
+  ['Cali', 'cali'],
   ['Colton', 'blue-hoodie'],
   ['Lei', 'lei'],
   ['Grandma', 'grandma'],
+  ['Mason', 'mason'],
 ];
 const backgroundSource = '../../reference/v1/location-art/poutine-palace-background.png';
 
@@ -51,7 +54,8 @@ async function visitPoutine(page) {
 for (const [name, id] of illustratedWorkers) test(`Shared-device paid work keeps ${name}'s selected illustration over the frozen venue backdrop`, {
   timeout: 35_000,
 }, async () => {
-  const portraitSource = `../../reference/v1/location-art/player-portraits/${id}-illustrated.png`;
+  const portraitSource = id === 'mason' ? '../../assets/graphics/portraits/mason-illustrated.png'
+    : `../../reference/v1/location-art/player-portraits/${id}-illustrated.png`;
   const portraitSelector = `img[data-portrait-id="${id}"]`;
   const browser = await openBrowser();
   try {
@@ -60,6 +64,7 @@ for (const [name, id] of illustratedWorkers) test(`Shared-device paid work keeps
     page.setDefaultTimeout(7000);
     await page.goto(entry);
     await button(page, 'Play on one screen').click();
+    await page.getByRole('combobox', { name: 'Opening profile', exact: true }).selectOption('guided');
     await page.getByRole('combobox', { name: 'Player 2 portrait', exact: true }).selectOption({ label: 'Teal Beanie' });
     await page.getByRole('combobox', { name: 'Player 1 portrait', exact: true }).selectOption({ label: name });
     const setup = page.locator(`#setup ${portraitSelector}`);
@@ -70,8 +75,8 @@ for (const [name, id] of illustratedWorkers) test(`Shared-device paid work keeps
     const hud = page.locator(`.hud ${portraitSelector}`);
     assert.equal(await frozenImage(page, hud, portraitSource), frozenUrl);
     const workplace = await visitPoutine(page);
-    await workplace.getByRole('img', { name: /Poutine Palace cashier/i }).waitFor();
-    assert.equal(await workplace.locator('[data-worker-portrait]').count(), 0);
+    await workplace.getByRole('img', { name: 'Teal Beanie at work', exact: true }).waitFor();
+    assert.equal(await workplace.locator(`[data-worker-portrait][data-portrait-id="${id}"]`).count(), 0);
     const defaultBackdrop = await frozenImage(page, workplace.locator('.portrait-background'), backgroundSource);
     const bubble = button(workplace, 'Dismiss greeting');
     if (await bubble.isVisible()) await bubble.click();

@@ -274,7 +274,7 @@ test('Deployed LAN settles Week 4 and Week 8 rent and accepts one private arrear
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
     const host = await browser.newPage(options);
     const first = await browser.newPage(options);

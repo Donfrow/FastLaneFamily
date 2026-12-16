@@ -4,6 +4,40 @@
 }
 .host-overlays { pointer-events: none; }
 .host-overlays > * { pointer-events: auto; }
+[data-turn-cast] {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+  background: #264540;
+}
+#board:has(> .host-info) > [data-turn-cast],
+#board:has(.host-overlays > .host-info) > [data-turn-cast] { grid-area: 1 / 1; }
+.cast-watching > [data-turn-cast] { height: calc(100% - 50px); }
+.cast-watch-controls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 50px;
+  padding: 4px 8px;
+  background: #132f2e;
+}
+.cast-watch-controls p { min-width: 0; overflow-wrap: anywhere; }
+.cast-watch-controls button { flex: none; padding-inline: 6px; }
+.cast-host .host-info .room-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cast-host .room-banner > h1 { font-size: 1.2rem; }
+.cast-host .room-banner > .tv-room-controls { width: 100%; }
 .room-entry { width: min(460px, 92%); }
 .room-entry form, .room-entry > p, .room-entry > section, .room-entry-actions {
   margin: 13px;
@@ -18,6 +52,7 @@
 .room-entry form[data-form=recover],
 .room-entry form[data-form=create],
 .room-entry form[data-form=create-turn-based],
+.room-entry form[data-form=create-device-turns],
 .room-entry form[data-form=join] { grid-template-columns: 1fr; }
 .room-entry label { display: grid; gap: 4px; min-width: 0; }
 .room-entry form input { min-width: 0; }

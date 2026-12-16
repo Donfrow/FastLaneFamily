@@ -59,6 +59,9 @@ export {garbageProfile}
 type Mode = 'local' | 'simultaneous' | 'turn-based'
 export type OpeningProfile = 'guided' | 'classic' | 'fresh'
 export type InitialScene = keyof typeof source.scenes
+export const newMatchOpening = {
+  startingCash:200000, home:'slum', seed:42, openingProfile:'fresh', initialScene:'clear', cbcPenalty:'standard',
+} as const
 export const isOpeningProfile = (value:unknown):value is OpeningProfile => value === 'guided' || value === 'classic' || value === 'fresh'
 export const isInitialScene = (value:unknown):value is InitialScene => typeof value === 'string' && Object.hasOwn(source.scenes,value)
 export type Targets = { money: number; comfort: number; education: number; career: number }
@@ -76,6 +79,7 @@ export const portraits: readonly {id:string; name:string; sprite?:string}[] = [
   {id:'blue-hoodie', name:'Colton', sprite:'blue-hoodie-illustrated.png'},
   {id:'lei', name:'Lei', sprite:'lei-illustrated.png'},
   {id:'grandma', name:'Grandma', sprite:'grandma-illustrated.png'},
+  {id:'mason', name:'Mason', sprite:'mason-illustrated.png'},
   {id:'beanie', name:'Teal Beanie'},
   {id:'braids', name:'Rose Braids'},
   {id:'curls', name:'Golden Curls'},
@@ -163,7 +167,7 @@ type Seat = {
   ledger: Ledger
   recap?: Recap
   trip?: Trip
-  lastWorkedVenue?: string
+  lastWorkedVenue?: string // Legacy saves may still carry the last shift location.
 }
 type TownView = {closed: string[]; news: {title:string; info:string} | null; vacancy: {version:number; available:boolean};
   exchange?:ExchangeQuotes; warehouseClosed?:boolean; marketPercent?:number; protest?:{venue?:string;road?:string}; parkOccupied?:boolean}
@@ -439,7 +443,8 @@ export function projectPlayer(state: Match, id: number) {
     eventNotices:_________, transport:__________, hiring:___________, club:____________, hiringNotices:_____________, newsDesk:______________,
     nextTimeLosses:_______________, carryoverSources, startedWeekWithTime,
     employmentNotices, cbcNotices, pendingLaundryCash, pendingBikeRepairCost, ...view} = seat
-  const worker = !seat.trip && seat.phase === 'playing' ? recentWorker(state, seat) : undefined
+  const portrait = seat.portrait ?? portraitForSeat(id)
+  const workerPortrait = !seat.trip && seat.phase === 'playing' ? workplacePortrait(state, seat, portrait) : undefined
   const profile = hiringProjection(seat,state.week,hiringEnvironment(state))
   const jobRows = profile.access.computer || profile.access.phone || profile.access.watch
     ? jobList.map(job=>({...currentJobOffer(state,seat,job.id),vacancySerial:hireSerial(state,job.id)})) : []
@@ -453,7 +458,7 @@ export function projectPlayer(state: Match, id: number) {
   const position = moneyPosition(state,seat)
   const comfort = comfortModifiers(seat)
   return structuredClone({...view, settleOnVenueExit:seat.phase === 'playing' && endsOnVenueExit(seat),
-    food:foodProjection(seat,state.advancedFood ?? false), housing:housingProjection(seat,state.week,remoteRent(seat),price), portrait:seat.portrait ?? portraitForSeat(id),
+    food:foodProjection(seat,state.advancedFood ?? false), housing:housingProjection(seat,state.week,remoteRent(seat),price), portrait,
     education:educationView(education ?? initialEducation(),seat.cash,seat.minutes,state.studyPercent ?? 100,seat.location === 'uni',
       (base,subject)=>retailStudyQuote(retail,base,subject).minutes,price,seat.location === 'employment'),
     career:{score:jobs[seat.job].tier*10,job:seat.job,history:workHistory ?? [],planTarget,plan,
@@ -482,16 +487,18 @@ export function projectPlayer(state: Match, id: number) {
     workHazard:jobs[seat.job].venue === seat.location ? jobHazardNote(jobs[seat.job]) : undefined,
     clubOutfit:!seat.trip && seat.phase === 'playing' && seat.location === 'bare' && clubJob(seat.job)
       ? selectedCostume(retail)?.id : undefined,
-    workerPortrait:worker ? worker.portrait ?? portraitForSeat(worker.id) : undefined})
+    workerPortrait})
 }
 
-function recentWorker(state: Match, visitor: Seat) {
-  for (let offset = 1; offset < state.seats.length; offset++) {
-    const index = (visitor.id - 1 - offset + state.seats.length) % state.seats.length
-    const worker = state.seats[index]
-    if (worker.phase !== 'removed' && worker.startedWeek === state.week &&
-        worker.lastWorkedVenue === visitor.location && jobs[worker.job].venue === visitor.location) return worker
-  }
+function workplacePortrait(state: Match, visitor: Seat, visitorPortrait: string) {
+  const candidates = state.seats
+    .filter(worker => worker.id !== visitor.id && worker.phase !== 'removed' &&
+      worker.job !== unemployed && jobs[worker.job].venue === visitor.location)
+    .map(worker => worker.portrait ?? portraitForSeat(worker.id))
+    .filter(portrait => portrait !== visitorPortrait)
+  // Keep the draw stable across refreshes and independent of gameplay rolls.
+  const roll = weekendRandom(state.seed ^ 0x53544146,state.week,visitor.id)()
+  return candidates[Math.floor(roll*candidates.length)]
 }
 
 // A saved trip may have stopped at a waypoint from the older shortcut network.
@@ -1189,7 +1196,6 @@ function clubAction(match:Match, seat:Seat, action:ClubAction) {
     seat.ledger.wages += result.amount
     seat.ledger.minutesWorked += result.minutes
     seat.ledger.tips = (seat.ledger.tips ?? 0)+(result.tips ?? 0)
-    seat.lastWorkedVenue = seat.location
   } else recordPurchaseSpend(seat,result.amount,'shoppingPurchases')
   if (result.dismissed) {
     seat.dismissedWeek = match.week
@@ -1564,7 +1570,6 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
       }
     } while (allWeek && seat.minutes > 0)
     const minutes = before-seat.minutes
-    seat.lastWorkedVenue = seat.location
     seat.cash += wages
     seat.ledger.wages += wages
     seat.ledger.minutesWorked += minutes

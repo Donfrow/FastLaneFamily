@@ -133,7 +133,7 @@ async function audioProbe(page) {
 }
 
 async function join(page, code, name) {
-  await page.goto('/lan');
+  await page.goto('/network');
   await page.getByLabel('Room code', { exact: true }).fill(code);
   await b(page, 'Find room').click();
   await page.getByLabel('Player name', { exact: true }).fill(name);
@@ -161,8 +161,7 @@ test('D013 alternating browser turn stops the previous diner music and effects b
       page.setDefaultTimeout(9000);
       await audioProbe(page);
     }
-    await owner.goto('/');
-    await owner.getByRole('link', { name: 'Take turns on two browsers', exact: true }).click();
+    await owner.goto('/network?menu=1&play=turns');
     await owner.getByLabel('Player name', { exact: true }).fill(first);
     const creating = owner.waitForResponse(reply => new URL(reply.url()).pathname === '/api/rooms');
     await b(owner, 'Create room').click();

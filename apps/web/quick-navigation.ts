@@ -13,6 +13,14 @@ import './destination-finder.css'
 const finderSelector = '.map-destination-finder'
 const finderChoices = 'select[data-map-icon="destination-list"]'
 const finderGo = 'button[data-map-icon="destination-go"]'
+export const compactControllerQuery = '(max-width: 720px), (max-height: 520px), (pointer: coarse) and (max-width: 1366px)'
+
+export function dockMapClocks(controls:{clocks:string}|undefined,compact:boolean) {
+  if (!controls || !compact) return ''
+  const {clocks} = controls
+  controls.clocks = ''
+  return clocks
+}
 
 export function workplace(player:Player|null|undefined) {
   return player ? jobs[player.job]?.venue || undefined : undefined

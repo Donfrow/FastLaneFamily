@@ -227,7 +227,7 @@ test('Deployed pawn ticket stays private through its last day and expires into o
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
     const host = await browser.newPage(options);
     const players = await Promise.all([0, 1].map(() => browser.newPage(options)));

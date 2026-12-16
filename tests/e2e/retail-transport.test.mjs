@@ -177,7 +177,7 @@ test('Local retail checks transport ownership, equipment, and a protected home s
 });
 
 async function join(page, code, name) {
-  await page.goto('/lan');
+  await page.goto('/network');
   await page.getByLabel('Room code', { exact: true }).fill(code);
   await btn(page, 'Find room').click();
   await page.getByLabel('Player name', { exact: true }).fill(name);

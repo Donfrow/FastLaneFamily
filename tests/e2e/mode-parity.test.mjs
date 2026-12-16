@@ -87,7 +87,7 @@ test('seed 42 local and simultaneous LAN commit the same meal, job, course and p
     await button(host,'Create room').click();
     const code = (await (await created).json()).snapshot.code;
     for (const [page,name] of [[lan,first],[peer,second]]) {
-      await page.goto(new URL('/lan',lanEntry).href);
+      await page.goto(new URL('/network',lanEntry).href);
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await button(page,'Find room').click();
       await page.getByLabel('Player name',{exact:true}).fill(name);

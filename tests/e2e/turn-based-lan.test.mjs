@@ -29,7 +29,7 @@ test('only one of two browsers can claim the final lobby seat',{timeout:40_000,s
     assert.deepEqual(attempts.map(response=>response.status()).sort(),[201,409]);
     const winning = attempts.findIndex(response=>response.status()===201);
     const {page,name,portrait} = candidates[winning];
-    await page.goto('/lan');
+    await page.goto('/network');
     await showText(page,'Waiting for host to start');
     const seat = (await getSession(host)).seats.find(seat=>seat.id===2);
     assert.equal(seat.name,name);
@@ -38,7 +38,7 @@ test('only one of two browsers can claim the final lobby seat',{timeout:40_000,s
     assert.equal((await losing.request.get('/api/session')).status(),401);
     const admission = await post(losing,'/api/admission',{code});
     assert.equal((await admission.json()).openSeats,0);
-    await lookup(losing,'/lan',code);
+    await lookup(losing,'/network',code);
     await showText(losing,'This lobby is full.');
     assert.equal(await button(losing,'Join room').count(),0);
     assert((await post(host,'/api/host/start',{})).ok());
@@ -62,7 +62,7 @@ test('finished-seat recovery still requires an explicit choice after another sea
     const {snapshot:{code}} = await created.json();
     for (const [page,name] of [[owner,'QA Finished'],[removed,'QA Removed'],[playing,'QA Playing']]) {
       assert.equal((await post(page,'/api/join',{code,name})).status(),201);
-      await page.goto('/lan');
+      await page.goto('/network');
       await showText(page,'Waiting for host to start');
     }
     assert((await post(host,'/api/host/start',{})).ok());
@@ -83,7 +83,7 @@ test('finished-seat recovery still requires an explicit choice after another sea
     assert.deepEqual(offered.dropped,[{id:1,name:'QA Finished'}]);
 
     const returning = await ownerContext.newPage();
-    await lookup(returning,'/lan?menu=1',code);
+    await lookup(returning,'/network?menu=1',code);
     const dropped = returning.getByRole('region',{name:'Select a dropped seat',exact:true});
     const choice = button(dropped,'Seat 1 · QA Finished');
     await choice.waitFor();
@@ -206,7 +206,7 @@ test('Two turn-based LAN players alternate over two weeks with creator-only mana
   const browser = await openBrowser();
   try {
     const options = { baseURL: new URL(origin).origin, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 } };
-    const entry = new URL('/lan', origin).href;
+    const entry = new URL('/network', origin).href;
     const creator = await browser.newPage(options);
     const joiner = await browser.newPage(options);
     const errors = [];
@@ -227,7 +227,8 @@ test('Two turn-based LAN players alternate over two weeks with creator-only mana
     const modes = creator.getByRole('group', { name: 'Ways to play' });
     await button(modes, 'Play on one screen').waitFor();
     await modes.getByRole('link', { name: 'Play at the same time' }).waitFor();
-    await modes.getByRole('link', { name: 'Take turns on two browsers' }).click();
+    await modes.getByRole('link', { name: 'Take Turns with Different Devices' }).waitFor();
+    await creator.goto(new URL('/network?menu=1&play=turns',origin).href);
     await creator.getByRole('heading', { name: 'Take turns on two browsers', exact: true }).waitFor();
     await showText(creator, /End Week passes control to the other browser/);
     await creator.getByLabel('Player name', { exact: true }).fill(creatorName);
@@ -331,8 +332,8 @@ test('Two turn-based LAN players alternate over two weeks with creator-only mana
     await creator.reload();
     await active(creator, 1, 3, 'brad', 202_753);
     assert.equal((await getSession(creator)).manager, true);
-    await creator.goto(new URL('/lan?menu=1', origin).href);
-    await button(creator, 'Take turns on two browsers').waitFor();
+    await creator.goto(new URL('/network?menu=1', origin).href);
+    await button(creator, 'Take Turns with Different Devices').waitFor();
     assert.equal(await creator.locator('.hud').count(), 0, 'Explicit LAN menu does not auto-resume gameplay');
     await button(creator, 'Resume room').click();
     await active(creator, 1, 3, 'brad', 202_753);
@@ -359,7 +360,7 @@ test('LAN menu opens and resumes a previously saved simultaneous host session', 
   const browser = await openBrowser();
   try {
     const page = await browser.newPage({ baseURL: new URL(origin).origin, ignoreHTTPSErrors: true });
-    await page.goto(new URL('/lan', origin).href);
+    await page.goto(new URL('/network', origin).href);
     await button(page, 'Play at the same time').click();
     const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await button(page, 'Create room').click();
@@ -367,8 +368,9 @@ test('LAN menu opens and resumes a previously saved simultaneous host session', 
     assert.equal(snapshot.role, 'host');
     await showText(page, `Room ${snapshot.code}`);
 
-    await page.goto(new URL('/lan?menu=1', origin).href);
-    await button(page, 'Take turns on two browsers').click();
+    await page.goto(new URL('/network?menu=1', origin).href);
+    await button(page, 'Take Turns with Different Devices').waitFor();
+    await page.goto(new URL('/network?menu=1&play=turns',origin).href);
     await page.getByLabel('Player name', { exact: true }).waitFor();
     await button(page, 'Back to room menu').click();
     await button(page, 'Resume room').click();

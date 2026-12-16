@@ -75,7 +75,7 @@ async function withRoom(play) {
     await btn(host,'Create room').click();
     const {snapshot:{code}} = await (await created).json();
     for (const [page,name] of [[owner,names[0]],[peer,names[1]]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await btn(page,'Find room').click();
       await page.getByLabel('Player name',{exact:true}).fill(name);
@@ -374,7 +374,7 @@ test('Deployed casino, Cinemeh and hospital commit their own services and load f
     await btn(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
     for (const [page, name] of [[player, playerName], [guest, guestName]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

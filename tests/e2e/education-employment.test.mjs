@@ -268,7 +268,7 @@ test('Deployed LAN keeps grades private and serializes a contested in-person job
   let verified = false;
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
     host = await browser.newPage(options);
     const players = await Promise.all([0, 1].map(() => browser.newPage(options)));

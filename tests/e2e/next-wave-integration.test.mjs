@@ -48,8 +48,8 @@ async function withRoom(names,run) {
       assert.equal(joined.status(),201);
       players.push(page);
     }
-    await host.goto('/lan');
-    await Promise.all(players.map(page=>page.goto('/lan')));
+    await host.goto('/network');
+    await Promise.all(players.map(page=>page.goto('/network')));
     await button(host,'Start game').click();
     try {
       await Promise.all(players.map(page=>button(page,'End Week').waitFor({timeout:15_000})));
@@ -69,7 +69,7 @@ async function withRoom(names,run) {
 
 test('E046 compiled entries only load their own application module and TV requests only its public feed',options,async()=>{
   await inBrowser(async makePage=>{
-    for (const [entryPath,entryModule] of [['/','local'],['/lan','lan'],['/display/','display']]) {
+    for (const [entryPath,entryModule] of [['/','local'],['/network','lan'],['/display/','display']]) {
       const page = await makePage();
       const fetched = [];
       page.on('request',request=>fetched.push({path:new URL(request.url()).pathname,type:request.resourceType()}));

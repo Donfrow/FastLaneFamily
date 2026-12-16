@@ -143,6 +143,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   transform: translateX(-50%);
   image-rendering: pixelated;
 }
+.pawn[data-facing=left] > .portrait-pawn { transform: translateX(-50%) scaleX(-1); }
 .public-pawn-number {
   position: absolute;
   right: -4px;
@@ -262,7 +263,6 @@ h3 { font-size: 1rem; color: var(--gold); }
 .portrait-picker .portrait-setup { width: clamp(45px,9vw,72px); height: auto; background: #162f2d; border: 1px solid #9eaa78; }
 .portrait-picker select { min-width: 0; flex: 1; padding-inline: 4px; }
 .setup-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.demo { color: #e4d5a0; font-size: .91em; }
 .venue {
   display: flex;
   flex-direction: column;

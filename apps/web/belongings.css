@@ -102,12 +102,14 @@
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
-  #board > .venue.belongings {
-    inset: 50% auto auto 50%;
+  #board:has(> .map-viewport > .map-end-actions) > .venue.belongings {
+    inset: var(--map-controls-end, 0px) var(--window-margin) var(--window-margin);
+    margin: auto;
     width: min(568px, 74vw);
     height: auto;
+    max-height: calc(100% - var(--map-controls-end, 0px) - var(--window-margin));
     aspect-ratio: 568 / 461;
-    transform: translate(-50%, -50%);
+    transform: none;
   }
 }
 

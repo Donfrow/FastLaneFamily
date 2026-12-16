@@ -81,6 +81,7 @@ test('frozen clerk mouth frames stay in register on desktop and touch and stop a
       page.setDefaultTimeout(8_000);
       await page.goto(entry);
       await button(page,'Play on one screen').click();
+      await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('1');
       await button(page,'Start game').click();
       await button(page,'Ready').click();
       for (const [district,name,rest,speech] of venues) {

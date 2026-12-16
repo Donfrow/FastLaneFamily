@@ -93,7 +93,7 @@ test('a pinned older room keeps its private jobs and pending orders through two 
       // The pinned fixture uses deterministic, disposable credentials only.
       const token = Buffer.alloc(32,index+48).toString('base64url');
       await page.context().addCookies([{url:baseURL,name:'flf_session',value:`${room.code}.${token}`,httpOnly:true}]);
-      await page.goto('/lan');
+      await page.goto('/network');
       return page;
     };
     const [host,owner,peer] = await Promise.all([0,1,2].map(open));

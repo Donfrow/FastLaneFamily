@@ -14,7 +14,7 @@ import {relaxActions} from './relax-view.ts'
 import {weekendCard} from './weekend-view.ts'
 import {cbcNewsCard,chauffeurCard,employmentCard,healthCard,hoursLostCard,lotteryCard,rentDueCard} from './turn-notice-view.ts'
 import {canStoreMeal,clothesLabel,costumeOptions,privateRetailNotice,retailGearDetails,retailGearLabel,retailImage} from './retail-view.ts'
-import {portraitImage,portraitName} from './portrait-view.ts'
+import {portraitImage,portraitName,workerPortraitImage} from './portrait-view.ts'
 import './belongings.css'
 
 type Player = NonNullable<ReturnType<typeof projectPlayer>>
@@ -326,6 +326,7 @@ export function apartmentView(player:Player, venue:string, name:string, purchase
   return `<section class="overlay venue apartment private" data-venue="${venue}" aria-label="${escape(name)} venue">
     ${heading(escape(name),'close-venue','Close venue')}
     <div class="venue-content apartment-scene computer-scene">${scene}
+      ${workerPortraitImage(player.workerPortrait)}
       <section id="apartment-activities" class="apartment-info ${resident ? 'is-resident' : 'is-visitor'}" aria-label="Apartment activities">
         ${resident ? home : offer}
       </section>
@@ -351,6 +352,7 @@ export function parkView(player:Player,venue:string,name:string,result:string,re
     ${heading(escape(name),'close-venue','Close venue')}
     <div class="venue-content apartment-scene park-scene"><div class="computer-room scenery-art">
       ${venueScenery(roomImage(scene),description,'apartment-image',inspector ? 'Dismiss park result' : undefined)}</div>
+      ${workerPortraitImage(player.workerPortrait)}
       <section class="park-controls" aria-label="Park activities"><p>${context}</p>
         ${resident ? `<p>Your home</p><p>No power at West End Park.</p>${housingStatus(player.housing)}` : ''}
         ${action('garbage','Eat From Garbage',player.minutes ? '' : 'disabled')}

@@ -165,9 +165,9 @@ test('committed fare, purchase and settlement receipts replay across handoffs an
 });
 
 test('portraits survive handoff and expose only the eligible coworker at a venue', () => {
-  let state = createMatch({ names: ['Cedar', 'Maple'], mode: 'local', portraits: ['braids', 'cali'] });
-  assert.equal(new Set(portraits.map(({ id }) => id)).size, 12);
-  assert.deepEqual(projectPublic(state).seats.map(({ portrait }) => portrait), ['braids', 'cali']);
+  let state = createMatch({ names: ['Cedar', 'Maple'], mode: 'local', portraits: ['mason', 'cali'] });
+  assert.equal(new Set(portraits.map(({ id }) => id)).size, portraits.length);
+  assert.deepEqual(projectPublic(state).seats.map(({ portrait }) => portrait), ['mason', 'cali']);
   assert.equal(projectPlayer(state, 1), null);
 
   function send(command, now = 0) {
@@ -184,18 +184,38 @@ test('portraits survive handoff and expose only the eligible coworker at a venue
   }
 
   arrive(1);
-  assert.equal(projectPlayer(state, 1).workerPortrait, undefined);
+  assert.equal(projectPlayer(state, 1).workerPortrait, 'cali');
   send({ id: 'shift', type: 'work', seat: 1 });
   send({ id: 'end', type: 'endWeek', seat: 1 });
   assert.equal(projectPlayer(state, 2), null);
   arrive(2);
   assert.equal(projectPlayer(state, 2).portrait, 'cali');
-  assert.equal(projectPlayer(state, 2).workerPortrait, 'braids');
+  assert.equal(projectPlayer(state, 2).workerPortrait, 'mason');
   assert.doesNotMatch(JSON.stringify(projectPublic(state)), /workerPortrait|lastWorkedVenue|minutesWorked/);
 
   delete state.seats[0].portrait;
   assert.equal(projectPublic(state).seats[0].portrait, portraitForSeat(1));
   assert.equal(projectPlayer(state, 2).workerPortrait, portraitForSeat(1));
+});
+
+test('workplace portraits choose among employed coworkers and never show the visitor’s portrait', () => {
+  const choices = new Set();
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const state = beginWeek(createMatch({ names: ['Visitor', 'Cedar', 'Maple', 'Duplicate', 'Former'],
+      portraits: ['brent', 'mason', 'cali', 'brent', 'grandma'], mode: 'simultaneous', seed }));
+    state.seats[0].location = 'poutine';
+    state.seats[4].job = 'dollar:stock';
+    const portrait = projectPlayer(state, 1).workerPortrait;
+    assert(['mason', 'cali'].includes(portrait));
+    assert.equal(projectPlayer(state, 1).workerPortrait, portrait);
+    choices.add(portrait);
+
+    const updated = removeSeat(state, 2);
+    assert.equal(projectPlayer(updated, 1).workerPortrait, 'cali');
+    updated.seats[2].job = 'dollar:stock';
+    assert.equal(projectPlayer(updated, 1).workerPortrait, undefined);
+  }
+  assert.equal(choices.size, 2);
 });
 
 test('network turns advance one seat at a time for two weeks', () => {

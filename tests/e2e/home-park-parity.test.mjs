@@ -190,7 +190,7 @@ test('A camp is visible to any West End Park visitor and resident supplies stay 
         await page.route('**/api/session', route => route.fulfill({ json: { snapshot } }));
         let live;
         await page.routeWebSocket('**/live', socket => { live = socket; });
-        await page.goto(new URL('/lan', entry).href);
+        await page.goto(new URL('/network', entry).href);
         await page.locator('[data-pawn="1"]').waitFor();
         await page.locator('[data-pawn="2"]').waitFor();
         await button(page, 'Current Location').tap();

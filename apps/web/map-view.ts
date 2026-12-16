@@ -145,6 +145,25 @@ function roadSegments(frame:Frame,from:string,to:string,begin:number,finish:numb
   })
 }
 
+function roadFacing(segments:readonly RoadSegment[]) {
+  const segment = segments.findLast(({start,end})=>Math.abs(end[0]-start[0]) > 0.00001)
+  if (segment) return segment.end[0] < segment.start[0] ? 'left' : 'right'
+}
+
+function tripFacing(frame:Frame,nodes:string[],from:string,to:string|undefined,fraction:number,traveled:RoadSegment[]) {
+  if (to) {
+    const facing = roadFacing(traveled.length ? traveled : roadSegments(frame,from,to,fraction,1).slice(0,1))
+    if (facing) return facing
+  }
+  // Vertical pieces keep the last horizontal heading, including across a junction.
+  const edge = to ? nodes.findIndex((node,index)=>node === from && nodes[index+1] === to) : nodes.length-1
+  for (let index = edge-1; index >= 0; index--) {
+    const facing = roadFacing(roadSegments(frame,nodes[index],nodes[index+1],0,1))
+    if (facing) return facing
+  }
+  return 'right'
+}
+
 function routeMarkup(seats:readonly PublicSeat[],frame:Frame) {
   type Segment = {road:string;start:Point;end:Point;forward:boolean}
   const usersByRoad = new Map<string,Set<number>>()
@@ -279,13 +298,17 @@ export function placePawns(container: HTMLElement, map: string, view: BoardView,
     if (!pawn) continue
     const trip = seat.trip
     let point = frame.points[seat.location]
+    let facing = 'right'
     if (trip && motion) {
       const {from,to,fraction} = tripProgress(trip,now).anchor
       const start = frame.points[from]
       const finish = to && frame.points[to]
-      const progressed = to && roadSegments(frame,from,to,0,fraction).at(-1)?.end
+      const traveled = to ? roadSegments(frame,from,to,0,fraction) : []
+      const progressed = traveled.at(-1)?.end
       point = progressed || start || finish || point
+      facing = tripFacing(frame,trip.nodes,from,to,fraction,traveled)
     }
+    if (pawn.dataset.facing !== facing) pawn.dataset.facing = facing
     pawn.hidden = !point
     if (!point) continue
     const position = point.join(',')

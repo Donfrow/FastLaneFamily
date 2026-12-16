@@ -1,10 +1,10 @@
 # FastLaneFamily on Windows Docker Desktop
 
-The game is available through `https://play.fewster.org/lan` and on the private LAN at `https://192.168.4.219:17442/lan`. One host browser drives the TV. Each player uses the room code shown on the TV.
+The network game starts on the private LAN at `https://192.168.4.219:17442/network`. The public URL, `https://play.fewster.org/network`, is available when the Cloudflare tunnel is started manually. One host browser drives the TV. Each player uses the room code shown on the TV.
 
 ## Launch on Windows
 
-The workspace deployment uses `https://192.168.4.219:17442/lan`. For another machine, substitute its address on the private LAN and an available TCP port. A newly configured endpoint needs a leaf certificate for that address.
+The workspace deployment uses `https://192.168.4.219:17442/network`. For another machine, substitute its address on the private LAN and an available TCP port. A newly configured endpoint needs a leaf certificate for that address.
 
 The Compose project is `fastlanefamily`. It uses the `fastlanefamily_data` volume for saved games and the external `fastlanefamily_tunnel_token` volume for the Cloudflare credential. On a new install, provision the existing named tunnel credential into that volume as `/token` with owner UID and GID 65532 and mode 0400. The Cloudflare route targets `https://fastlanefamily:8443` and verifies the origin with the LAN certificate address as the origin server name and `/tmp/fastlanefamily-ca.crt` as the CA pool. The game image uses Node.js 24 on Alpine, installs production dependencies from the lockfile, and copies the locally built web client.
 
@@ -22,13 +22,47 @@ The certificate script uses OpenSSL from Git for Windows by default. Pass `-Open
 
 For controllers unable to reach the LAN address, check that the devices share the same reachable private network, including any Wi-Fi client isolation setting. If Windows Firewall requires a rule, restrict the inbound TCP port to the private profile, the intended interface address, and the local subnet. Keep the router’s WAN port forwarding disabled.
 
+## Start or stop remote play
+
+The tunnel and its public audit proxy start only when you opt in. Docker Desktop also leaves them stopped after an engine restart, even if they were running before it.
+
+From the workspace root, start remote play with:
+
+```powershell
+docker compose --env-file .\deploy\docker\.env -f .\deploy\docker\compose.yaml --profile public up -d tunnel origin_audit
+```
+
+Stop remote play with:
+
+```powershell
+docker compose --env-file .\deploy\docker\.env -f .\deploy\docker\compose.yaml --profile public stop tunnel origin_audit
+```
+
 ## Container networking
 
-The game has no published ports and is attached only to an isolated Docker bridge with no default route. The LAN relay publishes the configured private Windows address, forwards TLS to the game, and can send back traffic for existing LAN connections. Its only permitted new connection is to the game's HTTPS port.
+The game has no published ports and is attached only to an isolated Docker bridge with no default route. The LAN relay publishes the configured private Windows address and forwards game requests over verified HTTPS. It can reply on existing LAN connections, and its only permitted new connection is to the game's HTTPS port.
 
-The tunnel connector has no published ports. Its outbound rules permit the game's HTTPS port, Cloudflare's public DNS resolvers, and the documented global IPv4 tunnel endpoints on TCP 7844. Both the relay and the connector apply default-drop rules before starting and then run without Linux capabilities. Review the [Cloudflare tunnel endpoint list](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/) when updating the connector image.
+The tunnel connector has no published ports. Its outbound rules permit the public audit proxy's HTTPS port, Cloudflare's public DNS resolvers, and the documented global IPv4 tunnel endpoints on TCP 7844. The public proxy accepts game requests only from the tunnel connector and can open connections only to the game and Cloudflare's public DNS resolvers for reverse DNS. All three processes apply default-drop rules before starting and then run without Linux capabilities. Review the [Cloudflare tunnel endpoint list](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/) when updating the connector image.
 
-After changing the network configuration, verify HTTPS at both game addresses. From the game container and each ingress container's network namespace, also check that new connections to the Windows Docker Desktop host address, the Windows LAN address, and the LAN gateway fail.
+After changing the network configuration, verify LAN HTTPS and check the public URL while the tunnel is running. From the game container and each ingress container's network namespace, also check that new connections to the Windows Docker Desktop host address, the Windows LAN address, and the LAN gateway fail.
+
+## Connection history
+
+Run these commands on the Windows host with Docker access:
+
+```powershell
+docker exec --user node fastlanefamily-lan node /app/connection-report.mjs
+docker exec --user node fastlanefamily-lan node /app/connection-report.mjs --ip 203.0.113.12
+docker exec --user node fastlanefamily-lan node /app/connection-report.mjs --limit 10000 --json
+```
+
+Each row shows the source, observed IP, reverse-DNS hostname and approximate city, region, and country when available, first and last request times in Eastern time (EST/EDT), and the number of HTTP requests or WebSocket handshakes for that IP on that Eastern calendar day. The JSON report also includes UTC timestamps. Requests counted are those forwarded to the game or handled by its ingress proxy after parsing HTTP. Cloudflare-blocked traffic and failed TLS handshakes may appear only in edge or proxy diagnostics.
+
+For public traffic the proxy trusts the Cloudflare client-IP headers only on the dedicated tunnel path. LAN records contain the address Docker Desktop presents to the LAN proxy, which can be a host or gateway address if Docker rewrites it. LAN addresses are kept local and are excluded from public reverse DNS and geolocation.
+
+The private `fastlanefamily_connection_audit` Docker volume survives container replacement. The database retains up to 30 Eastern calendar days and the 10,000 most recent IP/day rows, with a 16 MiB SQLite database limit plus its temporary rollback journal. Requests from a repeated source update the same row for that day. Proxy diagnostics are rotated separately.
+
+IP geolocation by [DB-IP](https://db-ip.com/db/download/ip-to-city-lite), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Locations are estimates for the public IP. A VPN, carrier network, or proxy can show its exit location.
 
 To check the TLS endpoint from the host without changing its trust store:
 

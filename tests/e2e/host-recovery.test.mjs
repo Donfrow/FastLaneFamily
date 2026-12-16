@@ -38,7 +38,7 @@ test('the downloaded host secret restores control exactly once and stays out of 
     assert(/^[A-Za-z0-9_-]{43}$/.test(secret),'The file contains a valid recovery token.');
     await button(host,'Download host recovery secret').waitFor({state:'hidden'});
 
-    await owner.goto('/lan');
+    await owner.goto('/network');
     await owner.getByLabel('Room code',{exact:true}).fill(code);
     await button(owner,'Find room').click();
     await owner.getByLabel('Player name',{exact:true}).fill('QA Recovery Controller');
@@ -74,7 +74,7 @@ test('the downloaded host secret restores control exactly once and stays out of 
     assert.equal(heldRoute.hold.quote.destination,'poutine');
 
     const recover = async page => {
-      await page.goto('/lan');
+      await page.goto('/network');
       await button(page,'Recover a host').click();
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await page.getByLabel('Recovery secret',{exact:true}).evaluate((input,value)=>{ input.value = value; },secret);

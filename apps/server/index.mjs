@@ -5,7 +5,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
-import { isInitialScene, isOpeningProfile, isPortrait, isTargets } from '../../packages/game-core/index.ts';
+import { isInitialScene, isOpeningProfile, isPortrait, isTargets, newMatchOpening } from '../../packages/game-core/index.ts';
 import { isApartment } from '../../packages/game-core/housing.ts';
 import { isCareerTime, isJob } from '../../packages/game-core/career.ts';
 import { isStudyPercent } from '../../packages/game-core/education.ts';
@@ -13,7 +13,7 @@ import { isStockTicker } from '../../packages/game-core/banking.ts';
 import { isGroceryPack, isShopQuantity } from '../../packages/game-core/inventory.ts';
 import { isTravelMode, isTransportProfile } from '../../packages/game-core/travel-modes.ts';
 import { isNewsPenalty } from '../../packages/game-core/news.ts';
-import { RoomError, canManage, normalizeCode, openRooms, pendingRejoins, snapshot, validCode } from './rooms.mjs';
+import { RoomError, allowsTurnCast, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, validCode } from './rooms.mjs';
 
 const env = process.env;
 const bind = env.FASTLANE_BIND || '127.0.0.1';
@@ -29,6 +29,10 @@ const recoveryCookie = 'flf_recovery';
 const displayCookie = 'flf_display';
 const sockets = new Map();
 const requests = new Map();
+const casts = new Map();
+const castPayloadLimit = 1024 * 1024;
+const castFrameInterval = 80;
+let castSequence = 0;
 
 if (!tls && (env.FASTLANE_TLS_CERT || env.FASTLANE_TLS_KEY || !['127.0.0.1', '::1'].includes(bind))) {
   throw new Error('Configure FASTLANE_TLS_CERT and FASTLANE_TLS_KEY to serve the LAN over HTTPS.');
@@ -45,7 +49,9 @@ function broadcast(room) {
   for (const [key, client] of sockets) {
     if (client.code !== room.code || client.socket.readyState !== WebSocket.OPEN) continue;
     const authorization = rooms.authorize(room, client.token);
+    if (client.pendingCast && !isCasting(room, client, client.pendingCast.week)) discardPendingCast(client);
     if (!authorization) {
+      discardPendingCast(client);
       const kicked = client.seat && room.seats[client.seat - 1]?.presence === 'removed';
       client.socket.send(JSON.stringify({ type: kicked ? 'removed' : 'replaced' }));
       sockets.delete(key);
@@ -54,6 +60,105 @@ function broadcast(room) {
       client.socket.send(JSON.stringify(snapshot(room, authorization)));
     }
   }
+  clearInactiveCast(room);
+}
+
+function isCasting(room, client, week) {
+  const match = room.match;
+  return allowsTurnCast(room) && match?.phase === 'active' && match.active === client.seat && match.week === week &&
+    match.seats[client.seat - 1]?.phase === 'playing' && room.seats[client.seat - 1]?.presence === 'connected' &&
+    sockets.get(client.key) === client && client.socket.readyState === WebSocket.OPEN;
+}
+
+function currentCast(room) {
+  const cast = casts.get(room.code);
+  return cast && isCasting(room, cast.source, cast.frame.week) ? cast.frame : null;
+}
+
+function castRecipient(client) {
+  return client.role === 'host' || client.watching;
+}
+
+function sendCast(client, frame) {
+  if (client.socket.readyState !== WebSocket.OPEN || (frame && client.socket.bufferedAmount > castPayloadLimit)) return;
+  client.socket.send(JSON.stringify({ type: 'cast', frame: frame?.seat === client.seat ? null : frame }));
+}
+
+function broadcastCast(room, frame) {
+  for (const client of sockets.values()) {
+    if (client.code === room.code && castRecipient(client) && (!frame || frame.seat !== client.seat)) sendCast(client, frame);
+  }
+}
+
+function clearInactiveCast(room) {
+  if (casts.has(room.code) && !currentCast(room)) {
+    casts.delete(room.code);
+    broadcastCast(room, null);
+  }
+}
+
+function castSourceRoom(client, value) {
+  const room = rooms.load(client.code);
+  if (room && isCasting(room, client, value.week) && isInteger(value.revision, 1, room.revision) &&
+      rooms.authorize(room, client.token)?.seat === client.seat) return room;
+}
+
+function publishCast(client, value) {
+  const room = castSourceRoom(client, value);
+  if (!room) return;
+  const previous = casts.get(room.code);
+  if (previous?.source === client && previous.revision > value.revision) return;
+  castSequence = Math.max(Date.now(), castSequence + 1);
+  const frame = { sequence: castSequence, seat: client.seat, week: value.week, html: value.html, scroll: value.scroll };
+  casts.set(room.code, { source: client, revision: value.revision, frame });
+  broadcastCast(room, frame);
+}
+
+function validCastScroll(scroll) {
+  return scroll === undefined || (Array.isArray(scroll) && scroll.length <= 50 &&
+    scroll.every(entry => Array.isArray(entry) && entry.length === 3 && isInteger(entry[0], 0, 1_000_000) &&
+      entry.slice(1).every(position => Number.isFinite(position) && Math.abs(position) <= 1_000_000)));
+}
+
+function discardPendingCast(client) {
+  clearTimeout(client.castTimer);
+  client.castTimer = undefined;
+  client.pendingCast = undefined;
+}
+
+function castMessage(client, data, binary) {
+  if (binary || client.role !== 'player' || sockets.get(client.key) !== client) return;
+  const now = Date.now();
+  if (!client.castRate || client.castRate.until <= now) client.castRate = { count: 0, until: now + 1000 };
+  if (++client.castRate.count > 40) {
+    client.socket.close(1008, 'Too many TV messages.');
+    return;
+  }
+  let value;
+  try {
+    value = JSON.parse(data.toString());
+  } catch {
+    return;
+  }
+  if (value?.type === 'cast-watch' && typeof value.enabled === 'boolean') {
+    const room = rooms.load(client.code);
+    if (!room || !allowsTurnCast(room) || !rooms.authorize(room, client.token)) return;
+    client.watching = value.enabled;
+    sendCast(client, client.watching ? currentCast(room) : null);
+    return;
+  }
+  if (value?.type !== 'cast-frame' || !isInteger(value.week, 1) || !isInteger(value.revision, 1) ||
+      !isText(value.html, castPayloadLimit) || !validCastScroll(value.scroll) || !castSourceRoom(client, value)) return;
+  // Keep the newest screen when several interface changes arrive together.
+  if (client.pendingCast?.week === value.week && client.pendingCast.revision > value.revision) return;
+  client.pendingCast = value;
+  if (client.castTimer) return;
+  client.castTimer = setTimeout(() => {
+    client.castTimer = undefined;
+    const pending = client.pendingCast;
+    client.pendingCast = undefined;
+    publishCast(client, pending);
+  }, castFrameInterval);
 }
 
 function json(response, status, payload, cookies = []) {
@@ -310,7 +415,7 @@ function originAllowed(request) {
   return request.headers.origin === protocol + '//' + request.headers.host;
 }
 
-async function api(request, response, path) {
+async function api(request, response, path, query) {
   if (request.method === 'GET' && path === '/api/display') {
     const check = credential(request, displayCookie);
     if (!check) throw new RoomError(401, 'Open the TV display from the host controls.');
@@ -318,7 +423,11 @@ async function api(request, response, path) {
     const display = rooms.displaySnapshot(room, check.token);
     const saved = credential(request);
     const hostControls = saved?.code === room.code && rooms.authorize(room, saved.token)?.role === 'host';
-    return json(response, 200, { snapshot: display, hostControls, ...(hostControls ? { pendingRejoins: pendingRejoins(room) } : {}) });
+    const frame = room.mode === 'turn-cast' ? currentCast(room) : undefined;
+    const castUnchanged = frame && String(frame.sequence) === query.get('castSequence');
+    return json(response, 200, { snapshot: display, hostControls,
+      ...(frame === undefined || castUnchanged ? {} : { cast: frame }),
+      ...(hostControls ? { pendingRejoins: pendingRejoins(room) } : {}) });
   }
   if (request.method === 'GET' && path === '/api/session') {
     const { room, auth } = scope(request);
@@ -342,12 +451,15 @@ async function api(request, response, path) {
   switch (path) {
     case '/api/rooms': {
       limit(request, path, 12);
-      const { mode = 'simultaneous', seed = 42, capacity = mode === 'turn-based' ? 2 : 6, advancedFood = false,
-        studyPercent = 100, careerTime = 'fast', transportProfile = 'starter', home = 'slum', startingCash = 200000,
-        openingProfile = mode === 'simultaneous' ? 'fresh' : 'guided', initialScene = 'clear', cbcPenalty = 'standard', targets } = value;
-      requireValue(['simultaneous', 'turn-based'].includes(mode), 'Choose a room mode.');
+      const { mode = 'simultaneous', capacity = mode === 'turn-based' ? 2 : 6, advancedFood = false,
+        studyPercent = 100, careerTime = 'fast', transportProfile = 'starter', targets, hidePlayerTurns = false,
+        seed, home, startingCash, openingProfile, initialScene, cbcPenalty } = { ...newMatchOpening, ...value };
+      requireValue(['simultaneous', 'turn-based', 'turn-cast', 'device-turns'].includes(mode), 'Choose a room mode.');
       requireValue(isInteger(capacity, 1, 6) && isInteger(seed, 0, 2 ** 32 - 1), 'Choose a capacity of 1 to 6 players and a valid seed.');
       requireValue(mode !== 'turn-based' || capacity === 2, 'Turn-based rooms have exactly two seats.');
+      requireValue(mode !== 'turn-cast' || capacity >= 2, 'Choose a TV turn room capacity of 2 to 6 players.');
+      requireValue(mode !== 'device-turns' || capacity >= 2, 'Choose a device turn room capacity of 2 to 6 players.');
+      requireValue(mode !== 'device-turns' || typeof hidePlayerTurns === 'boolean', 'Choose whether to hide other players’ turns.');
       requireValue(typeof advancedFood === 'boolean', 'Choose an Advanced food mode setting.');
       requireValue(isStudyPercent(studyPercent) && isCareerTime(careerTime), 'Choose valid education and career settings.');
       requireValue(isTransportProfile(transportProfile), 'Choose a starting transport option.');
@@ -355,9 +467,9 @@ async function api(request, response, path) {
       requireValue(isNewsPenalty(cbcPenalty), 'Choose a valid CBC hiring penalty.');
       requireValue(isApartment(home) && isInteger(startingCash,0), 'Choose a starting home and cash balance.');
       requireValue(targets === undefined || isTargets(targets), 'Set each victory target from 1 to 100.');
-      const name = mode === 'turn-based' ? playerName(value) : undefined;
+      const name = isPlayerManagedMode(mode) ? playerName(value) : undefined;
       const { room, token, recoverySecret } = rooms.create({ capacity, seed, mode, name, portrait: value.portrait,
-        advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, openingProfile, initialScene, cbcPenalty, targets }, now);
+        advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, openingProfile, initialScene, cbcPenalty, targets, hidePlayerTurns }, now);
       return json(response, 201, { snapshot: snapshot(room, rooms.authorize(room, token)), recoverySecret }, [cookie(sessionCookie, room.code, token)]);
     }
     case '/api/host/recover': {
@@ -460,11 +572,12 @@ function mediaRange(header, size) {
 
 async function serve(request, response) {
   try {
-    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const url = new URL(request.url, 'http://localhost');
+    const path = decodeURIComponent(url.pathname);
     if (path === '/healthz' && request.method === 'GET') return json(response, 200, { ok: true });
-    if (path.startsWith('/api/')) return await api(request, response, path);
+    if (path.startsWith('/api/')) return await api(request, response, path, url.searchParams);
     if (!['GET', 'HEAD'].includes(request.method)) throw new RoomError(405, 'Method unavailable.');
-    const entry = ['/', '/lan', '/lan/', '/display', '/display/'].includes(path);
+    const entry = ['/', '/network', '/network/', '/display', '/display/'].includes(path);
     if (!entry && !path.startsWith('/assets/')) throw new RoomError(404, 'Page not found.');
     const file = resolve(web, entry ? 'index.html' : '.' + path);
     if (!file.startsWith(web + sep)) throw new RoomError(404, 'File not found.');
@@ -505,6 +618,7 @@ const server = tls ? createHttpsServer({
   cert: readFileSync(env.FASTLANE_TLS_CERT), key: readFileSync(env.FASTLANE_TLS_KEY),
 }, serve) : createHttpServer(serve);
 const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+const castWs = new WebSocketServer({ noServer: true, maxPayload: castPayloadLimit });
 
 server.on('upgrade', (request, socket, head) => {
   const reject = () => socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
@@ -513,28 +627,38 @@ server.on('upgrade', (request, socket, head) => {
     const { room, auth } = scope(request);
     const saved = credential(request);
     const key = room.code + ':' + auth.role + ':' + (auth.seat ?? '');
-    ws.handleUpgrade(request, socket, head, client => {
+    const liveServer = allowsTurnCast(room) ? castWs : ws;
+    liveServer.handleUpgrade(request, socket, head, client => {
       const previous = sockets.get(key);
-      sockets.set(key, { socket: client, code: room.code, seat: auth.seat, token: saved.token });
+      const connection = { socket: client, key, code: room.code, role: auth.role, seat: auth.seat, token: saved.token };
+      sockets.set(key, connection);
+      clearInactiveCast(room);
+      if (previous) discardPendingCast(previous);
       if (previous?.socket.readyState === WebSocket.OPEN) {
         previous.socket.send(JSON.stringify({ type: 'replaced' }));
         previous.socket.close(4001, 'Session replaced');
       }
       client.alive = true;
       client.on('pong', () => { client.alive = true; });
-      client.on('message', () => client.close(1008, 'Use the action endpoint.'));
+      if (liveServer === castWs) client.on('message', (data, binary) => castMessage(connection, data, binary));
+      else client.on('message', () => client.close(1008, 'Use the action endpoint.'));
       client.on('error', () => client.terminate());
       client.on('close', () => {
-        if (sockets.get(key)?.socket !== client) return;
+        discardPendingCast(connection);
+        if (sockets.get(key) !== connection) return;
         sockets.delete(key);
         if (auth.seat) {
           const current = rooms.load(room.code);
-          if (current && rooms.authorize(current, saved.token)) rooms.setPresence(current, auth.seat, false, Date.now());
+          if (current) {
+            if (rooms.authorize(current, saved.token)) rooms.setPresence(current, auth.seat, false, Date.now());
+            clearInactiveCast(current);
+          }
         }
       });
       const revision = room.revision;
       if (auth.seat) rooms.setPresence(room, auth.seat, true, Date.now());
       if (room.revision === revision) client.send(JSON.stringify(snapshot(room, auth)));
+      if (room.mode === 'turn-cast' && auth.role === 'host') sendCast(connection, currentCast(room));
     });
   } catch {
     reject();

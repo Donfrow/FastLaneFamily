@@ -129,7 +129,7 @@ test('desktop and phone rent payments share one lease across a restarted LAN aut
       const page = await browser.newPage({baseURL:url,viewport:{width:1366,height:768},reducedMotion:'reduce'});
       page.setDefaultTimeout(8000);
       await page.context().addCookies([{url,name:'flf_session',value:`${code}.${token}`,httpOnly:true}]);
-      await page.goto('/lan');
+      await page.goto('/network');
       return page;
     }
     const [host,owner,peer] = await Promise.all(tokens.map(pageFor));

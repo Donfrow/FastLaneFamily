@@ -50,7 +50,7 @@ async function throughBrowser(fixture,run) {
       const page = await browser.newPage({baseURL:server.baseURL,viewport:{width:1366,height:768},reducedMotion:'reduce'});
       page.setDefaultTimeout(9000);
       await page.context().addCookies([{url:server.baseURL,name:'flf_session',value:`${fixture.room.code}.${token}`,httpOnly:true}]);
-      await page.goto('/lan');
+      await page.goto('/network');
       return page;
     }));
     await button(owner,'End Week').waitFor();

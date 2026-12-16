@@ -184,7 +184,7 @@ async function connect(browser,authority,fixture,token,settings={}) {
   const page=await browser.newPage({...desktop,...settings,baseURL:authority.baseURL});
   page.setDefaultTimeout(10_000);
   await page.context().addCookies([{url:authority.baseURL,name:'flf_session',value:`${fixture.room.code}.${token}`,httpOnly:true}]);
-  await page.goto('/lan');
+  await page.goto('/network');
   return page;
 }
 

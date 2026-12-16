@@ -351,7 +351,7 @@ test('LAN settings remain on the controller browser and survive reloading it', {
     assert.equal(creation.request().postDataJSON().cbcPenalty, 'low');
     const { snapshot: { code } } = await creation.json();
     for (const [page, name] of [[driver, player], [peer, other]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

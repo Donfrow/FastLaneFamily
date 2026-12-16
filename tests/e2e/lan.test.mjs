@@ -150,7 +150,7 @@ test('short host setup can scroll, create, and start with remote-style clicks', 
       const { x, y } = await center(control);
       await host.mouse.click(x, y);
     };
-    await host.goto('/lan?menu=1&play=together');
+    await host.goto('/network?menu=1&play=together');
     const create = button('Create room');
     await create.waitFor();
     await center(create);
@@ -178,7 +178,7 @@ test('short host setup can scroll, create, and start with remote-style clicks', 
     await click(create);
     const { snapshot: { code, capacity } } = await (await created).json();
     assert.equal(capacity, 2);
-    await join(player, '/lan', code, 'Remote Setup Controller');
+    await join(player, '/network', code, 'Remote Setup Controller');
     const startGame = button('Start game');
     await eventually(() => startGame.isEnabled(), Boolean, 'The host can start after a player joins');
     await click(startGame);
@@ -208,14 +208,14 @@ test('simultaneous rooms reserve portraits and start fresh with the player bar a
     assert.equal(oldStats.career.job,'poutine:crew');
     assert(oldStats.transport.scooter);
 
-    await host.goto('/lan?menu=1&play=together');
+    await host.goto('/network?menu=1&play=together');
     assert.equal(await host.getByLabel('Opening profile').inputValue(),'fresh');
     assert.equal(await host.getByLabel('Starting transport').inputValue(),'starter');
     const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await press(host,'Create room');
     const {code} = (await (await created).json()).snapshot;
     assert.notEqual(code,oldCode);
-    for (const [page,name,entry] of [[first,'Bubbab','/lan?menu=1'],[second,'Second','/lan']]) {
+    for (const [page,name,entry] of [[first,'Bubbab','/network?menu=1'],[second,'Second','/network']]) {
       await page.goto(entry);
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await press(page,'Find room');
@@ -292,7 +292,7 @@ test('V2 LAN browser entry supports a dedicated map and three controllers for tw
 }, async () => {
   const browser = await openBrowser();
   try {
-    const entry = new URL('/lan', base).href;
+    const entry = new URL('/network', base).href;
     const baseURL = new URL(base).origin;
     const host = await browser.newPage({ baseURL, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } });
     const hostTrace = trace(host);
@@ -474,7 +474,7 @@ test('V2 LAN accepts six controllers and serializes two Office applications for 
   let host;
   let code;
   try {
-    const entry = new URL('/lan', base).href;
+    const entry = new URL('/network', base).href;
     const options = { baseURL: new URL(base).origin, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 } };
     host = await browser.newPage(options);
     const created = await createRoom(host, entry, 6);
@@ -647,7 +647,7 @@ test('V2 LAN retries a lost purchase reply with the same command ID and one debi
   const browser = await openBrowser();
   try {
     const baseURL = new URL(base).origin;
-    const entry = new URL('/lan', base).href;
+    const entry = new URL('/network', base).href;
     const host = await browser.newPage({ baseURL, ignoreHTTPSErrors: true });
     const player = await browser.newPage({ baseURL, ignoreHTTPSErrors: true });
     const { snapshot: { code } } = await createRoom(host, entry, 1);

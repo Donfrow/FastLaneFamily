@@ -81,7 +81,7 @@ test('D017 native MP3 seeking returns the exact bounded, open-ended, and suffix 
 
 test('D018 all approved entry paths stay revalidatable and unknown assets stay outside the browser entry',options,async()=>{
   const local=await readFile(new URL('../../dist/index.html',import.meta.url));
-  for (const pathname of ['/','/lan','/lan/','/display','/display/']) {
+  for (const pathname of ['/','/network','/network/','/display','/display/']) {
     const [body,head]=await Promise.all([get(pathname),get(pathname,'HEAD')]);
     assert.equal(body.status,200,pathname);
     assert.equal(head.status,200,pathname);
@@ -91,7 +91,7 @@ test('D018 all approved entry paths stay revalidatable and unknown assets stay o
     assert.equal(head.body.length,0,pathname);
     assert.deepEqual(body.body,local,pathname);
   }
-  for (const pathname of ['/assets/missing-release-fixture.mp3','/nonexistent-entry']) {
+  for (const pathname of ['/lan','/lan/','/assets/missing-release-fixture.mp3','/nonexistent-entry']) {
     const absent=await get(pathname);
     assert.equal(absent.status,404);
     assert.match(absent.headers['content-type'],/^application\/json/);

@@ -4,11 +4,13 @@ import {publicNews} from './public-news.ts'
 import {action} from './ui-controls.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
 import {screenAwake} from './screen-awake.ts'
+import {turnCastViewer,type CastFrame} from './turn-cast.ts'
 import './lan.css'
 
-type DisplaySnapshot = {code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;
+type DisplaySnapshot = {code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;mode?:string;
   seats:{id:number;name:string;presence:string}[]}
 const board = document.querySelector<HTMLElement>('#board')!
+const castViewer = turnCastViewer(board)
 const audio = gameAudio(board)
 const awake = screenAwake(board)
 const news = publicNews(board,audio,()=>{ if (snapshot) render(snapshot) },true)
@@ -28,11 +30,14 @@ let pollTimer:number|undefined
 let animationFrame:number|undefined
 let statusMessage:string|undefined
 let endDialog:HTMLDialogElement|undefined
-const exitLink = '<a class="tv-launch" data-exit-tv href="/lan?from=tv">Exit TV display</a>'
+let castFrame:CastFrame|null = null
+const exitLink = '<a class="tv-launch" data-exit-tv href="/network?from=tv">Exit TV display</a>'
 
 function showStatus(message:string) {
   if (statusMessage === message) return
   statusMessage = message
+  castViewer.clear()
+  castFrame = null
   endDialog?.close()
   awake.update(false)
   news.update(undefined,undefined)
@@ -53,6 +58,7 @@ function render(room:DisplaySnapshot) {
   const phase = room.endedByHost ? 'Game ended by host' :
     town?.phase === 'over' ? (winners ? winners+' won' : 'Room closed') : publicWeekLabel(town)
   const canEnd = hostControls && town && town.phase !== 'over'
+  const active = room.mode === 'turn-cast' && town?.phase === 'active' ? seats.find(seat=>seat.id === town.active) : undefined
   const focused = document.activeElement
   const focusedAction = focused instanceof HTMLButtonElement && board.contains(focused) ? focused.dataset.action : undefined
   const exitFocused = focused?.matches('[data-exit-tv]')
@@ -73,18 +79,20 @@ function render(room:DisplaySnapshot) {
   const scroll = board.querySelector('.room-roster > ul')?.scrollLeft ?? 0
   const controlsScroll = board.querySelector('#host-info-controls')?.scrollTop ?? 0
   const controlsLabel = pendingRejoins.length ? `TV controls (${pendingRejoins.length} rejoin)` : 'TV controls'
-  board.innerHTML = mapMarkup('city',town ?? undefined,false,undefined,true) +
-    `<div class="host-info"><section class="room-banner" aria-label="TV room status"><h1>Room ${escape(code)}</h1><p>${phase} · ${seats.length}/${room.capacity} players</p></section>
+  for (const node of board.querySelectorAll(':scope > :not([data-turn-cast])')) node.remove()
+  board.insertAdjacentHTML('afterbegin',mapMarkup('city',town ?? undefined,false,undefined,true) +
+    `<div class="host-info"><section class="room-banner" aria-label="TV room status"><h1>Room ${escape(code)}</h1><p>${phase} · ${seats.length}/${room.capacity} players</p>
+      ${active ? `<p>${escape(active.name)} is playing their turn.</p>` : ''}</section>
       <div id="host-info-details"${hidden}>${players ? `<section class="room-roster" aria-label="Players"><ul tabindex="0">${players}</ul></section>` : ''}${news.summary()}</div>
       <div class="tv-footer-actions">
         ${action('toggle-host-info',hostInfoMinimized ? 'Show players' : 'Hide players',`aria-expanded="${!hostInfoMinimized}" aria-controls="host-info-details"`)}
         ${action('tv-controls',controlsLabel,`aria-expanded="${controlsOpen}" aria-controls="host-info-controls"`)}
-        ${hostControls && town?.phase === 'over' ? '<a class="tv-launch" href="/lan">New game</a>' : ''}
+        ${hostControls && town?.phase === 'over' ? '<a class="tv-launch" href="/network">New game</a>' : ''}
       </div>
       <section class="tv-room-panel" id="host-info-controls" aria-label="TV settings"${controlsOpen ? '' : ' hidden'}>
         ${requests}${status}${publicClosureMarkup(town)}<div class="tv-room-controls">
         ${audio.musicControl()}${audio.soundControl()}${awake.markup()}${exitLink}${canEnd ? action('end-tv-game','End game') : ''}
-        </div></section></div>` + news.alert()
+        </div></section></div>` + news.alert())
   const roster = board.querySelector<HTMLElement>('.room-roster > ul')
   if (roster) roster.scrollLeft = scroll
   board.querySelector('#host-info-controls')!.scrollTop = controlsScroll
@@ -206,9 +214,12 @@ async function sync() {
   if (stopped || polling) return
   polling = true
   try {
-    const reply = await fetch('/api/display',{cache:'no-store'})
+    const path = castFrame ? `/api/display?castSequence=${castFrame.sequence}` : '/api/display'
+    const reply = await fetch(path,{cache:'no-store'})
     if (stopped) return
     if (!reply.ok) {
+      castViewer.clear()
+      castFrame = null
       if (reply.status === 401 || reply.status === 403 || reply.status === 404 || reply.status === 410) {
         snapshot = undefined
         hostControls = false
@@ -221,12 +232,12 @@ async function sync() {
       }
       return
     }
-    const {snapshot:next,hostControls:nextHostControls,pendingRejoins:requests} = await reply.json() as
-      {snapshot:DisplaySnapshot;hostControls:boolean;pendingRejoins?:PendingRejoin[]}
+    const {snapshot:next,hostControls:nextHostControls,pendingRejoins:requests,cast} = await reply.json() as
+      {snapshot:DisplaySnapshot;hostControls:boolean;pendingRejoins?:PendingRejoin[];cast?:CastFrame|null}
     if (stopped) return
     if (!snapshot && nextHostControls && next.game?.phase === 'over') {
       stopped = true
-      location.replace('/lan')
+      location.replace('/network')
       return
     }
     clockOffset = next.serverTime-Date.now()
@@ -234,13 +245,23 @@ async function sync() {
     hostControls = nextHostControls
     pendingRejoins = hostControls ? requests ?? [] : []
     if (!hostControls || snapshot?.code !== next.code) approvalStatus = ''
-    if (controlsChanged || snapshot?.revision !== next.revision || snapshot?.code !== next.code) render(next)
+    const changed = snapshot?.revision !== next.revision || snapshot?.code !== next.code
+    if (controlsChanged || changed) render(next)
+    if (next.mode === 'turn-cast' && (cast !== undefined || changed)) {
+      if (cast !== undefined) castFrame = cast
+      castViewer.update(castFrame,next.game,clockOffset)
+    } else if (next.mode !== 'turn-cast' && castFrame) {
+      castFrame = null
+      castViewer.clear()
+    }
     snapshot = next
   } catch {
+    castViewer.clear()
+    castFrame = null
     if (!stopped && !snapshot) showStatus('Connecting to the host room…')
   } finally {
     polling = false
-    if (!stopped) pollTimer = window.setTimeout(sync,600)
+    if (!stopped) pollTimer = window.setTimeout(sync,snapshot?.mode === 'turn-cast' && snapshot.game?.phase === 'active' ? 250 : 600)
   }
 }
 
@@ -256,6 +277,8 @@ function move() {
 
 window.addEventListener('pagehide',()=>{
   stopped = true
+  castViewer.clear()
+  castFrame = null
   clearTimeout(pollTimer)
   if (animationFrame !== undefined) cancelAnimationFrame(animationFrame)
 })

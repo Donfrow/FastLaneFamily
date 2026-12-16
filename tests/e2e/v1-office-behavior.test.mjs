@@ -282,7 +282,7 @@ async function session(page) {
 }
 
 async function joinRoom(page, code, name) {
-  await page.goto('/lan');
+  await page.goto('/network');
   await page.getByLabel('Room code', { exact: true }).fill(code);
   await button(page, 'Find room').click();
   await page.getByLabel('Player name', { exact: true }).fill(name);
@@ -332,8 +332,7 @@ test('Alternating browsers keep Office Stockroom Clerk work and receipts with th
   try {
     const context = {...options,baseURL:new URL(lan).origin};
     const [first,second] = await Promise.all([browser.newPage(context),browser.newPage(context)]);
-    await first.goto('/');
-    await first.getByRole('link',{name:'Take turns on two browsers',exact:true}).click();
+    await first.goto('/network?menu=1&play=turns');
     await first.getByLabel('Player name',{exact:true}).fill('QA Counter Cedar');
     const created = first.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await button(first,'Create room').click();

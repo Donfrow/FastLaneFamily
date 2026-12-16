@@ -180,7 +180,7 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.equal(room.request().postDataJSON().startingCash, 180_000);
     const { snapshot: { code } } = await room.json();
     for (const [page, name] of [[owner, reporter], [other, rival]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

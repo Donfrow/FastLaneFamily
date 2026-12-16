@@ -435,7 +435,7 @@ test('LAN work markers follow each controller’s actual job and never reach the
     await tv.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
     await permitted.close();
     for (const [page, name] of [[owner, first], [peer, second]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);
@@ -503,13 +503,12 @@ test('In alternating browsers only the active seat receives and can operate the 
   try {
     const options = {...opts,baseURL:new URL(lanOrigin).origin};
     const [owner,peer] = await Promise.all([browser.newPage(options),browser.newPage(options)]);
-    await owner.goto('/');
-    await owner.getByRole('link',{name:'Take turns on two browsers',exact:true}).click();
+    await owner.goto('/network?menu=1&play=turns');
     await owner.getByLabel('Player name',{exact:true}).fill(first);
     const created = owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/rooms');
     await btn(owner,'Create room').click();
     const {snapshot:{code}} = await (await created).json();
-    await peer.goto('/lan');
+    await peer.goto('/network');
     await peer.getByLabel('Room code',{exact:true}).fill(code);
     await btn(peer,'Find room').click();
     await peer.getByLabel('Player name',{exact:true}).fill(second);

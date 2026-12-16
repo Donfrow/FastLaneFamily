@@ -73,7 +73,7 @@ test('host and TV show timestamp-based public travel and closure status with red
     for (const page of [normalTV,steadyTV]) {
       await page.route('**/api/display',route=>route.fulfill({json:{snapshot:snapshot('display')}}))
     }
-    await Promise.all([host.goto(new URL('/lan',entry).href),
+    await Promise.all([host.goto(new URL('/network',entry).href),
       ...[normalTV,steadyTV].map(page=>page.goto(new URL('/display',entry).href))])
     await Promise.all(pages.map(page=>page.getByRole('heading',{name:'Room MOV123'}).waitFor()))
     await Promise.all(pages.map(page=>page.waitForFunction(()=>{
@@ -215,9 +215,9 @@ test('public maps separate overlapping routes and keep a waiting player’s empl
     for (const [index,controller] of controllers.entries()) {
       const joined = await controller.request.post('/api/join',{headers,data:{code,name:names[index]}})
       assert.equal(joined.status(),201)
-      await controller.goto('/lan')
+      await controller.goto('/network')
     }
-    await host.goto('/lan')
+    await host.goto('/network')
     await button(host,'Enable TV display').click()
     const popupTask = host.context().waitForEvent('page')
     await host.getByRole('link',{name:'Open TV display',exact:true}).click()
@@ -418,9 +418,9 @@ test('live reduced-motion TV shares route timing and settles at the same public 
     await Promise.all([driver,passenger].map(async (page,index)=>{
       const reply = await page.request.post('/api/join',{headers,data:{code,name:names[index]}})
       assert.equal(reply.status(),201)
-      await page.goto('/lan')
+      await page.goto('/network')
     }))
-    await host.goto('/lan')
+    await host.goto('/network')
     await button(host,'Enable TV display').click()
     const tvOpening = host.context().waitForEvent('page')
     await host.getByRole('link',{name:'Open TV display',exact:true}).click()

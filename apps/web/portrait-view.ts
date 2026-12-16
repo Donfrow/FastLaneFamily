@@ -19,6 +19,7 @@ const illustrated:Record<string,Bust> = {
   'blue-hoodie':{skin:'#e0ae90', shade:'#a76c58', hair:'#5b4536', hairHighlight:'#8e7052', style:'curls', shirt:'#24375f'},
   lei:{skin:'#d6a07e', shade:'#995f4b', hair:'#2d2420', style:'bob', shirt:'#76736c'},
   grandma:{skin:'#edbaa0', shade:'#ac776e', hair:'#bec4cc', style:'bob', shirt:'#4b596b'},
+  mason:{skin:'#e7a47b', shade:'#a86850', hair:'#271a21', hairHighlight:'#654036', style:'crop', shirt:'#76462e'},
 }
 const busts = new Map<string,string>()
 
@@ -96,7 +97,7 @@ function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Bust, [shirt,acce
     rect(x+6,y,7,2,hair)
     rect(x+7,y+2,4,1,person.hairHighlight??gold)
   }
-  if (style==='crop') rect(x+5,y+3,6,1,'#e6d6cf')
+  if (style==='crop') rect(x+5,y+3,6,1,person.hairHighlight??'#e6d6cf')
   if (style==='cap' || style==='visor') {
     rect(x+4,y,11,5,ink)
     rect(x+5,y+1,9,3,shirt)
@@ -173,6 +174,10 @@ export function portraitImage(id:string | undefined, context:'setup'|'hud'|'pawn
 
 export function portraitName(id:string | undefined) {
   return portraits.find(item => item.id === id)?.name ?? ''
+}
+
+export function workerPortraitImage(id:string | undefined) {
+  return id ? portraitImage(id,'worker',portraitName(id)+' at work') : ''
 }
 
 export function portraitOptions(selected:string, taken:ReadonlySet<string> = new Set()) {

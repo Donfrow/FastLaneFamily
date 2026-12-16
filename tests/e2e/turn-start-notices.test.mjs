@@ -409,7 +409,7 @@ test('simultaneous weekly notices stay in front of the map at phone and desktop 
       assert.equal(created.status(),201);
       const {snapshot:{code}} = await created.json();
       assert((await player.request.post('/api/join',{headers,data:{code,name:'Weekly map notices'}})).ok());
-      await player.goto('/lan');
+      await player.goto('/network');
       assert((await host.request.post('/api/host/start',{headers,data:{code}})).ok());
       await btn(player,'End Week').click();
       const overlay = openingProfile === 'classic' ? dialog(player,'Start Week') : player.locator('.weekly-notice-window');
@@ -476,7 +476,7 @@ test('CBC dismissal settles in the saved room and exposes two recovery weeks onl
         if (new URL(socket.url()).pathname === '/live') socket.on('framereceived',({payload})=>frames[index].push(payload.toString()));
       });
       await page.context().addCookies([{url:authority.baseURL,name:'flf_session',value:`${room.code}.${token}`,httpOnly:true}]);
-      await page.goto('/lan');
+      await page.goto('/network');
       return page;
     }));
     await Promise.all([owner,peer].map(page=>btn(page,'End Week').waitFor()));
@@ -567,7 +567,7 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     await btn(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
     for (const [page, name] of [[owner, ownerName], [guest, otherName]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

@@ -122,7 +122,7 @@ test('a seeded isolated district remains camera-accessible in the real LAN contr
       commands++
       return route.fulfill({status:409,json:{error:'The camera test must never commit a command.'}})
     })
-    await page.goto(new URL('/lan',entry).href)
+    await page.goto(new URL('/network',entry).href)
     await button(page,'End Week').waitFor()
     const before = await startingPose(page)
     const cityMarkers = roads.filter(road=>state.town.closed.includes(road.id) && map.city.points[road.a] && map.city.points[road.b])

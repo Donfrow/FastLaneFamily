@@ -233,11 +233,11 @@
 .casino-reel [data-symbol="bell"] { background-position-x: 66.667%; }
 .casino-reel [data-symbol="bar"] { background-position-x: 100%; }
 .casino-stage .casino-lever {
+  --pivot-y: 83%;
   position: absolute;
   top: 21%;
   left: 93%;
-  display: grid;
-  place-items: center;
+  translate: -50% 0;
   min-width: 25px;
   width: 30%;
   height: 43%;
@@ -247,14 +247,29 @@
   background: transparent;
 }
 .casino-lever span {
-  position: relative;
+  position: absolute;
+  top: var(--pivot-y);
+  left: 50%;
   width: 23%;
   height: 73%;
   border: max(1px, .45cqw) solid #5e3037;
   border-radius: 14%;
   background: linear-gradient(90deg, #965f53 24%, #fbdb9b 24% 57%, #ba8d70 57%);
+  translate: -50% -95%;
   transform: rotate(12deg);
   transform-origin: 50% 95%;
+}
+.casino-lever::after {
+  content: '';
+  position: absolute;
+  top: var(--pivot-y);
+  left: 50%;
+  width: max(7px, 32%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 1px solid #5e3037;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fbdb9b, #ba8d70 52%, #965f53 65%);
 }
 .casino-lever span::before {
   content: '';

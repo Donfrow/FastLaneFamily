@@ -30,7 +30,7 @@ async function play(name,run,companion) {
     await button(host,'Create room').click();
     const {snapshot:{code}} = await (await created).json();
     async function join(controller,nickname) {
-      await controller.goto('/lan');
+      await controller.goto('/network');
       await controller.getByLabel('Room code',{exact:true}).fill(code);
       await button(controller,'Find room').click();
       await controller.getByLabel('Player name',{exact:true}).fill(nickname);

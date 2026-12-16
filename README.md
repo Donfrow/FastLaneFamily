@@ -80,9 +80,9 @@ Run `npm run check` and `npm run test:core` for the rules checks. With the web
 server running, use `npm run test:local` for the two-week browser regression.
 Use `npm run test:reference` to serve and test the frozen V1 VGA entry.
 
-## Play on the LAN
+## Play on the network
 
-On this Docker machine, open [the FastLaneFamily LAN entry](https://192.168.4.219:17442/lan).
+On your LAN, open [the FastLaneFamily network game](https://192.168.4.219:17442/network).
 On the device connected to the TV, choose **Play at the same time** and create the room.
 Each player opens the same address on a separate device, enters the code shown
 on the host map, then chooses **Find room** and **Join room**. Start from the host

@@ -10,8 +10,8 @@ const players = ['Map Clock Cedar', 'Map Clock Maple'];
 const controls = '.map-status, .map-clocks';
 const town = page => page.getByRole('region', { name: 'Town board', exact: true });
 const button = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
-const timeBar = page => town(page).locator('.map-clock-time progress');
-const healthBar = page => town(page).locator('.map-clock-health progress');
+const timeBar = page => page.locator('.map-clock-time progress');
+const healthBar = page => page.locator('.map-clock-health progress');
 
 async function assertNoMapHud(page) {
   await town(page).waitFor();
@@ -25,7 +25,7 @@ async function assertMapHud(page, { name, cash = milestone.start.cash, elapsed =
   assert.match(await week.innerText(), /^Week\s*:?\s*1$/);
   const cashText = (await board.locator('.map-cash').innerText()).replaceAll(',', '');
   assert.equal(cashText, `Cash $${(cash / 100).toFixed(2)}`);
-  assert.equal(await board.locator('.map-player-name').innerText(), name);
+  assert.equal(await page.locator('.map-player-name').innerText(), name);
   assert.equal(await timeBar(page).evaluate(progress => progress.max), 3600);
   assert.equal(await timeBar(page).evaluate(progress => progress.value), elapsed);
   assert.match(await timeBar(page).getAttribute('aria-valuetext'), /used this week.*remaining/);
@@ -53,18 +53,20 @@ async function placement(page, compact = false) {
   const board = town(page);
   const [viewport, shell, frame, status, footer] = await Promise.all([
     board.boundingBox(), board.locator('.map-shell').boundingBox(), board.locator('.map-frame').boundingBox(),
-    board.locator('.map-status').boundingBox(), board.locator('.map-clocks').boundingBox(),
+    board.locator('.map-status').boundingBox(), page.locator('.map-clocks').boundingBox(),
   ]);
   assert(viewport && shell && frame && status && footer);
   assert(status.x >= shell.x && status.x - shell.x <= 12, 'status stays at the left of the map shell');
   assert(status.y >= shell.y - 1 && status.y + status.height <= frame.y + 1, 'status fits above the map art');
   if (compact) {
-    assert(footer.y >= status.y + status.height - 1, 'clocks sit below the player status');
-    assert(footer.y + footer.height <= frame.y + 1, 'clocks sit above the map art');
+    const hud = await page.locator('.hud').boundingBox();
+    assert.equal(await page.locator('.hud + .map-clocks').count(), 1);
+    assert(footer.y >= hud.y + hud.height - 1, 'clocks sit below the HUD');
+    assert(footer.y + footer.height <= viewport.y + 1, 'clocks sit above the map viewport');
   } else {
     assert(footer.y >= frame.y + frame.height - 1, 'clocks sit below the map art');
+    assert(footer.y + footer.height <= viewport.y + viewport.height + 1, 'clocks fit within the map viewport');
   }
-  assert(footer.y + footer.height <= viewport.y + viewport.height + 1, 'clocks fit within the map viewport');
 }
 
 async function hitCenter(locator) {
@@ -158,7 +160,7 @@ test('map HUD leaves the lower venue, district signs, and End Week reachable on 
       await button(board, 'Go Home').tap();
       const venue = page.getByRole('region', { name: /Apartments venue/ });
       await venue.waitFor();
-      const [clocks, window] = await Promise.all([board.locator('.map-clocks').boundingBox(), venue.boundingBox()]);
+      const [clocks, window] = await Promise.all([page.locator('.map-clocks').boundingBox(), venue.boundingBox()]);
       assert(clocks && window && clocks.y + clocks.height <= window.y, 'the venue starts below both meters');
       await button(venue, 'Close venue').tap();
       await button(board, 'Show City Map').tap();
@@ -176,7 +178,7 @@ test('map HUD leaves the lower venue, district signs, and End Week reachable on 
 });
 
 async function join(page, code, name) {
-  await page.goto('/lan');
+  await page.goto('/network');
   await page.getByLabel('Room code', { exact: true }).fill(code);
   await button(page, 'Find room').click();
   await page.getByLabel('Player name', { exact: true }).fill(name);
@@ -230,8 +232,7 @@ test('alternating LAN browsers only show the active seat map HUD', {
     const options = { baseURL: new URL(lanEntry).origin, viewport: desktop, ignoreHTTPSErrors: true, reducedMotion: 'reduce' };
     const [creator, joiner] = await Promise.all([browser.newPage(options), browser.newPage(options)]);
     for (const page of [creator, joiner]) page.setDefaultTimeout(9_000);
-    await creator.goto('/');
-    await creator.getByRole('link', { name: 'Take turns on two browsers', exact: true }).click();
+    await creator.goto('/network?menu=1&play=turns');
     await creator.getByLabel('Player name', { exact: true }).fill(players[0]);
     const created = creator.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await button(creator, 'Create room').click();

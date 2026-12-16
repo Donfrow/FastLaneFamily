@@ -31,10 +31,10 @@ async function runRoom(callback,names=['Display Cedar','Display Maple']) {
       const page=await newPage();
       const join=await page.request.post('/api/join',{headers,data:{code,name}});
       assert.equal(join.status(),201);
-      await page.goto('/lan');
+      await page.goto('/network');
       return page;
     }));
-    await host.goto('/lan');
+    await host.goto('/network');
     await button(host,'Enable TV display').click();
     await host.getByRole('link',{name:'Open TV display',exact:true}).waitFor();
     const tv=await newPage();
@@ -80,7 +80,7 @@ test('D001 a finished player can rejoin after leaving the room lookup open durin
     await button(owner,'End Week').click();
     await status(tv,1,'Finished · Connected');
     const returning = await owner.context().newPage();
-    await returning.goto('/lan?menu=1');
+    await returning.goto('/network?menu=1');
     await returning.getByRole('textbox',{name:'Room code'}).fill(code);
     await button(returning,'Find room').click();
     await returning.getByText('No dropped seats are available.',{exact:true}).waitFor();
@@ -112,7 +112,7 @@ test('D002 the clean display distinguishes live, recovering, and recovered unfin
     const lost=await snapshot(tv);
     assert.equal(lost.seats[0].presence,'recovering');
     const returned=await context.newPage();
-    await returned.goto('/lan');
+    await returned.goto('/network');
     await button(returned,'End Week').waitFor();
     await Promise.all([status(host,1,'Playing · Connected'),status(tv,1,'Playing · Connected')]);
     const recovered=await snapshot(tv);

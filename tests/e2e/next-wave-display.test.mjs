@@ -36,8 +36,8 @@ async function withTv(run) {
     }
     try {
       await tv.context().addCookies(await grant());
-      await driver.goto('/lan');
-      await host.goto('/lan');
+      await driver.goto('/network');
+      await host.goto('/network');
       await button(host,'Start game').click();
       await button(driver,'End Week').waitFor();
       await run({host,driver,tv,driverName,code,grant});

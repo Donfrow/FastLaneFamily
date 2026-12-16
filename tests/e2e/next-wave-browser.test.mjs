@@ -111,7 +111,7 @@ async function simultaneous(run, ownerOptions = desktop) {
     await button(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
     for (const [index, page] of [owner, peer].entries()) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await button(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(names[index]);

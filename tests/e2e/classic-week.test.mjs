@@ -187,7 +187,7 @@ test('Published Classic LAN privately gates each controller on Week 2 across res
     assert.equal(creation.request().postDataJSON().cbcPenalty, 'high');
     const { snapshot: { code } } = await creation.json();
     for (const [page, name] of [[owner, first], [peer, second]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

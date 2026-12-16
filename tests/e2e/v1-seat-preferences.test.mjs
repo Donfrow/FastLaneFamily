@@ -110,7 +110,7 @@ async function startLan(browser, transport) {
   await button(host, 'Create room').click();
   const { snapshot: { code } } = await (await created).json();
   for (const [page, name] of [[owner, name1], [peer, name2]]) {
-    await page.goto('/lan');
+    await page.goto('/network');
     await page.getByLabel('Room code', { exact: true }).fill(code);
     await button(page, 'Find room').click();
     await page.getByLabel('Player name', { exact: true }).fill(name);

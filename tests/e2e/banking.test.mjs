@@ -307,7 +307,7 @@ test('Deployed bank scopes accounts and processes one retry through a scheduled 
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
     const host = await browser.newPage(options);
     const first = await browser.newPage(options);

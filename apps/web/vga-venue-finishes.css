@@ -599,16 +599,22 @@
   }
 }
 
-@media (max-width: 720px) and (orientation: portrait) {
-  #board > .venue.apartment {
-    inset: auto auto max(var(--window-margin), 15%) 50%;
-    width: min(682px, 74vw);
+@media (max-width: 1024px), (pointer: coarse) and (max-width: 1366px), (max-height: 520px) {
+  #board:has(> .map-viewport > .map-end-actions) > .overlay.venue.apartment {
+    /* Balance the space above and below the scene across the full map viewport. */
+    --scene-top: var(--map-controls-end, 0px);
+    --scene-bottom: max(4px, calc(var(--scene-top) - var(--map-end-height)));
+    inset: var(--scene-top) var(--window-margin) var(--scene-bottom);
+    margin: auto;
+    width: min(682px, 84%);
     height: auto;
+    max-height: calc(100% - var(--scene-top) - var(--scene-bottom));
     aspect-ratio: 682 / 554;
-    transform: translateX(-50%);
+    translate: none;
+    transform: none;
   }
   .venue.apartment > .panel-header { padding: 4px 6px; }
-  .venue.apartment > .panel-header .close { width: 34px; min-height: 34px; padding: 2px; }
+  .venue.apartment > .panel-header .close { width: 34px; height: 34px; min-height: 34px; font-size: 22px; padding: 2px; }
   .venue.apartment :is(.apartment-info, .park-controls, .home-inspector) {
     font-size: 12px;
     line-height: 1.25;
@@ -616,4 +622,21 @@
   .venue.apartment :is(.apartment-info, .park-controls) { inset: auto auto 4px 4px; max-height: calc(100% - 8px); padding: 4px; }
   .venue.apartment .home-inspector { inset: 4px 4px auto auto; max-height: calc(100% - 8px); }
   .venue.apartment :is(.apartment-info, .park-controls, .home-inspector-content) button { min-height: 24px; padding: 2px 3px; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #board:has(> .map-viewport > .map-end-actions) > .overlay.venue.apartment {
+    width: min(500px, 82%);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 360px) {
+  #board:has(> .map-viewport > .map-end-actions) > .overlay.venue.apartment {
+    /* Give the scene height while keeping the toolbar and End Week beside it. */
+    --scene-top: 4px;
+    --scene-bottom: 4px;
+    grid-row-end: -1;
+    width: clamp(200px, calc(100% - 2 * (var(--map-min-width) + 12px)), 500px);
+    max-width: calc(100% - 2 * var(--window-margin));
+  }
 }

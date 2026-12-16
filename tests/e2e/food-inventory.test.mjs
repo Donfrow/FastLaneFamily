@@ -316,14 +316,13 @@ test('Deployed LAN uses the same food rules, replays purchases once, and rejects
   const browser = await openBrowser();
   try {
     const baseURL = new URL(lanOrigin).origin;
-    const entry = new URL('/lan', baseURL).href;
+    const entry = new URL('/network', baseURL).href;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
     const first = await browser.newPage(options);
     const second = await browser.newPage(options);
     const errors = [];
     for (const page of [first, second]) page.on('pageerror', error => errors.push(error.message));
-    await first.goto(baseURL);
-    await first.getByRole('link', { name: 'Take turns on two browsers', exact: true }).click();
+    await first.goto('/network?menu=1&play=turns');
     await first.getByLabel('Player name', { exact: true }).fill(firstName);
     await first.getByRole('checkbox', { name: 'Advanced food mode' }).check();
     const created = first.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');

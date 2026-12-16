@@ -242,7 +242,7 @@ test('A real online denial from the rules plays only in the affected LAN control
         player: projectPlayer(game, seat), seat,
       } } }));
       await page.routeWebSocket('**/live', () => {});
-      await page.goto(new URL('/lan', entry).href);
+      await page.goto(new URL('/network', entry).href);
       const weekend = press(page, 'Dismiss weekend');
       await weekend.click();
       return page;
@@ -291,7 +291,7 @@ for (const [destination, label, district, exact] of [
         await page.context().addCookies([{
           url: authority.baseURL, name: 'flf_session', value: room.code + '.' + token, httpOnly: true,
         }]);
-        await page.goto('/lan');
+        await page.goto('/network');
         return page;
       }));
       await Promise.all([owner, peer].map(page => press(page, 'End Week').waitFor()));

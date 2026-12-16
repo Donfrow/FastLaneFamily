@@ -1,6 +1,6 @@
 import {catalog,duration,garbageProfile,hasGarbage,jobs,locationById,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {asset,escape} from './map-view.ts'
-import {portraitImage,portraitName} from './portrait-view.ts'
+import {workerPortraitImage} from './portrait-view.ts'
 import {action,close,heading} from './ui-controls.ts'
 import {apartmentBankView,apartmentView,belongingsView,parkView,homeComputer,onlinePaymentsView,type HomeSceneOptions} from './food-view.ts'
 import {careerSections,isCareerVenue,jobDescriptionMarkup} from './career-view.ts'
@@ -48,7 +48,6 @@ export type VenueState = {
   purchasedPreview?:string|null;
   retailResult?:RetailResult;
   retailError?:string;
-  greetingKind?:'visit'|'purchase';
   belongings?:boolean;
   showEducationTree?:boolean;
   showActionTimes?:boolean;
@@ -87,7 +86,7 @@ function portraitMarkup(venue:string, face:Face, greeting:string | null, speakin
   return `<div class="portrait">
     <img class="portrait-background" src="${venueImage(face.background)}" alt="" aria-hidden="true">
     ${closed ? '' : consultation ? `<img data-consultation-portrait="${speaker}" src="${venueImage(consultation)}" alt="${speaker === 'doctor' ? 'Doctor' : 'Dietician'} at Please Wait General">`
-      : worker ? portraitImage(worker,'worker',portraitName(worker)+' at work')
+      : worker ? workerPortraitImage(worker)
       : `<img data-employee-portrait="${venue}" src="${venueImage(face.portrait)}" alt="${escape(face.description)}">
          <img class="mouth" data-employee-mouth="${venue}" src="${venueImage(face.mouth)}" alt="" aria-hidden="true" ${speaking ? '' : 'hidden'}>`}
     ${closed ? '' : feedback ? `<div class="greeting${speaker ? ' hospital-consultation' : ''}" data-venue-feedback="${feedback.kind}" data-feedback-opener="${feedback.kind === 'application' ? escape(feedback.job) : feedback.speaker}">
@@ -121,7 +120,7 @@ function venueLayout(pane:string,category:string|null,retail:boolean,warehouseCl
 }
 
 export function venueView(player:Player, view: VenueState) {
-  const {pane,category,selection,preview,greeting,greetingKind,speaking,result,purchase,resultArt} = view
+  const {pane,category,selection,preview,greeting,speaking,result,purchase,resultArt} = view
   if (!pane) return ''
   const location = locationById.get(pane)!
   if (view.belongings) return belongingsView(player,category,selection,result)
@@ -231,7 +230,7 @@ export function venueView(player:Player, view: VenueState) {
         ${!player.minutes ? (scrollServices ? '<p>You are out of hours.</p>' : '<p>You are out of hours. You can still shop before leaving.</p>') : ''}
       </section>
       <aside class="right-rail">
-        ${face ? portraitMarkup(pane,face,player.workerPortrait && greetingKind !== 'purchase' ? null : greeting,speaking,player.workerPortrait,view.feedback,warehouseClosed) : ''}
+        ${face ? portraitMarkup(pane,face,greeting,speaking,player.workerPortrait,view.feedback,warehouseClosed) : ''}
         ${face ? '<div class="right-rail-details">' : ''}
         ${previewArt ? `<img class="item-art" src="${previewArt}" alt="${escape(garbageArt ? 'Garbage can' : shown?.item.name ?? '')}">` : cinema?.preview ?? activity?.preview ?? ''}
         ${actionError}

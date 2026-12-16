@@ -270,7 +270,7 @@ test('LAN Smart alerts survive reload and park relaxation settles once after see
     await btn(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
     for (const [page, name] of [[owner, ownerName], [guest, neighborName]]) {
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code', { exact: true }).fill(code);
       await btn(page, 'Find room').click();
       await page.getByLabel('Player name', { exact: true }).fill(name);

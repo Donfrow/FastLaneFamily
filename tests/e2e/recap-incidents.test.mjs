@@ -217,7 +217,7 @@ async function session(page) {
 }
 
 async function join(page, code, name) {
-  await page.goto('/lan');
+  await page.goto('/network');
   await page.getByLabel('Room code', { exact: true }).fill(code);
   await btn(page, 'Find room').click();
   await page.getByLabel('Player name', { exact: true }).fill(name);

@@ -91,15 +91,14 @@ test('alternating LAN creator can cancel and confirm moderation by keyboard duri
   try {
     const [creator,peer] = await Promise.all([browser.newPage(options),browser.newPage(options)]);
     for (const page of [creator,peer]) page.setDefaultTimeout(8_000);
-    await creator.goto(lanEntry);
-    await activate(creator,creator.getByRole('link',{name:'Take turns on two browsers',exact:true}));
+    await creator.goto(new URL('/network?menu=1&play=turns',lanEntry).href);
     const name = creator.getByLabel('Player name',{exact:true});
     await tabTo(creator,name);
     await creator.keyboard.type('Keyboard Cedar');
     const created = creator.waitForResponse(reply=>new URL(reply.url()).pathname==='/api/rooms');
     await activate(creator,button(creator,'Create room'));
     const {code} = (await (await created).json()).snapshot;
-    await peer.goto(new URL('/lan',lanEntry).href);
+    await peer.goto(new URL('/network',lanEntry).href);
     await tabTo(peer,peer.getByLabel('Room code',{exact:true}));
     await peer.keyboard.type(code);
     await activate(peer,button(peer,'Find room'));
@@ -138,7 +137,7 @@ test('the dedicated host can close its room with keyboard-only moderation',{
     const created = host.waitForResponse(reply=>new URL(reply.url()).pathname==='/api/rooms');
     await activate(host,button(host,'Create room'));
     const {code} = (await (await created).json()).snapshot;
-    await guest.goto(new URL('/lan',lanEntry).href);
+    await guest.goto(new URL('/network',lanEntry).href);
     await tabTo(guest,guest.getByLabel('Room code',{exact:true}));
     await guest.keyboard.type(code);
     await activate(guest,button(guest,'Find room'));

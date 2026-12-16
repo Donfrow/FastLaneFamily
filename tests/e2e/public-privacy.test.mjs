@@ -55,7 +55,7 @@ test('host and read-only TV keep private career, holdings, lease, purchase and e
     await tv.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
     await popup.close();
     await Promise.all([[controller,names[0]],[peer,names[1]]].map(async([page,name])=>{
-      await page.goto('/lan');
+      await page.goto('/network');
       await page.getByLabel('Room code',{exact:true}).fill(code);
       await button(page,'Find room').click();
       await page.getByLabel('Player name',{exact:true}).fill(name);

@@ -1,2 +1,6 @@
 **
 !tunnel-entrypoint.sh
+!audit/
+!audit/*.mjs
+!audit/*.json
+!audit/haproxy.cfg
