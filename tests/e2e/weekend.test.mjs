@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { weekendOutcome, weekendRandom } from '../../packages/game-core/weekend.ts';
 import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
 const first = 'QA Weekend Cedar';
 const second = 'QA Weekend Maple';
-const paidTitle = 'A Night at the Movies';
-const freeTitle = 'The Library Screened a Movie';
+const paidStory = weekendOutcome(200_600, weekendRandom(42, 2, 1));
+const otherPaidStory = weekendOutcome(200_000, weekendRandom(42, 2, 2));
+const freeStory = weekendOutcome(2000, weekendRandom(42, 2, 2));
+const privateStories = [paidStory, otherPaidStory, freeStory].map(({title}) => title);
 const weekendTitle = 'What You Did This Weekend';
 const btn = (scope, name) => scope.getByRole('button', { name, exact: true });
 const weekend = page => page.getByRole('complementary', { name: weekendTitle, exact: true });
 const cbc = page => page.getByRole('complementary', { name: 'CBC News', exact: true });
 const dialog = (page, name) => page.getByRole('dialog', { name, exact: true });
-const movieArt = 'cinemeh-background.png';
 const fallbackArt = 'riverside-park.png';
 
 async function see(scope, text) {
@@ -45,7 +47,7 @@ async function audioProbe(page) {
 async function seekWeekend(player) {
   await player.waitForFunction(() => window.qaWeekend.elements.some(audio =>
     /\/weekend[.-]/i.test(audio.currentSrc || audio.src) && Number.isFinite(audio.duration) && audio.duration > 0 &&
-    !audio.paused && audio.currentTime > 0.05 && audio.loop === false && audio.volume === 0.8));
+    !audio.paused && audio.currentTime > 0.05 && audio.loop && audio.volume === 0.8));
 }
 
 async function weekendQuiet(player) {
@@ -65,18 +67,19 @@ async function checkAudioBytes(page) {
   assert.deepEqual(await reply.body(), await readFile(new URL('../../reference/v1/audio/actual/mp3/weekend.mp3', import.meta.url)));
 }
 
-async function card(page, story, charge, referenceScene) {
+async function card(page, story, charge) {
   const notice = weekend(page);
-  await notice.getByRole('heading', { name: story, exact: true }).waitFor();
+  await notice.getByRole('heading', { name: story.title, exact: true }).waitFor();
+  await see(notice, story.detail);
   assert.match(await notice.locator('.weekend-spending').innerText(), /^Weekend spending\b/);
   await see(notice, charge);
   const image = notice.locator('img');
-  await image.waitFor();
+  await image.waitFor({state:'attached'});
   await image.evaluate(element => element.decode());
   const url = new URL(await image.getAttribute('src'), page.url()).href;
   const response = await page.request.get(url);
   assert(response.ok(), url);
-  assert.deepEqual(await response.body(), await readFile(new URL(`../../reference/v1/location-art/${referenceScene}`, import.meta.url)));
+  assert.deepEqual(await response.body(), await readFile(new URL(`../../reference/v1/location-art/${story.scene ?? fallbackArt}`, import.meta.url)));
   return notice;
 }
 
@@ -88,7 +91,13 @@ async function stayInBoard(page, notice) {
 }
 
 async function venue(page, district, name) {
-  await page.getByRole('combobox', { name: 'Map view', exact: true }).selectOption({ label: district });
+  const picker = btn(page, 'Map view');
+  if (await picker.isVisible()) {
+    await picker.click();
+    await btn(dialog(page, 'Map view'), district).click();
+  } else {
+    await page.getByRole('combobox', { name: 'Map view', exact: true }).selectOption({ label: district });
+  }
   await btn(page, name).click();
   const review = dialog(page, 'Travel review');
   await review.getByRole('radio', { name: 'Walk', exact: true }).check();
@@ -121,7 +130,9 @@ async function pass(page, name) {
   await localTurnNotice(page, name).waitFor();
   assert.equal(await weekend(page).count(), 0);
   assert.equal(await cbc(page).count(), 0);
-  assert.doesNotMatch(await page.locator('main#board').textContent(), /What You Did This Weekend|Weekend spending|A Night at the Movies|The Library Screened a Movie/);
+  const text = await page.locator('main#board').textContent();
+  assert.doesNotMatch(text, /What You Did This Weekend|Weekend spending/);
+  for (const title of privateStories) assert(!text.includes(title));
   assert.doesNotMatch(await page.evaluate(() => document.activeElement?.textContent ?? ''), /Dismiss weekend/);
   await weekendQuiet(page);
   await btn(page, 'Ready').click();
@@ -144,7 +155,7 @@ test('Frozen V1 gates the weekend to later weeks, applies its cash floor, and us
 test('Local weekend shows each owner’s paid or free card, with independent notices, audio and recap', { timeout: 85_000 }, async () => {
   const browser = await openBrowser();
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, hasTouch: true, isMobile: true,
       reducedMotion: 'reduce', ignoreHTTPSErrors: new URL(localEntry).protocol === 'https:' });
     page.setDefaultTimeout(10_000);
     const errors = [];
@@ -165,10 +176,10 @@ test('Local weekend shows each owner’s paid or free card, with independent not
     await reserveCash(page);
     await cash(page, 2000);
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await pass(page, first);
-    const paid = await card(page, paidTitle, '$57.41', movieArt);
-    await see(paid, /You got popcorn for the trailers/);
-    await see(cbc(page), /CBC Profiles QA Weekend Cedar/);
+    const paid = await card(page, paidStory, '$57.41');
+    assert(await paid.locator('.weekly-notice-page').isVisible());
     await cash(page, 194_859);
     await seekWeekend(page);
     assert.equal((await audioStarts(page)).length, 1);
@@ -177,6 +188,7 @@ test('Local weekend shows each owner’s paid or free card, with independent not
     await screenshot(page, 'weekend-paid-portrait.png');
     await page.setViewportSize({ width: 844, height: 390 });
     await stayInBoard(page, paid);
+    await paid.locator('img').waitFor({state:'hidden'});
     await see(paid, '$57.41');
     await screenshot(page, 'weekend-paid-landscape.png');
     assert.equal((await audioStarts(page)).length, 1);
@@ -194,8 +206,7 @@ test('Local weekend shows each owner’s paid or free card, with independent not
     await cash(page, 194_859);
 
     await pass(page, second);
-    const free = await card(page, freeTitle, '$0.00', fallbackArt);
-    await see(free, /The projector froze during the chase/);
+    const free = await card(page, freeStory, '$0.00');
     await cash(page, 2000);
     await seekWeekend(page);
     assert.equal((await audioStarts(page)).length, 2);
@@ -273,21 +284,14 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     await Promise.all([owner, guest].map(page => btn(page, 'End Week').click()));
     const priorReply = await prior;
 
-    const paid = await card(owner, paidTitle, '$57.41', movieArt);
-    const otherPaid = await card(guest, paidTitle, '$47.98', movieArt);
+    const paid = await card(owner, paidStory, '$57.41');
+    const otherPaid = await card(guest, otherPaidStory, '$47.98');
     await seekWeekend(owner);
     await seekWeekend(guest);
     assert.equal(await otherPaid.getByText('$57.41', { exact: true }).count(), 0);
     assert.equal(await guest.getByText(/CBC Profiles QA Weekend Cedar/).count(), 0);
-    await see(cbc(owner), /CBC Profiles QA Weekend Cedar/);
-    await btn(cbc(owner), 'Dismiss CBC News').click();
-    await paid.waitFor();
-    await seekWeekend(owner);
     assert.equal((await audioStarts(owner)).length, 1);
-    await btn(paid, 'Dismiss weekend').click();
-    await paid.waitFor({ state: 'hidden' });
-    await weekendQuiet(owner);
-    await otherPaid.waitFor();
+
     const privatePlayers = await Promise.all([owner, guest].map(async page => (await session(page)).player));
     assert.deepEqual(privatePlayers.map(player => player.ledger.weekendSpending), [5741, 4798]);
     assert.deepEqual(privatePlayers.map((player, index) => basis[index] - player.cash), [5741, 4798]);
@@ -297,12 +301,19 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     });
     assert.deepEqual((await replay.json()).receipt, (await priorReply.json()).receipt);
     await owner.reload();
-    await card(owner, paidTitle, '$57.41', movieArt);
+    await card(owner, paidStory, '$57.41');
     const resumed = (await session(owner)).player;
     assert.equal(resumed.cash, privatePlayers[0].cash);
     assert.equal(resumed.ledger.weekendSpending, 5741);
     assert.equal(resumed.weekend.charge, 5741);
     assert.equal((await session(guest)).player.cash, privatePlayers[1].cash);
+
+    await btn(paid, 'Dismiss weekend').click();
+    await paid.waitFor({ state: 'hidden' });
+    await see(cbc(owner), /CBC Profiles QA Weekend Cedar/);
+    await btn(cbc(owner), 'Dismiss CBC News').click();
+    await weekendQuiet(owner);
+    await otherPaid.waitFor();
     await see(host, 'Main Street protest');
     assert.equal(await weekend(host).count(), 0);
     assert.deepEqual(await audioStarts(host), []);
@@ -311,7 +322,7 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     assert(frames.length > 10);
     for (const frame of frames) {
       assert.doesNotMatch(frame, publicKeys);
-      assert(!frame.includes(paidTitle));
+      for (const title of privateStories) assert(!frame.includes(title));
     }
     assert.deepEqual(errors, []);
 

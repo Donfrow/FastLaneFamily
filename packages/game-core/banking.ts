@@ -77,15 +77,16 @@ export function prepareQuotes(seed:number,week:number,previous?:ExchangeQuotes,a
   return current
 }
 
-export function loanOffer(hourlyCents:number,weeklyIncomeCents:number,market?:BankMarket) {
-  const upper = hourlyCents >= 1800 || weeklyIncomeCents >= 35000
-  const middle = hourlyCents >= 1100 || weeklyIncomeCents >= 15000
+export function loanOffer(hourlyCents:number,weeklyIncomeCents:number,market?:BankMarket,essentialWeeklyCents?:number) {
+  const available = weeklyIncomeCents - (essentialWeeklyCents ?? 0)
+  const upper = essentialWeeklyCents === undefined ? hourlyCents >= 1800 || weeklyIncomeCents >= 35000 : available >= 17500
+  const middle = essentialWeeklyCents === undefined ? hourlyCents >= 1100 || weeklyIncomeCents >= 15000 : available >= 5000
   const limit = upper ? 50000 : middle ? 25000 : 10000
   const baseRate = upper ? 3 : middle ? 5 : 8
   const severity = market ? severitySteps[market.severity] : 0
   const adjustment = market ? {inflation:severity,deflation:-severity,'market crash':severity+1}[market.kind] : 0
   const rate = Math.max(2,baseRate+adjustment)
-  return {limit,rate,hourlyCents,weeklyIncomeCents}
+  return {limit,rate,hourlyCents,weeklyIncomeCents,...(essentialWeeklyCents === undefined ? {} : {essentialWeeklyCents})}
 }
 
 export type LoanOffer = ReturnType<typeof loanOffer>

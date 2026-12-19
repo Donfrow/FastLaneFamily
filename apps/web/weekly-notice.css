@@ -1,0 +1,188 @@
+.weekly-notice-card {
+  --notice-body: #3c2a2b;
+  --notice-light: #edbe82;
+  --notice-dark: #6a3b31;
+  --notice-bar: #d99d54;
+  --notice-paper: #f5dfac;
+  --notice-accent: #693b29;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 4px solid;
+  border-color: var(--notice-light) var(--notice-dark) var(--notice-dark) var(--notice-light);
+  background: repeating-linear-gradient(0deg, #130e161b 0 1px, transparent 1px 4px), var(--notice-body);
+}
+
+.weekly-notice-card.hours-card {
+  --notice-body: #373752;
+  --notice-light: #d1c8ed;
+  --notice-dark: #605577;
+  --notice-bar: #aea3ce;
+  --notice-paper: #eee3d6;
+  --notice-accent: #514471;
+}
+
+.weekly-notice-card.rent-card {
+  --notice-body: #493733;
+  --notice-light: #efc7a2;
+  --notice-dark: #765047;
+  --notice-bar: #d7a689;
+  --notice-paper: #f5e5ce;
+  --notice-accent: #6b4137;
+}
+
+.weekly-notice-card.health-card {
+  --notice-body: #2c4944;
+  --notice-light: #dbe4bf;
+  --notice-dark: #4d746b;
+  --notice-bar: #b7c8a5;
+  --notice-paper: #f2ead3;
+  --notice-accent: #29574b;
+}
+
+.weekly-notice-card.lottery-card {
+  --notice-body: #20352e;
+  --notice-light: #e0e7a4;
+  --notice-dark: #45614c;
+  --notice-bar: #abc282;
+  --notice-paper: #f0edc6;
+  --notice-accent: #2e503a;
+}
+
+.weekly-notice-card[data-weekly-notice="dismiss-repair-notice"] {
+  --notice-body: #303b48;
+  --notice-light: #b5cfdf;
+  --notice-dark: #506779;
+  --notice-bar: #94b2c8;
+  --notice-paper: #ebe8dc;
+  --notice-accent: #294b65;
+}
+
+.weekly-notice-card[data-weekly-notice="dismiss-spoilage"] {
+  --notice-body: #3c4430;
+  --notice-light: #d9d4a3;
+  --notice-dark: #69724d;
+  --notice-bar: #b9bd81;
+  --notice-paper: #eee3bc;
+  --notice-accent: #435324;
+}
+
+.weekly-notice-card[data-weekly-notice="dismiss-delivery-notice"] {
+  --notice-body: #45362a;
+  --notice-light: #e5b67d;
+  --notice-dark: #725132;
+  --notice-bar: #d9a76a;
+  --notice-paper: #f4e1bd;
+  --notice-accent: #664124;
+}
+
+.weekly-notice-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 4px 6px 6px 10px;
+  color: #231b21;
+  background:
+    linear-gradient(0deg, var(--notice-dark) 0 3px, transparent 3px calc(100% - 2px), var(--notice-light) calc(100% - 2px)),
+    url('../../assets/graphics/venues/dollarish-enamel.png') 0 0 / 64px 32px repeat var(--notice-bar);
+  background-blend-mode: normal, luminosity;
+}
+
+.weekly-notice-card h2 {
+  font-size: clamp(16px, 3.6vw, 24px);
+  line-height: 1.14;
+  text-shadow: 1px 1px var(--notice-light);
+  overflow-wrap: anywhere;
+}
+
+.weekly-notice-card.weekend-card {
+  container: weekend-notice / inline-size;
+  font-family: 'Courier New', monospace;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.weekend-card > header h2 {
+  font-size: 16px;
+  line-height: 1.2;
+  text-shadow: none;
+  text-wrap: balance;
+}
+
+.weekly-notice-card .close {
+  color: #231b21;
+  background: var(--notice-bar);
+  border: 2px outset var(--notice-light);
+  box-shadow: 2px 2px #221722;
+}
+
+.weekly-notice-card .close:hover { background: var(--notice-light); }
+.weekly-notice-card .close:active { border-style: inset; }
+
+.weekly-notice-page {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px 10px 11px;
+  color: #292125;
+  overflow-wrap: anywhere;
+  scrollbar-color: var(--notice-light) var(--notice-body);
+}
+
+.weekly-notice-page:focus-visible { outline: 2px solid var(--notice-light); outline-offset: -3px; }
+.weekly-notice-page :is(h3,h4,h5) { color: inherit; }
+.weekly-notice-page :is(p,section) + :is(p,h3,section) { margin-top: .45em; }
+
+.weekly-notice-page > :not(.turn-notice-story),
+.weekly-notice-page .turn-notice-story > :last-child {
+  padding: 8px 10px;
+  border: 1px solid #664d3c;
+  border-inline-start: 4px solid var(--notice-accent);
+  background: repeating-linear-gradient(0deg, #533c2310 0 1px, transparent 1px 5px), var(--notice-paper);
+  box-shadow: inset 0 1px #fff5dfb3, 2px 2px #20151bc4;
+}
+
+.weekly-notice-page .turn-notice-story {
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 31%);
+  grid-template-rows: auto;
+}
+
+.weekly-notice-page .turn-notice-story > :first-child {
+  grid-area: 1 / 2;
+  border: 3px solid;
+  border-color: var(--notice-light) #241b25 #241b25 var(--notice-light);
+  box-shadow: 2px 3px #211921;
+  image-rendering: pixelated;
+}
+
+.weekly-notice-page .turn-notice-story > :last-child { grid-area: 1 / 1; }
+.weekly-notice-page .turn-notice-amount { color: var(--notice-accent); }
+.cbc-news-card .turn-notice-lines li + li { border-top: 1px solid #98866b; padding-top: 4px; }
+
+@media (max-width: 510px) {
+  .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story { grid-template-columns: minmax(0, 1fr); }
+  .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > :first-child { grid-area: 1 / 1; }
+  .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > :last-child { grid-area: 2 / 1; }
+  .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > img { height: clamp(64px, 18dvh, 96px); aspect-ratio: auto; }
+  .weekly-notice-page .lottery-portrait { width: min(40%, 120px); }
+  .cbc-news-card .turn-notice-story > img { display: none; }
+  .cbc-news-card .turn-notice-story > :last-child { grid-area: 1 / 1; }
+}
+
+@container weekend-notice (max-width: 400px) {
+  .weekend-card .turn-notice-story { grid-template-columns: minmax(0, 1fr); }
+  .weekend-card .turn-notice-story > :first-child {
+    grid-area: 1 / 1;
+    height: clamp(64px, 18dvh, 96px);
+    aspect-ratio: auto;
+  }
+  .weekend-card .turn-notice-story > :last-child { grid-area: 2 / 1; }
+}
+
+@media (max-height: 440px) {
+  .weekend-card .turn-notice-story { grid-template-columns: minmax(0, 1fr); }
+  .weekend-card .turn-notice-story > img { display: none; }
+  .weekend-card .turn-notice-story > :last-child { grid-area: 1 / 1; }
+}

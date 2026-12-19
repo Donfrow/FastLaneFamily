@@ -12,8 +12,9 @@
   height: 100%;
   border: 0;
   pointer-events: none;
-  background: #264540;
+  background: var(--vga-ink);
 }
+[data-tv-projection] { transform-origin: top left; background: transparent; }
 #board:has(> .host-info) > [data-turn-cast],
 #board:has(.host-overlays > .host-info) > [data-turn-cast] { grid-area: 1 / 1; }
 .cast-watching > [data-turn-cast] { height: calc(100% - 50px); }
@@ -27,17 +28,12 @@
   gap: 8px;
   min-height: 50px;
   padding: 4px 8px;
-  background: #132f2e;
+  border-top: 1px solid var(--vga-edge);
+  background: var(--vga-panel);
+  color: var(--vga-text);
 }
 .cast-watch-controls p { min-width: 0; overflow-wrap: anywhere; }
 .cast-watch-controls button { flex: none; padding-inline: 6px; }
-.cast-host .host-info .room-banner {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.cast-host .room-banner > h1 { font-size: 1.2rem; }
-.cast-host .room-banner > .tv-room-controls { width: 100%; }
 .room-entry { width: min(460px, 92%); }
 .room-entry form, .room-entry > p, .room-entry > section, .room-entry-actions {
   margin: 13px;
@@ -91,10 +87,10 @@
 .room-banner, .room-news, .room-roster, .room-status {
   position: absolute;
   z-index: 4;
-  border: 2px solid #b8aa60;
-  box-shadow: 3px 4px #1726228c;
-  color: #fff4d5;
-  background: #132f2ef5;
+  border: 2px solid var(--vga-frame);
+  box-shadow: inset 1px 1px var(--vga-edge), 3px 4px var(--vga-ink);
+  color: var(--vga-text);
+  background: var(--vga-panel);
   padding: 9px;
 }
 .room-banner {
@@ -108,19 +104,23 @@
 .room-banner h1 { font-size: clamp(20px,3vw,37px); }
 .room-banner h1 strong { color: var(--gold); letter-spacing: .03em; }
 .room-banner span { text-transform: uppercase; font-size: .83rem; color: #e4d39f; }
-.tv-launch { color: var(--gold); }
+.tv-launch { color: var(--vga-amber); }
 .tv-room-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .screen-awake { display: grid; gap: 2px; }
-[data-exit-tv] { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 10px; border: 1px solid #9eaa78; }
+[data-exit-tv] { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 10px; border: 1px solid var(--vga-frame); }
 .tv-rejoin-status { margin-block: 6px; color: var(--gold); }
 .tv-end-dialog {
   width: min(470px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
   padding: 16px;
-  border: 2px solid #b8aa60;
-  color: #fff4d5;
-  background: #132f2e;
+  overflow: auto;
+  border: 2px solid var(--vga-frame);
+  color: var(--vga-text);
+  background: var(--vga-panel);
+  box-shadow: 4px 4px var(--vga-ink);
 }
 .tv-end-dialog::backdrop { background: #101720a6; }
+.tv-end-dialog h2 { color: var(--vga-amber); }
 .tv-end-dialog form { display: grid; gap: 10px; }
 .tv-end-dialog footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .tv-end-dialog [data-end-status]:empty { display: none; }
@@ -140,7 +140,7 @@
   justify-content: space-between;
   gap: 5px;
   padding: 5px 0;
-  border-top: 1px solid #536a55;
+  border-top: 1px solid var(--vga-edge);
 }
 .room-roster li:first-child { border-top: 0; }
 .room-roster li strong, .room-roster li span { display: block; overflow-wrap: anywhere; }
@@ -160,7 +160,7 @@
 }
 .room-roster li button { min-height: 32px; padding: 4px 7px; white-space: nowrap; }
 .roster-player { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.portrait-roster { flex: none; width: 46px; height: 31px; border: 1px solid #9eaa78; background: #243d35; }
+.portrait-roster { flex: none; width: 46px; height: 31px; border: 1px solid var(--vga-frame); background: var(--vga-control); }
 .room-news { bottom: 8px; left: 8px; width: min(380px,43%); }
 .room-news h2 { color: var(--gold); font-size: 1rem; }
 .room-news p { font-size: .92em; margin-top: 3px; }
@@ -207,9 +207,9 @@
   max-height: 55dvh;
   overflow: auto;
   margin: 0 6px 6px;
-  border: 2px solid #b8aa60;
-  background: #132f2e;
-  color: #fff4d5;
+  border: 2px solid var(--vga-frame);
+  background: var(--vga-panel);
+  color: var(--vga-text);
 }
 .host-info :is(.room-banner, .room-roster, .room-news) {
   position: static;
@@ -238,11 +238,15 @@
   align-items: start;
   padding: 3px 8px;
   border: 0;
-  border-inline-start: 1px solid #536a55;
+  border-inline-start: 1px solid var(--vga-edge);
 }
 .host-info .room-roster > ul > li:first-child { border-inline-start: 0; }
-.host-info .room-news { border-top: 1px solid #536a55; }
-[data-tv-display] .host-info {
+/* Reserve the travel meter's height when the roster shows a venue instead. */
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player:has([data-public-location]) {
+  padding-block-end: calc(.6em + 2px);
+}
+.host-info .room-news { border-top: 1px solid var(--vga-edge); }
+:is([data-tv-display], .cast-host) .host-info {
   position: relative;
   z-index: 4;
   display: flex;
@@ -254,6 +258,13 @@
   font-size: clamp(11px, 1.1vw, 16px);
   line-height: 1.15;
 }
+.cast-host .host-info,
+[data-tv-turns] .host-info { z-index: 8; }
+.cast-host .host-info .room-banner { min-width: 0; flex-wrap: nowrap; }
+.cast-host .room-banner h1 { font-size: 1em; white-space: nowrap; }
+.cast-host .room-banner p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-host .room-banner :is(button, a) { flex: none; }
+.cast-host .tv-footer-actions { margin-inline-start: auto; padding-inline-end: 4px; }
 [data-tv-display] .room-banner {
   flex: none;
   display: grid;
@@ -267,6 +278,14 @@
 [data-tv-display] .tv-footer-actions { flex: none; margin-inline-start: auto; padding-inline-end: 4px; }
 [data-tv-display] .tv-footer-actions button { min-height: 32px; padding: 2px 6px; white-space: nowrap; }
 [data-tv-display] .tv-footer-actions a { padding: 2px 4px; white-space: nowrap; }
+button.tv-controls-icon {
+  width: 36px;
+  height: 34px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+}
 [data-tv-display] .host-info .room-roster { flex: 1; min-width: 0; padding: 0; overflow: hidden; }
 [data-tv-display] .room-roster > ul { scrollbar-width: none; }
 [data-tv-display] .room-roster > ul > li { flex: 1 0 auto; padding: 2px 6px; }
@@ -293,14 +312,38 @@
   inset: auto 0 calc(100% + 5px) auto;
   width: min(500px, 100%);
   max-height: 55dvh;
-  overflow: auto;
-  padding: 8px;
-  border: 2px solid #b8aa60;
-  background: #132f2e;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--vga-frame);
+  background: var(--vga-panel);
+  box-shadow: 4px 4px var(--vga-ink);
 }
-.tv-room-panel > * + * { margin-top: 6px; }
+.tv-panel-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--vga-frame) var(--vga-screen);
+  padding: 8px;
+}
+.tv-panel-content > * + * { margin-top: 6px; }
+.tv-panel-scroll {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--vga-edge);
+}
+.tv-panel-scroll button { min-height: 32px; padding: 2px 6px; }
+.tv-panel-scroll button[aria-disabled=true] { opacity: .54; }
 .tv-room-panel ul { padding-inline-start: 18px; }
+.cast-host .room-kick { z-index: 9; }
 @media (max-width: 600px) {
   [data-tv-display] .room-news h2 { font-size: .8em; }
   [data-tv-display] .room-banner p { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (pointer: coarse) {
+  :is([data-tv-display], .cast-host) .host-info { height: auto; min-height: 50px; }
+  :is([data-tv-display], .cast-host) .tv-footer-actions button,
+  :is(.tv-room-panel, .tv-end-dialog) button { min-height: 44px; }
 }

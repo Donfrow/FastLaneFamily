@@ -26,13 +26,25 @@ async function see(scope, text) {
   await scope.getByText(text, { exact: typeof text === 'string' }).first().waitFor();
 }
 
+async function pickOnPhone(page,scope,label,choice) {
+  await btn(scope,label).tap();
+  const picker = dlg(page,label);
+  await picker.waitFor();
+  assert.equal(await page.locator('.touch-select-dialog[open]').count(),1);
+  await btn(picker,choice).tap();
+  await picker.waitFor({state:'hidden'});
+  assert.equal(await page.locator('.touch-select-dialog[open]').count(),0);
+}
+
 async function visit(page, name, district) {
   const close = btn(page, 'Close venue');
   if (await close.isVisible()) {
     await close.click();
     await close.waitFor({ state: 'hidden' });
   }
-  await page.getByRole('combobox', { name: 'Map view' }).selectOption({ label: district });
+  const map = page.getByRole('combobox', { name: 'Map view', exact: true });
+  if (await map.isVisible()) await map.selectOption({ label: district });
+  else await pickOnPhone(page,page,'Map view',district);
   await btn(page, name).click();
   const travel = dlg(page, 'Travel review');
   const panel = venue(page, name);
@@ -72,6 +84,80 @@ test('Frozen V1 defines a read-only education record and employer search in remo
   assert.match(commerce, /officeRecordText\('h3','My Education'\)/);
   assert.match(commerce, /officeRecordText\('h4','Courses in Progress'\)/);
   assert.match(hiring, /'Replace career plan':'Plan at Bovine University'/);
+});
+
+for (const mode of ['local','network']) test(`mobile venue dropdowns open one picker and close on selection in ${mode} play`,{
+  timeout:60_000,skip:mode === 'network' && !lanOrigin && 'Set FASTLANE_LAN_URL to a running game',
+},async()=>{
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({...opts,viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+    if (mode === 'network') {
+      const origin = new URL(lanOrigin).origin;
+      const host = await browser.newPage(opts);
+      const post = (browserPage,path,data)=>browserPage.request.post(origin+path,{headers:{Origin:origin},data});
+      const created = await post(host,'/api/rooms',{capacity:2});
+      assert.equal(created.status(),201);
+      const {snapshot:{code}} = await created.json();
+      assert.equal((await post(page,'/api/join',{code,name:first})).status(),201);
+      const peer = await browser.newPage(opts);
+      assert.equal((await post(peer,'/api/join',{code,name:second})).status(),201);
+      await page.goto(origin+'/network');
+      await peer.goto(origin+'/network');
+      assert.equal((await post(host,'/api/host/start',{})).status(),200);
+      await btn(page,'End Week').waitFor();
+      await peer.getByRole('combobox',{name:'Map view',exact:true}).waitFor();
+      assert.equal(await peer.locator('[data-touch-select-trigger]').count(),0);
+    } else {
+      await page.goto(localEntry);
+      for (const name of ['Play on one screen','Start game','Ready']) await btn(page,name).click();
+    }
+    const employment = await visit(page,office,'South End');
+    const business = employment.locator('select[name="office-business"]');
+    const list = employment.locator('.office-businesses');
+    await btn(employment,'Business').waitFor();
+    assert.equal(await list.isVisible(),false);
+    assert.equal(await business.isVisible(),false);
+    assert.equal(await business.inputValue(),'all');
+    await employment.locator('label.office-business-picker').dispatchEvent('click');
+    await dlg(page,'Business').waitFor();
+    await page.keyboard.press('Escape');
+    await dlg(page,'Business').waitFor({state:'hidden'});
+    assert(await employment.isVisible());
+    assert.equal(await business.inputValue(),'all');
+    const store = await business.locator('option[value="corner"]').innerText();
+    await pickOnPhone(page,employment,'Business',store);
+    assert.equal(await business.inputValue(),'corner');
+    assert(await employment.locator('[data-job="corner:cashier"]').isVisible());
+    assert.equal(await employment.locator('[data-job="warehouse:picker"]').count(),0);
+    await page.setViewportSize({width:1500,height:900});
+    await list.waitFor();
+    assert.equal(await list.locator('[data-office-business="corner"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await business.isVisible(),false);
+    await page.setViewportSize({width:390,height:844});
+
+    const repository = await visit(page,library,'Campus & Civic');
+    await pickOnPhone(page,repository,'Library services','Job Applications');
+    const applications = dlg(page,'Job Applications');
+    await applications.waitFor();
+    await btn(applications,'Close Job Applications').click();
+
+    const food = await visit(page,'Poutine Palace','Main Street');
+    const foodCategories = food.locator('select[data-venue-picker]');
+    const foodLabel = await foodCategories.locator('option').nth(1).innerText();
+    await pickOnPhone(page,food,'Category',foodLabel);
+    assert.equal(await food.getAttribute('data-venue-category'),foodLabel);
+
+    const campus = await visit(page,school,'Campus & Civic');
+    await pickOnPhone(page,campus,'Category','In Progress');
+    await see(campus,'No courses in progress.');
+    const desk = await visit(page,'Cry Blame Compensate News','Main Street');
+    const target = desk.locator('select[name="news-target"]');
+    const player = await target.locator('option[value="2"]').innerText();
+    await pickOnPhone(page,desk,'Player',player);
+    assert.equal(await target.inputValue(),'2');
+    assert.equal(await target.isVisible(),false);
+  } finally { await browser.close(); }
 });
 
 test('Warehouse work and the Office show the actual frozen hazard while a safe job omits it',{timeout:55_000},async()=>{
@@ -115,10 +201,6 @@ test('Local office filters jobs and shows the active player’s study and employ
     const campus = await visit(page, school, 'Campus & Civic');
     await btn(campus, 'Technology').click();
     await btn(campus, 'Study Programming Fundamentals').click();
-    const study = dlg(page, 'Review study');
-    await see(study, 'Tuition $60.00');
-    await see(study, 'Study time 8h');
-    await btn(study, 'Confirm study').click();
     await see(campus.locator('[data-course-row="course-programming"]'), '1/3');
     await btn(page,'Phone').click();
     await btn(dlg(page,'Phone'),'Game Settings').click();
@@ -220,7 +302,7 @@ async function session(page) {
 }
 
 test('Bovine branch inspection, match study speed and canceled career reviews preserve each seat’s state', { timeout: 75_000 }, async () => {
-  const browser = await openBrowser();
+  const browser = await openBrowser({ showActionTimes: true });
   try {
     const page = await browser.newPage(opts);
     page.setDefaultTimeout(10_000);
@@ -236,13 +318,11 @@ test('Bovine branch inspection, match study speed and canceled career reviews pr
     await btn(campus, 'Technology').click();
     const details = campus.locator('.study-details');
     const row = name => btn(campus.locator('.course-list'), name);
-    const study = async (name, time, tuition, {cancel = false} = {}) => {
-      await btn(campus, `Study ${name}`).click();
-      const review = dlg(page, 'Review study');
-      await see(review, `Tuition ${tuition}`);
-      await see(review, `Study time ${time}`);
-      await btn(review, cancel ? 'Cancel' : 'Confirm study').click();
-      await review.waitFor({state:'hidden'});
+    const study = async (name, time, tuition, {inspectOnly = false} = {}) => {
+      await row(name).click();
+      await see(details, `Tuition ${tuition}`);
+      await see(details, `Study time ${time}`);
+      if (!inspectOnly) await btn(campus, `Study ${name}`).click();
     };
     const programming = 'Programming Fundamentals';
     const structures = 'Data Structures';
@@ -283,7 +363,7 @@ test('Bovine branch inspection, match study speed and canceled career reviews pr
     assert.deepEqual(await stats(page),beforeSetting);
     await see(details,'Level 1/4');
     await see(details,'Study time 5h');
-    await study(databases,'5h','$0.00',{cancel:true});
+    await study(databases,'5h','$0.00',{inspectOnly:true});
     assert(await row(databases).evaluate(control=>control.getAttribute('aria-pressed') === 'true'));
     assert.deepEqual(await stats(page),beforeSetting);
     await row('Computer Networks').click();
@@ -323,7 +403,7 @@ test('Bovine branch inspection, match study speed and canceled career reviews pr
     await see(details,'Level 0/3');
     await see(details,'Study time 4h');
     await study(programming,'4h','$60.00');
-    await study(programming,'4h','$0.00',{cancel:true});
+    await study(programming,'4h','$0.00',{inspectOnly:true});
     await see(details,'Level 1/3');
   } finally {
     await browser.close();
@@ -355,7 +435,7 @@ async function goFromListing(page, jobs, { paid = false } = {}) {
   await go.click();
   const travel = dlg(page, 'Travel review');
   if (paid) await travel.getByRole('radio', { name: 'Rideshare', exact: true }).check();
-  await see(travel, paid ? /Travel time 2h.*Fare \$12\.00/ : /Travel time 1h 30m.*Fare \$0\.00/);
+  await see(travel, paid ? /Travel time 4h.*Fare \$20\.00/ : /Travel time 3h.*Fare \$0\.00/);
   await btn(travel, 'Cancel').click();
   await travel.waitFor({ state: 'hidden' });
   await jobs.waitFor();
@@ -365,7 +445,7 @@ async function goFromListing(page, jobs, { paid = false } = {}) {
   const campus = venue(page, school);
   await campus.waitFor();
   assert.equal(await jobs.count(), 0);
-  assert.deepEqual(await stats(page), { cash: before.cash - (paid ? 1200 : 0), minutes: before.minutes - (paid ? 120 : 90) });
+  assert.deepEqual(await stats(page), { cash: before.cash - (paid ? 2000 : 0), minutes: before.minutes - (paid ? 240 : 180) });
   return campus;
 }
 
@@ -373,7 +453,7 @@ test('LAN Library and Smart phone search, save and travel from isolated private 
   timeout: 100_000,
   skip: !lanOrigin && 'Set FASTLANE_LAN_URL to the deployed LAN origin',
 }, async () => {
-  const browser = await openBrowser();
+  const browser = await openBrowser({ showActionTimes: true });
   let host;
   try {
     const baseURL = new URL(lanOrigin).origin;
@@ -436,10 +516,13 @@ test('LAN Library and Smart phone search, save and travel from isolated private 
     assert((await ids(jobs, 'data-hiring-job')).every(id => id.startsWith('box-factory:')));
     await btn(jobs, folder).click();
     await see(jobs, 'Application fee $5.00 · Time 30m');
-    await savePlan(owner, jobs, { id: 'box-factory:folder', channel: 'computer', label: 'Plan at Bovine University' });
+    assert.equal(await btn(jobs, 'Plan at Bovine University').count(), 0);
+    assert.equal(await btn(jobs, 'Go to Bovine University').count(), 0);
+    await jobs.locator('[data-hiring-job="box-factory:plant-manager"]').click();
+    await savePlan(owner, jobs, { id: 'box-factory:plant-manager', channel: 'computer', label: 'Plan at Bovine University' });
     const firstPlan = await goFromListing(owner, jobs);
-    await see(firstPlan.getByRole('region', { name: 'Career plan for Box Folder', exact: true }),
-      'This job has no education requirements.');
+    await see(firstPlan.getByRole('region', { name: 'Career plan for Plant Manager', exact: true }),
+      'Education requirements outstanding.');
 
     const electronics = await visit(owner, 'Best Buyish', 'Retail Park');
     await btn(electronics, 'Phones').click();
@@ -457,6 +540,9 @@ test('LAN Library and Smart phone search, save and travel from isolated private 
     await jobs.locator('[data-hiring-job="bank:president"]').click();
     await see(jobs, forecast);
     await see(jobs, /Application fee \$0\.00.*Time 30m/);
+    await btn(jobs, folder).click();
+    assert.equal(await btn(jobs, 'Replace career plan').count(), 0);
+    assert.equal(await btn(jobs, 'Go to Bovine University').count(), 0);
     await input.fill('   tEcHnO ');
     const tech = await ids(jobs, 'data-hiring-job');
     assert(tech.includes('techno:junior') && tech.every(id => id.startsWith('techno:')));
@@ -472,18 +558,15 @@ test('LAN Library and Smart phone search, save and travel from isolated private 
     await see(plan, 'Programming Fundamentals');
     const actual = (await session(owner)).player;
     assert.equal(actual.career.plan.tuition, 24000);
-    assert.equal(actual.ledger.fares, 1200);
+    assert.equal(actual.ledger.fares, 2000);
     assert.equal(actual.hiring.pending.length, 0);
     const selectedCourse = btn(plan, 'Programming Fundamentals');
     await selectedCourse.click();
-    await btn(plan,'Study Programming Fundamentals').click();
-    const studyReview = dlg(owner,'Review study');
-    await see(studyReview,'Programming Fundamentals');
+    await see(university.locator('.study-details'),'Programming Fundamentals');
     assert.doesNotMatch(await peer.locator('main#board').innerText(),/Programming Fundamentals|Career plan for Junior Programmer|Study time 8h/);
-    await btn(studyReview,'Cancel').click();
     assert.equal(await selectedCourse.getAttribute('aria-pressed'),'true');
-    const canceled = (await session(owner)).player;
-    assert.deepEqual([canceled.version,canceled.cash,canceled.minutes,canceled.education],
+    const inspected = (await session(owner)).player;
+    assert.deepEqual([inspected.version,inspected.cash,inspected.minutes,inspected.education],
       [actual.version,actual.cash,actual.minutes,actual.education]);
     await btn(peer, 'Phone').click();
     assert.equal(await btn(dlg(peer, 'Phone'), 'Job Applications').count(), 0);

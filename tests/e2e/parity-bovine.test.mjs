@@ -66,8 +66,6 @@ test('Bovine groups Technology by prerequisite depth while preserving its tree a
 
     const firstStage = track.getByRole('region', { name: 'Start here', exact: true });
     await button(firstStage, 'Study Programming Fundamentals').click();
-    const review = page.getByRole('dialog', { name: 'Review study', exact: true });
-    await button(review, 'Confirm study').click();
     await button(university, 'In Progress').click();
     assert.equal(await university.locator('.course-stage').count(), 0);
     const progress = university.getByRole('region', { name: 'In Progress', exact: true });

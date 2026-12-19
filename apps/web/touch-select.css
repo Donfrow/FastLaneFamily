@@ -1,0 +1,55 @@
+select[data-touch-select] { display: none !important; }
+.touch-select-trigger {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 24px 4px 8px;
+  overflow: hidden;
+  position: relative;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.touch-select-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 50% 9px auto auto;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-75%) rotate(45deg);
+}
+.camera .touch-select-trigger { max-width: min(132px, 35vw); }
+.map-destination-finder .touch-select-trigger { flex: 1 1 0; }
+.touch-select-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 24px));
+  max-height: min(80dvh, 540px);
+  padding: 0;
+  color: var(--vga-text);
+  background: var(--vga-screen);
+  border: 2px solid var(--vga-frame);
+  box-shadow: 4px 4px var(--vga-ink);
+}
+.touch-select-dialog[open] { display: flex; flex-direction: column; }
+.touch-select-dialog::backdrop { background: #0a0c19b8; }
+.touch-select-dialog header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--vga-edge);
+  background: var(--vga-title);
+  color: var(--vga-amber);
+}
+.touch-select-dialog h2 { margin: 0; font-size: 1rem; }
+.touch-select-dialog button { min-height: 44px; }
+.touch-select-options { display: grid; gap: 4px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.touch-select-options h3 { font-size: .875rem; margin: 8px 4px 2px; }
+.touch-select-options button { text-align: left; }
+.touch-select-options button[aria-current='true'] {
+  border-color: var(--vga-amber);
+  color: var(--vga-amber);
+}

@@ -30,6 +30,8 @@ type WeeklyRetail = {
   studyMinutesSaved:number
   newspaperRead:boolean
   usedGear:string[]
+  benefits?:Partial<Record<BenefitKind,number>>
+  treatHappiness?:number
 }
 
 type LotteryBatch = {dueWeek:number;count:number;cost:number}
@@ -45,7 +47,6 @@ export type RetailState = {
   lastPreparedWeek:number
   lastSettledWeek:number
   clothesFreeWeek?:number
-  familyGiftReceived?:boolean
   lottery?:LotteryBatch
 }
 
@@ -69,6 +70,7 @@ type RetailOptions = {
   pendingScooter?:boolean
   demoBike?:boolean
   vendorBlock?:string
+  balanced?:boolean
 }
 
 type RetailResult =
@@ -205,19 +207,14 @@ export function beginRetailWeek(state:RetailState, week:number) {
   return notes
 }
 
-export function resolveRetailFamilyGift(owner:RetailOwner, week:number, worth:number) {
-  const state = retailState(owner)
+export function trackClothesFreeTurn(state:RetailState, week:number) {
   if (activeWorkClothes(state)) {
     delete state.clothesFreeWeek
-    return 0
+    return false
   }
-  if (state.familyGiftReceived || state.clothesFreeWeek === week) return 0
   const consecutive = state.clothesFreeWeek === week - 1
   state.clothesFreeWeek = week
-  if (!consecutive || owner.cash >= 2500 || worth >= 10000) return 0
-  state.familyGiftReceived = true
-  owner.cash += 5000
-  return 5000
+  return consecutive
 }
 
 function healthCap(owner:Pick<RetailOwner,'lastingDamage'>) {
@@ -260,7 +257,33 @@ export function activateRetailCoffee(state:RetailState) {
   state.weekly.coffeeActions = 0
 }
 
-export function consumeRetailItem(owner:RetailOwner, item:RetailItem) {
+const benefitLimits = {treat:3,vitamin:2,entertainment:2} as const
+type BenefitKind = keyof typeof benefitLimits
+
+function benefitKind(item:RetailItem):BenefitKind|undefined {
+  if (item.kind === 'treat' || item.kind === 'vitamin') return item.kind
+  if (item.kind === 'gear' && !item.use && !item.wearWeeks && ((item.happiness ?? 0) > 0 || (item.health ?? 0) > 0)) {
+    return 'entertainment'
+  }
+}
+
+export function retailBenefitBlock(owner:Pick<RetailOwner,'retail'>, item:RetailItem, balanced = false) {
+  if (!balanced) return
+  const benefit = benefitKind(item)
+  if (!benefit) return
+  const weekly = owner.retail?.weekly
+  if ((weekly?.benefits?.[benefit] ?? 0) >= benefitLimits[benefit]) {
+    return 'Weekly '+benefit+' limit reached.'
+  }
+}
+
+function recordBenefit(weekly:WeeklyRetail, benefit:BenefitKind, quantity = 1) {
+  const benefits = weekly.benefits ??= {}
+  benefits[benefit] = (benefits[benefit] ?? 0) + quantity
+}
+
+export function consumeRetailItem(owner:RetailOwner, item:RetailItem, balanced = false) {
+  if (retailBenefitBlock(owner,item,balanced)) return
   const state = retailState(owner)
   const {weekly} = state
   owner.health = nextItemHealth(owner,item)
@@ -272,7 +295,14 @@ export function consumeRetailItem(owner:RetailOwner, item:RetailItem) {
       item.timePenaltyReason ?? 'due to the ' + item.name + ' you consumed last week'
     weekly.penalties[reason] = Math.max(weekly.penalties[reason] ?? 0,item.nextWeekTicks * 30)
   }
-  addHappiness(owner,item.happiness ?? 0)
+  const happiness = item.happiness ?? 0
+  if (balanced && item.kind === 'treat') {
+    recordBenefit(weekly,'treat')
+    const available = Math.max(0,12-(weekly.treatHappiness ?? 0))
+    const gain = Math.min(happiness,available)
+    weekly.treatHappiness = (weekly.treatHappiness ?? 0) + Math.max(0,gain)
+    addHappiness(owner,gain)
+  } else addHappiness(owner,happiness)
   if (item.caffeine) activateRetailCoffee(state)
 }
 
@@ -346,7 +376,7 @@ export function retailQuote(owner:RetailOwner, item:RetailItem, quantity=1, opti
   const amount = item.fixedPrice || item.kind === 'lotto' ? raw : options.price?.(raw) ?? raw
   const owned = (wallet?.gear[item.id] ?? 0) > 0
   const clothes = (wallet?.clothes[item.id]?.length ?? 0) > 0
-  let blocked = options.vendorBlock
+  let blocked = options.vendorBlock || retailBenefitBlock(owner,item,options.balanced)
   if (!validQuantity || !Number.isSafeInteger(amount) || amount < 0) blocked ||= 'Choose a valid item quantity.'
   else if (item.scooterBreakChance && (options.ownsScooter || options.pendingScooter)) blocked ||= 'You already own or ordered an e-scooter.'
   else if (item.kind === 'gear' && !item.stackable &&
@@ -371,10 +401,11 @@ export function runRetailPurchase(owner:RetailOwner, item:RetailItem, week:numbe
   spendActionTime(owner,quote.minutes,timeReason)
   const receipt = {ok:true as const,amount:quote.amount,minutes:quote.minutes,message:'Bought ' + item.name + '.'}
   if (item.kind === 'treat') {
-    consumeRetailItem(owner,item)
+    consumeRetailItem(owner,item,options.balanced)
     return {...receipt,message:'Had ' + item.name + '.'}
   }
   if (item.kind === 'vitamin') {
+    if (options.balanced) recordBenefit(state.weekly,'vitamin')
     owner.health = vitaminHealth(owner,item)
     return {...receipt,message:'Took ' + item.name + '.'}
   }
@@ -394,19 +425,28 @@ export function runRetailPurchase(owner:RetailOwner, item:RetailItem, week:numbe
     pending.cost += quote.amount
     return {...receipt,message:receipt.message + ' Results arrive in Week ' + pending.dueWeek + '.'}
   }
-  receiveRetailGear(owner,item,quantity)
+  receiveRetailGear(owner,item,quantity,options.balanced)
   return {...receipt,gear:item}
 }
 
-export function receiveRetailGear(owner:RetailOwner,item:RetailItem,quantity=1) {
+export function receiveRetailGear(owner:RetailOwner,item:RetailItem,quantity=1,balanced = false) {
   const state = retailState(owner)
   if (item.wearWeeks) {
     (state.clothes[item.id] ??= []).push(item.wearWeeks)
     delete state.clothesFreeWeek
   } else {
     state.gear[item.id] = (state.gear[item.id] ?? 0) + quantity
-    if (!item.use) addStats(owner,item,quantity)
+    if (!item.use) {
+      const benefit = balanced ? benefitKind(item) : undefined
+      const allowed = benefit ? Math.min(quantity,Math.max(0,benefitLimits[benefit]-(state.weekly.benefits?.[benefit] ?? 0))) : quantity
+      if (benefit) recordBenefit(state.weekly,benefit,allowed)
+      addStats(owner,item,allowed)
+    }
   }
+}
+
+function gearBenefitKey(item:RetailItem, balanced = false) {
+  return balanced && item.use === 'computer-game' ? 'computer-game' : item.id
 }
 
 export function retailGearUseQuote(owner:RetailOwner, item:RetailItem, options:RetailOptions = {}) {
@@ -414,7 +454,7 @@ export function retailGearUseQuote(owner:RetailOwner, item:RetailItem, options:R
   let blocked:string|undefined
   if (!item.use || !owner.retail?.gear[item.id]) blocked = 'This item is unavailable.'
   else if (owner.location !== owner.home) blocked = 'Use this item at home.'
-  else if (owner.retail.weekly.usedGear.includes(item.id)) blocked = 'Already used this week.'
+  else if (owner.retail.weekly.usedGear.includes(gearBenefitKey(item,options.balanced))) blocked = 'Already used this week.'
   else if (!housingPowered(owner.home)) blocked = 'There is no power at West End Park.'
   else if (item.use === 'computer-game' && !options.workingComputer) blocked = 'Needs a working computer.'
   else if (minutes && owner.minutes <= 0) blocked = 'No time left this week.'
@@ -424,7 +464,7 @@ export function retailGearUseQuote(owner:RetailOwner, item:RetailItem, options:R
 export function useRetailGear(owner:RetailOwner, item:RetailItem, options:RetailOptions = {}):RetailResult {
   const {minutes,blocked} = retailGearUseQuote(owner,item,options)
   if (blocked) return {ok:false,reason:blocked}
-  retailState(owner).weekly.usedGear.push(item.id)
+  retailState(owner).weekly.usedGear.push(gearBenefitKey(item,options.balanced))
   spendActionTime(owner,minutes,'due to last week’s treadmill workout')
   if (item.use === 'treadmill') owner.health = clampHealth(owner,owner.health + 4)
   else addStats(owner,item)

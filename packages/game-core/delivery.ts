@@ -1,6 +1,8 @@
 import {housingPowered, parkHome} from './housing.ts'
 import {money} from './currency.ts'
 import {catalog, foodProjection, prepareInventory, storageOf, storeFood, type InventoryOwner, type Product} from './inventory.ts'
+import {balancedItemPrice, balancedProduct} from './economy.ts'
+import {retailBenefitBlock, type RetailOwner} from './retail.ts'
 
 type PhoneModel = {id:string; name:string; price:number; venues:string[]; batteryWeeks?:number; smart?:boolean}
 const basicPhone:PhoneModel = {id:'basic-phone',name:'Basic phone',price:0,venues:[]}
@@ -41,9 +43,11 @@ export type DeliveryWallet = {
 
 export type DeliveryOwner = InventoryOwner & {
   id?:number; location:string; cash:number; minutes:number; actionCarryover?:number; delivery?:DeliveryWallet
+  retail?:RetailOwner['retail']
 }
 
 type DeliveryOptions = {
+  balanced?:boolean
   random?:()=>number
   price?:(base:number)=>number
   warehouseClosed?:boolean
@@ -100,20 +104,28 @@ for (const model of deliveryPhones) packageEntries.set(model.id,{item:phoneProdu
 const marketPrice = (base:number, options:DeliveryOptions) => options.price?.(base) ?? base
 const phoneModel = (phone:Phone | undefined) => phoneById.get(phone?.itemId ?? '') ?? basicPhone
 
-function phoneProduct(model:PhoneModel):Product {
-  const {id,name,price} = model
+function pricedItem<T extends {id:string;price:number}>(item:T, balanced = false):T {
+  return balanced ? {...item,price:balancedItemPrice(item.id,item.price)} : item
+}
+
+function phoneProduct(model:PhoneModel, balanced = false):Product {
+  const {id,name,price} = pricedItem(model,balanced)
   return {id,name,price,kind:'phone',category:'Phones',diet:0,happiness:0,description:'Works with a phone plan.'}
 }
 
-export function pawnPhones() {
-  return deliveryPhones.map(phoneProduct)
+export function pawnPhones(balanced = false) {
+  return deliveryPhones.map(model=>phoneProduct(model,balanced))
 }
 
-export function phonePossessionValue(owner:DeliveryOwner) {
+export function phonePossessionValue(owner:DeliveryOwner, balanced = false) {
   const wallet = owner.delivery
   if (!wallet) return 0
-  const active = wallet.phone.cracked || wallet.phone.batteryDead ? 0 : phoneModel(wallet.phone).price
-  return active + (wallet.sparePhones ?? []).reduce((value,phone)=>value+phoneModel(phone).price,0)
+  const valueOf = (phone:Phone) => {
+    const {price} = pricedItem(phoneModel(phone),balanced)
+    return balanced ? Math.min(price,phone.paidPrice ?? price) : price
+  }
+  const active = wallet.phone.cracked || wallet.phone.batteryDead ? 0 : valueOf(wallet.phone)
+  return active + (wallet.sparePhones ?? []).reduce((value,phone)=>value+valueOf(phone),0)
 }
 
 export function hasPendingScooter(owner:DeliveryOwner) {
@@ -165,13 +177,13 @@ function phoneTier(model:PhoneModel) {
 
 const legacyPhoneCopy = Number.MAX_SAFE_INTEGER
 
-export function phoneTradeGoods(owner:DeliveryOwner, week:number) {
+export function phoneTradeGoods(owner:DeliveryOwner, week:number, balanced = false) {
   const wallet = owner.delivery
   if (!wallet) return []
   return [wallet.phone,...(wallet.sparePhones ?? [])].flatMap((phone,index) => {
     const model = phoneModel(phone)
     if (model === basicPhone || phone.cracked || phone.batteryDead || (index && (phone.batteryDueWeek ?? Infinity) <= week)) return []
-    return [{id:phone.copy ?? legacyPhoneCopy,item:phoneProduct(model),paidPrice:phone.paidPrice,phone,index}]
+    return [{id:phone.copy ?? legacyPhoneCopy,item:phoneProduct(model,balanced),paidPrice:phone.paidPrice,phone,index}]
   })
 }
 
@@ -263,7 +275,7 @@ function activatePhoneBlock(owner:DeliveryOwner, phone:Phone) {
 }
 
 function phoneOffer(owner:DeliveryOwner, model:PhoneModel, options:DeliveryOptions) {
-  const price = marketPrice(model.price,options)
+  const price = marketPrice(pricedItem(model,options.balanced).price,options)
   let blocked = options.vendorBlock?.(owner.location)
   if (!model.venues.includes(owner.location)) blocked = 'Visit a store that sells this phone.'
   else if (phoneTier(phoneModel(owner.delivery?.phone)) >= phoneTier(model)) blocked = 'Already own this tier or better.'
@@ -273,7 +285,7 @@ function phoneOffer(owner:DeliveryOwner, model:PhoneModel, options:DeliveryOptio
 
 function serviceOffer(owner:DeliveryOwner, service:Service, options:DeliveryOptions) {
   const phone = owner.delivery?.phone
-  const price = marketPrice(service === 'renew' ? 1200 : service === 'repair' ? 2500 : 2000,options)
+  const price = servicePrice(phone,service,options)
   let blocked:string|undefined
   if (!phone || phoneModel(phone) === basicPhone) blocked = 'Requires a service phone.'
   else if (owner.location === parkHome) blocked = 'Phone servicing is unavailable at West End Park.'
@@ -284,6 +296,14 @@ function serviceOffer(owner:DeliveryOwner, service:Service, options:DeliveryOpti
   return {service,price,blocked}
 }
 
+function servicePrice(phone:Phone|undefined,service:Service,options:DeliveryOptions) {
+  const model = pricedItem(phoneModel(phone),options.balanced)
+  const base = options.balanced
+    ? service === 'renew' ? 1600 : Math.round(model.price * (service === 'repair' ? 0.15 : 0.20))
+    : service === 'renew' ? 1200 : service === 'repair' ? 2500 : 2000
+  return marketPrice(base,options)
+}
+
 function primeBlock(owner:DeliveryOwner, channel:Channel, options:DeliveryOptions) {
   if (options.warehouseClosed) return 'Package delivery ended when Fulfillment #4 closed.'
   if (channel === 'phone') return phoneServiceBlock(owner,{allowPark:true})
@@ -292,7 +312,7 @@ function primeBlock(owner:DeliveryOwner, channel:Channel, options:DeliveryOption
 }
 
 function quotePackage(owner:DeliveryOwner, entry:PackageEntry, channel:Channel, options:DeliveryOptions) {
-  const base = marketPrice(entry.item.price,options)
+  const base = marketPrice(pricedItem(entry.item,options.balanced).price,options)
   const paidPrice = base + (channel === 'phone' ? Math.round(base * 0.2) : 0)
   const fee = Math.max(1500,Math.round(base * 0.1))
   const total = paidPrice + fee
@@ -308,18 +328,20 @@ function quoteFood(owner:DeliveryOwner, wallet:DeliveryWallet, entry:FoodEntry, 
   const pack = item.quantity ?? 1
   const bulkPantry = item.bulkPantry
   const quantity = category === 'groceries' && !bulkPantry && (mode !== 'once' || single) ? 1 : pack
-  const base = marketPrice(Math.round(item.price * quantity / pack),options)
+  const base = marketPrice(Math.round(pricedItem(item,options.balanced).price * quantity / pack),options)
   const locked = mode === 'fulfill' ? wallet.schedule?.payment : undefined
   const subtotal = locked?.subtotal ?? (Math.round(base * 1.5) + Math.round(base * 0.2))
   const tipPercent = locked?.tipPercent ?? wallet.tips[category]
   const tip = locked?.tip ?? Math.round(subtotal * tipPercent / 100)
   const total = locked?.total ?? subtotal + tip
-  const minimumTip = category === 'groceries' && mode === 'once' ? groceryDeliveryMinimumTip(quantity) : 0
+  const minimumTip = category === 'groceries' && (mode === 'once' || options.balanced && !locked)
+    ? groceryDeliveryMinimumTip(quantity) : 0
   const risk = item.kind === 'meal' && restaurantVenues.includes(venue) ? mealDeliveryRisk(tipPercent,wallet.zeroTipOrders) : 0
   const food = foodProjection(owner,false)
   const blocked = options.vendorBlock?.(venue) ||
     (mode !== 'once' && owner.home === parkHome ? 'Puber Eats cannot deliver to a home at West End Park.' : undefined) ||
     phoneServiceBlock(owner,{smart:true,allowPark:mode === 'fulfill'}) ||
+    (category === 'snacks' && mode !== 'schedule' ? retailBenefitBlock(owner,item,options.balanced) : undefined) ||
     (tipPercent < minimumTip ? 'Raise the grocery tip to order this pack.' : undefined) ||
     (bulkPantry && food.stock.some(pack=>pack.item.bulkPantry) ? 'Finish your existing bulk pantry pack first.' : undefined) ||
     (category === 'groceries' && storageOf(item) === 'pantry' && food.pantryUsed + quantity > food.pantryCapacity
@@ -334,21 +356,21 @@ export function deliveryProjection(owner:DeliveryOwner, week:number, options:Del
   const wallet = owner.delivery ?? initialDeliveryWallet()
   const modes:Service[] = ['renew','repair','battery']
   return {
-    phone:{...wallet.phone,model:phoneModel(wallet.phone),blocked:phoneServiceBlock(owner),
+    phone:{...wallet.phone,model:pricedItem(phoneModel(wallet.phone),options.balanced),blocked:phoneServiceBlock(owner),
       smartBlocked:phoneServiceBlock(owner,{smart:true})},
-    sparePhones:(wallet.sparePhones ?? []).map(phone=>({...phone,model:phoneModel(phone),blocked:activatePhoneBlock(owner,phone)})),
+    sparePhones:(wallet.sparePhones ?? []).map(phone=>({...phone,model:pricedItem(phoneModel(phone),options.balanced),blocked:activatePhoneBlock(owner,phone)})),
     phones:deliveryPhones.filter(item => item.venues.includes(owner.location)).map(item => phoneOffer(owner,item,options)),
     service:modes.map(mode => serviceOffer(owner,mode,options)),
     food:{blocked:phoneServiceBlock(owner,{smart:true}),tips:{...wallet.tips},tipPercents:deliveryTipPercents,
       schedule:wallet.schedule && {...wallet.schedule,name:foodEntries.get(wallet.schedule.itemId)?.item.name,
         payment:wallet.schedule.payment && {...wallet.schedule.payment}}, offers:[...foodEntries.values()].map(entry => ({
-        ...entry,once:quoteFood(owner,wallet,entry,'once',options),
+        ...entry,item:pricedItem(entry.item,options.balanced),once:quoteFood(owner,wallet,entry,'once',options),
         single:quoteFood(owner,wallet,entry,'once',options,true),
         weekly:quoteFood(owner,wallet,entry,'schedule',options),
       }))},
     prime:{phoneBlocked:primeBlock(owner,'phone',options),computerBlocked:primeBlock(owner,'computer',options),
       orders:wallet.packages.map(order => ({...order,name:packageEntries.get(order.itemId)?.item.name})),
-      offers:[...packageEntries.values()].map(entry => ({...entry,phone:quotePackage(owner,entry,'phone',options),
+      offers:[...packageEntries.values()].map(entry => ({...entry,item:options.balanced ? balancedProduct(entry.item) : entry.item,phone:quotePackage(owner,entry,'phone',options),
         computer:quotePackage(owner,entry,'computer',options)}))},
     week,
   }
@@ -363,7 +385,8 @@ function deliveryDraw(owner:DeliveryOwner, week:number, sequence:number, options
 
 function receiveFood(owner:DeliveryOwner, wallet:DeliveryWallet, entry:FoodEntry, quote:ReturnType<typeof quoteFood>,
   week:number, options:DeliveryOptions):DeliveryEvent {
-  const {item,venue,category} = entry
+  const {venue,category} = entry
+  const item = pricedItem(entry.item,options.balanced)
   if (owner.minutes < foodMinutes) owner.actionCarryover = (owner.actionCarryover ?? 0) + foodMinutes - owner.minutes
   owner.minutes = Math.max(0,owner.minutes - foodMinutes)
   const receipt = {kind:'food' as const,minutes:foodMinutes}
@@ -398,7 +421,7 @@ export function runDeliveryAction(owner:DeliveryOwner, action:DeliveryAction, we
     if (!model || model === basicPhone) return reject('Phone not available.')
     const quote = phoneOffer(owner,model,options)
     if (quote.blocked) return reject(quote.blocked)
-    receivePhone(owner,phoneProduct(model),week,quote.price)
+    receivePhone(owner,phoneProduct(model,options.balanced),week,quote.price)
     owner.cash -= quote.price
     return {ok:true,kind:'phone',amount:quote.price,message:'Bought ' + model.name + ' for ' + money(quote.price) + '.'}
   }
@@ -494,7 +517,7 @@ export function prepareDeliveryArrivals(owner:DeliveryOwner, week:number, option
   const events:DeliveryEvent[] = []
   const phone = wallet.phone
   if (phone.active && phone.dueWeek !== null && week >= phone.dueWeek) {
-    const amount = marketPrice(1200,options)
+    const amount = servicePrice(phone,'renew',options)
     if (owner.cash < amount) {
       phone.active = false
       events.push({kind:'phone',message:'Phone plan suspended. Renew for ' + money(amount) + '.'})
@@ -522,22 +545,23 @@ export function prepareDeliveryArrivals(owner:DeliveryOwner, week:number, option
       events.push({kind:'package',outcome:'canceled',refund:order.total,message:name + ' delivery canceled. ' + canceled})
       continue
     }
-    const {theft,damage} = packageDeliveryRisk(order.home,entry.item.kind)
+    const item = options.balanced ? balancedProduct(entry.item) : entry.item
+    const {theft,damage} = packageDeliveryRisk(order.home,item.kind)
     const roll = theft || damage ? deliveryDraw(owner,week,order.id,options) : 1
     if (roll < theft) {
       events.push({kind:'package',outcome:'stolen',message:name + ' was stolen before delivery.'})
       continue
     }
-    if (entry.item.kind !== 'appliance') {
-      const result = entry.item.kind === 'phone' ? receivePhone(owner,entry.item,week,order.paidPrice,undefined,order.checkoutPhone) : options.receiveGear?.(entry.item)
+    if (item.kind !== 'appliance') {
+      const result = item.kind === 'phone' ? receivePhone(owner,item,week,order.paidPrice,undefined,order.checkoutPhone) : options.receiveGear?.(item)
       events.push({kind:'package',message:`Delivered ${name}.${result ? ' '+result : ''}`})
       continue
     }
     const damageLimit = Math.round((theft + damage) * 100) / 100
     const condition = roll < damageLimit ? 'damaged' : 'working'
     const source = {paidPrice:order.paidPrice,condition} as const
-    options.receiveAppliance?.(entry.item,source)
-    events.push({kind:'package',appliance:{item:entry.item,...source},...(condition === 'damaged' ? {outcome:'damaged' as const} : {}),
+    options.receiveAppliance?.(item,source)
+    events.push({kind:'package',appliance:{item,...source},...(condition === 'damaged' ? {outcome:'damaged' as const} : {}),
       message:condition === 'damaged' ? name + ' arrived damaged.' : 'Delivered ' + name + '.'})
   }
 

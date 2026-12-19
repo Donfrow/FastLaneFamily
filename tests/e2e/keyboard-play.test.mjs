@@ -74,7 +74,7 @@ test('keyboard-only local play buys a meal and studies a course with a focus ret
     const campus = await visit(page,'Bovine University');
     const course = 'Programming Fundamentals';
     await activate(page,button(campus.locator('.course-list'),course));
-    await reviewAndCommit(page,button(campus,`Study ${course}`),'Review study','Confirm study');
+    await activate(page,button(campus,`Study ${course}`));
     await campus.getByText('1/3',{exact:true}).first().waitFor();
     await activate(page,button(campus,'Close venue'));
     await activate(page,button(page,'End Week'));

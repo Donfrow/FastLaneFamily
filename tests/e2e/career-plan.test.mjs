@@ -79,8 +79,11 @@ async function choosePlan(page, lan = false) {
   const details = office.locator('.job-details');
   const initial = await stats(page);
   await btn(office, 'Box Folder at Box Factory').click();
+  assert.equal(await btn(details, 'Plan at Bovine University').count(), 0);
+  assert.equal(await btn(details, 'Go to Bovine University').count(), 0);
+  await office.locator('[data-job="hospital:aide"]').click();
   await btn(details, 'Plan at Bovine University').click();
-  await see(office, /Career plan saved for Box Folder/);
+  await see(office, /Career plan saved for Patient Care Aide/);
   await btn(office, offer).click();
   const hints = office.getByRole('checkbox',{name:'Show job hints'});
   await details.getByRole('heading',{name:'Education',exact:true}).waitFor();
@@ -141,13 +144,9 @@ async function assertPlan(university, cash, time, level) {
   return plan;
 }
 
-async function study(page, university) {
+async function study(university) {
   const plan = await assertPlan(university, '$240.00', '112h', 0);
   await btn(plan, 'Study Programming Fundamentals').click();
-  const review = dlg(page, 'Review study');
-  await see(review, 'Tuition $60.00');
-  await see(review, 'Study time 8h');
-  await btn(review, 'Confirm study').click();
   await assertPlan(university, '$180.00', '104h', 1);
 }
 
@@ -175,7 +174,7 @@ test('Frozen V1 lists save, replace, university travel and clear actions', async
 });
 
 test('Local career plan survives a full handoff and clears without erasing education', { timeout: 75_000 }, async () => {
-  const browser = await openBrowser();
+  const browser = await openBrowser({ showActionTimes: true });
   try {
     const page = await browser.newPage(options);
     page.setDefaultTimeout(10_000);
@@ -186,7 +185,7 @@ test('Local career plan survives a full handoff and clears without erasing educa
     await btn(page, 'Start game').click();
     await btn(page, 'Ready').click();
     const university = await choosePlan(page);
-    await study(page, university);
+    await study(university);
     await pass(page, second);
     const peer = await visit(page, school, 'Campus & Civic');
     assert.equal(await btn(peer, 'Career Plan').count(), 0);
@@ -213,7 +212,7 @@ test('Deployed career plan survives controller reload and stays private across p
   timeout: 85_000,
   skip: !lanOrigin && 'Set FASTLANE_LAN_URL to the deployed LAN origin',
 }, async () => {
-  const browser = await openBrowser();
+  const browser = await openBrowser({ showActionTimes: true });
   let host;
   try {
     const baseURL = new URL(lanOrigin).origin;
@@ -242,7 +241,7 @@ test('Deployed career plan survives controller reload and stays private across p
     await btn(host, 'Start game').click();
     await Promise.all([owner, peer].map(page => btn(page, 'End Week').waitFor()));
     const university = await choosePlan(owner, true);
-    await study(owner, university);
+    await study(university);
     const before = (await session(owner)).player;
     assert.equal(before.career.plan.tuition, 18_000);
     assert.equal(before.career.plan.minutes, 6_240);

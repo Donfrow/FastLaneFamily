@@ -8,6 +8,7 @@ const apartments = {
   gated: {name:'Gated Community Apartments', rent:130000, happiness:3, comfort:10},
 } as const
 export type Apartment = keyof typeof apartments
+export const balancedApartmentRent:Readonly<Record<Apartment,number>> = {slum:96000,gated:168000}
 
 export function isApartment(home: unknown): home is Apartment {
   return home === 'slum' || home === 'gated'
@@ -31,24 +32,24 @@ export type Housing = {
 type Resident = {home:string; location:string; cash:number; happiness:number; housing?:Housing}
 type Quote = {blocked?:string}
 
-export function initialHousing(home: string, week = 1): Housing {
+export function initialHousing(home: string, week = 1, balanced = false): Housing {
   return {
-    rent:isApartment(home) ? apartments[home].rent : null,
+    rent:isApartment(home) ? (balanced ? balancedApartmentRent[home] : apartments[home].rent) : null,
     dueWeek:isApartment(home) ? Math.ceil(week / period) * period : null,
     arrears:0, currentDebt:0, deadline:null, wasEvicted:false, notices:[],
   }
 }
 
-export function housingFor(owner: Resident, week: number) {
-  return owner.housing ?? initialHousing(owner.home,week)
+export function housingFor(owner: Resident, week: number, balanced = false) {
+  return owner.housing ?? initialHousing(owner.home,week,balanced)
 }
 
 function prepare(owner: Resident, week: number) {
   return owner.housing ??= initialHousing(owner.home,week)
 }
 
-function rentalQuote(owner: Resident, housing: Housing, week: number, home: Apartment, price:(base:number)=>number): Move & Quote & {total:number; surcharge:number} {
-  const rent = price(apartments[home].rent)
+function rentalQuote(owner: Resident, housing: Housing, week: number, home: Apartment, price:(base:number)=>number,balanced:boolean): Move & Quote & {total:number; surcharge:number} {
+  const rent = balanced ? balancedApartmentRent[home] : price(apartments[home].rent)
   const surcharge = housing.wasEvicted ? Math.round(rent * 0.2) : 0
   const moveWeek = (Math.floor(week / period) + 1) * period
   const total = rent + surcharge
@@ -68,12 +69,12 @@ function prepayQuote(owner: Resident, housing: Housing, remote = false) {
   return {rent,overdue,total,nextDueWeek:housing.dueWeek + period,blocked}
 }
 
-export function housingProjection(owner: Resident, week: number, remote = false, price:(base:number)=>number = base=>base) {
-  const housing = housingFor(owner,week)
+export function housingProjection(owner: Resident, week: number, remote = false, price:(base:number)=>number = base=>base,balanced = false) {
+  const housing = housingFor(owner,week,balanced)
   return {
     ...housing, powered:housingPowered(owner.home),
     leaseOffer:isApartment(owner.location) && owner.location !== owner.home
-      ? rentalQuote(owner,housing,week,owner.location,price) : undefined,
+      ? rentalQuote(owner,housing,week,owner.location,price,balanced) : undefined,
     prepay:prepayQuote(owner,housing),
     remotePrepay:remote ? prepayQuote(owner,housing,true) : undefined,
   }
@@ -81,9 +82,9 @@ export function housingProjection(owner: Resident, week: number, remote = false,
 
 type Payment<T = object> = ({ok:true; amount:number} & T) | {ok:false; reason:string}
 
-export function scheduleLease(owner: Resident, week: number, home: Apartment, price:(base:number)=>number = base=>base): Payment<{move:Move}> {
-  const housing = prepare(owner,week)
-  const {blocked,total,rent,moveWeek,dueWeek} = rentalQuote(owner,housing,week,home,price)
+export function scheduleLease(owner: Resident, week: number, home: Apartment, price:(base:number)=>number = base=>base,balanced = false): Payment<{move:Move}> {
+  const housing = owner.housing ??= initialHousing(owner.home,week,balanced)
+  const {blocked,total,rent,moveWeek,dueWeek} = rentalQuote(owner,housing,week,home,price,balanced)
   if (blocked) return {ok:false,reason:blocked}
   const move = {home,rent,moveWeek,dueWeek}
   owner.cash -= total

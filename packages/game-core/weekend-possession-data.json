@@ -1,0 +1,53 @@
+{
+  "laptop": [
+    [
+      "The GravyCoin Swindle",
+      "You bought GravyCoin from your laptop. By Sunday the founder's photo was selling patio furniture."
+    ],
+    [
+      "The Trial You Forgot",
+      "You cancelled a free trial on your laptop. The reply wished you a happy first paid day."
+    ]
+  ],
+  "smartphone": [
+    [
+      "The Premium Weather App",
+      "You paid for the detailed forecast. It explained in detail that you were already wet."
+    ],
+    [
+      "The Phone Case Mix-Up",
+      "You ordered a phone case. It fits the picture of your phone on the order page perfectly."
+    ]
+  ],
+  "tv": [
+    [
+      "The Pay-Per-View Undercard",
+      "You paid to watch a title fight. The commentators spent longer arguing over the replay."
+    ],
+    [
+      "The Universal Remote",
+      "You bought a universal remote. It turned your TV off once, then waited for applause."
+    ]
+  ],
+  "bike": [
+    [
+      "The Racing Tune-Up",
+      "You paid to tune up your bike. On the first hill, your legs asked when their appointment was."
+    ],
+    [
+      "The Riverside Bike Basket",
+      "You bought a bike basket for picnics. A goose followed you down the path to see how it worked.",
+      "riverside-park.png"
+    ]
+  ],
+  "scooter": [
+    [
+      "The Scooter Bell Upgrade",
+      "You bought a bell for your scooter. It sounds exactly like someone arriving at a hotel desk."
+    ],
+    [
+      "The Scooter Handlebar Pouch",
+      "You bought a pouch for your scooter keys. Once you zipped it up, you remembered why you needed them."
+    ]
+  ]
+}

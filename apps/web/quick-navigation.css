@@ -188,7 +188,7 @@ button.map-shortcut {
   }
   .map-shell > .map-frame { order: 1; }
   .map-shell > :is(.map-header, .map-clocks) { flex: none; }
-  #board:has(> .map-viewport > .map-end-actions) > :is(.venue, .phone, .confirm, .newspaper-reader) {
+  #board:has(> .map-viewport > .map-end-actions) > :is(.venue, .phone, .confirm) {
     --map-controls-end: calc(12px + var(--map-header-height) + var(--map-inline-clock-height, var(--map-clock-height)));
     --window-height: calc(100% - var(--map-controls-end) - 4px);
     top: var(--map-controls-end);

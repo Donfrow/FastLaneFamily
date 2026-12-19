@@ -393,8 +393,8 @@ async function session(page) {
   return (await reply.json()).snapshot;
 }
 
-test('simultaneous weekly notices stay in front of the map at phone and desktop sizes',{
-  timeout:35_000,skip:!lanOrigin && 'Set FASTLANE_LAN_URL to a running game',
+test('weekly notices fit the map and stay closed across venues, a return home, and reload',{
+  timeout:55_000,skip:!lanOrigin && 'Set FASTLANE_LAN_URL to a running game',
 },async()=>{
   const browser = await openBrowser();
   try {
@@ -428,11 +428,30 @@ test('simultaneous weekly notices stay in front of the map at phone and desktop 
       await dismiss.click();
       await weekend(player).waitFor({state:'detached'});
       await see(hours(overlay), /lost (?:6h|6 hours).*eat enough/i);
-      await btn(hours(overlay),'Dismiss hours notice').click();
-      await hours(player).waitFor({state:'detached'});
-      if (openingProfile === 'classic') await btn(overlay,'Start Week').click();
-      await overlay.waitFor({state:'detached'});
-      await HUD(player,'54h');
+      assert(await hours(overlay).locator('.weekly-notice-page').isVisible());
+      if (openingProfile === 'classic') {
+        await btn(hours(overlay),'Dismiss hours notice').click();
+        await hours(player).waitFor({state:'detached'});
+        await btn(overlay,'Start Week').click();
+        await overlay.waitFor({state:'detached'});
+        await HUD(player,'54h');
+      } else {
+        await HUD(player,'54h');
+        const openingLosses = (await session(player)).player.turnStartHours;
+        await player.reload();
+        await hours(player).waitFor();
+        assert.equal(await weekend(player).count(),0,'The skipped weekend window stays dismissed after reload');
+        for (const [district,destination] of [['West End','Pawn Again'],['Main Street','Poutine Palace'],['West End',home]]) {
+          const venue = await travel(player,district,destination);
+          await btn(venue,'Close venue').click();
+          await venue.waitFor({state:'detached'});
+          assert.equal(await player.locator('.private-notices').count(),0,`Opening notices stay closed after leaving ${destination}`);
+        }
+        assert.deepEqual((await session(player)).player.turnStartHours,openingLosses);
+        await player.reload();
+        await HUD(player,'Week 2');
+        assert.equal(await player.locator('.private-notices').count(),0,'Reloading mid-turn keeps all opening notices closed');
+      }
       await player.close();
     }
   } finally {
@@ -595,7 +614,7 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     await settings.getByRole('checkbox',{name:'Show stat info',exact:true}).uncheck();
     await btn(settings,'Back to Phone').click();
     await btn(phone,'Close Phone').click();
-    assert.equal(await hours(owner).count(),0,'Device settings rerender keeps a locally dismissed notice dismissed');
+    assert.equal(await hours(owner).count(),0,'Device settings rerender keeps a dismissed notice closed');
     assert.equal(await owner.locator('.hud-progress').count(),0);
     const afterSettings = (await session(owner)).player;
     assert.equal(afterSettings.cash,original.cash);
@@ -603,7 +622,9 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     assert.equal(afterSettings.version,original.version);
     assert.deepEqual(afterSettings.ledger,original.ledger);
     await owner.reload();
-    await usualHunger(owner);
+    await HUD(owner,'Week 2');
+    assert.equal(await weekend(owner).count(),0);
+    assert.equal(await hours(owner).count(),0);
     assert.equal(await owner.locator('.hud-progress').count(),0);
     const resumed = await assertHungerProjection(owner);
     assert.equal(resumed.cash, original.cash);
@@ -629,13 +650,16 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     assert.equal(before.recap.housing.rentPaid, 0);
     assert.equal((await session(guest)).player.cash, 73_208);
     await owner.reload();
-    await btn(weekend(owner), 'Dismiss weekend').click();
     await see(bill, /Rent due\s*\$1,?120\.00/);
+    assert.equal(await weekend(owner).count(),0);
     await assertHungerProjection(owner);
     assert.equal((await session(owner)).player.cash, before.cash);
     await btn(bill, 'Dismiss rent notice').click();
     await bill.waitFor({ state: 'hidden' });
     await hours(owner).waitFor();
+    await owner.reload();
+    await hours(owner).waitFor();
+    assert.equal(await bill.count(),0);
     assert.equal((await session(owner)).player.cash, before.cash);
 
     const activeSettlement = ending(owner);
@@ -658,7 +682,7 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     const prepaidSeat = (await session(guest)).player;
     assert.equal(prepaidSeat.recap.housing.rentPaid, 0);
     assert.equal(prepaidSeat.housing.dueWeek, 8);
-    const privateFields = /"(?:housing|turnStartHours|rentDue|rentPaid|carryover|minutes|cash)"\s*:/;
+    const privateFields = /"(?:housing|turnStartHours|dismissedWeeklyNotices|weeklyNoticesClosed|rentDue|rentPaid|carryover|minutes|cash)"\s*:/;
     assert.doesNotMatch(JSON.stringify(await session(host)), privateFields);
     assert(frames.length > 15);
     for (const frame of frames) assert.doesNotMatch(frame, privateFields);

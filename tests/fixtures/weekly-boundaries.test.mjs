@@ -170,23 +170,84 @@ test('one serialized turn start orders the packaged fridge, prize, weekend cost,
   assert.doesNotMatch(JSON.stringify(projectPublic(game.state)),/lotteryResult|repairNotice|Fridge Door Fusilli|foodSpoiled/)
 })
 
-test('posted savings interest reaches the family aid eligibility boundary before the private gift request', () => {
-  for (const [savings,eligible] of [[7599,false],[7579,true]]) {
-    const game = weekGame({startingCash:2400+savings})
-    game.owner.retail.clothes = {}
-    game.ready()
-    assert.equal(game.owner.retail.clothesFreeWeek,1)
-    game.at('bank')
-    game.send({type:'depositSavings',amount:savings})
-    game.prepareNext()
-    assert.equal(game.owner.cash,2400)
-    assert.equal(game.owner.bank.savings,savings)
-    game.ready(true)
-    const player = game.player()
-    assert.equal(player.ledger.savingsInterest,19)
-    assert.equal(player.bank.savings,savings+19)
-    assert.equal(player.ledger.familyGift,eligible ? 5000 : undefined)
-    assert.equal(player.cash,2400+(eligible ? 5000 : 0)-player.weekend.charge)
-    assert.equal(player.retail.notices.some(notice=>notice.includes('Your family sent')),eligible)
-  }
+test('a cash-poor player can start the new week with an empty wallet after weekend spending', () => {
+  const game = weekGame({startingCash:975,economyVersion:2})
+  game.ready()
+  game.nextWeek()
+  assert.equal(game.player().ledger.weekendSpending,975)
+  assert.equal(game.player().cash,0)
 })
+
+test('aid buys live priced work clothes after weekend spending and can recur after two fresh turns', () => {
+  const game = weekGame({startingCash:2100,economyVersion:2})
+  game.owner.retail.clothes = {}
+  game.ready()
+  assert.equal(game.player().ledger.recoveryAid,undefined)
+  game.prepareNext(peer => assert.equal(peer.ledger.recoveryAid,undefined))
+  game.state.town.events.market = {kind:'inflation',severity:'Severe',percent:24,headline:'Prices climb',
+    startWeek:2,endWeek:2,layoffChance:0}
+  game.ready(true)
+
+  const assisted = game.player()
+  const familyNotice = assisted.retail.notices.find(notice=>/family|relative/i.test(notice))
+  assert(familyNotice)
+  assert(assisted.weekend.charge > 0 && assisted.weekend.charge <= 2100)
+  game.at('threads')
+  const starter = game.player().shop.find(item=>item.id === 'threads-casual')
+  assert.equal(starter.price,3100)
+  assert.equal(assisted.cash,starter.price)
+  assert.equal(assisted.ledger.recoveryAid,starter.price-(2100-assisted.weekend.charge))
+  assert(!JSON.stringify(projectPublic(game.state)).includes(familyNotice))
+  assert.equal(game.buy('threads',starter.id).amount,starter.price)
+  game.at('poutine')
+  assert(game.send({type:'work'}).amount > 0)
+
+  game.owner.retail.clothes = {}
+  game.owner.cash = 0
+  game.prepareNext(peer => {
+    assert(!peer.retail.notices.includes(familyNotice))
+    assert.equal(peer.ledger.recoveryAid,undefined)
+  })
+  game.ready(true)
+  assert.equal(game.player().ledger.recoveryAid,undefined)
+  game.nextWeek()
+  assert(game.player().ledger.recoveryAid > 0)
+  assert(game.player().retail.notices.some(notice=>/ticket/i.test(notice)))
+  assert(!game.player().retail.notices.includes(familyNotice))
+})
+
+test('accessible savings prevent a cash-poor player without work clothes from receiving recovery aid', () => {
+  const game = weekGame({startingCash:5000,economyVersion:2})
+  game.owner.retail.clothes = {}
+  game.ready()
+  game.at('bank')
+  game.send({type:'depositSavings',amount:5000})
+  game.nextWeek()
+  assert.equal(game.player().cash,0)
+  assert(game.player().bank.savings > 5000)
+  assert.equal(game.player().ledger.recoveryAid,undefined)
+  game.nextWeek()
+  assert.equal(game.player().ledger.recoveryAid,undefined)
+})
+
+for (const hardship of ['missed meals','overdue rent']) {
+  test(`two weeks of ${hardship} trigger aid for a dressed player`, () => {
+    const rent = hardship === 'overdue rent'
+    const game = weekGame({startingCash:rent ? 5000 : 0,economyVersion:2})
+    if (rent) game.owner.housing.dueWeek = 1
+    game.ready()
+    assert.equal(game.player().ledger.recoveryAid,undefined)
+    if (rent) game.buy('dollar','dollar-beans',{quantity:2})
+    for (let week = 1; week <= 2; week++) {
+      game.prepareNext()
+      assert.equal(game.owner.recap.meals,rent ? 1 : 0)
+      assert.equal(game.owner.recap.housing.arrears > 0,rent)
+      game.ready(true)
+      if (week === 1) assert.equal(game.player().ledger.recoveryAid,undefined)
+    }
+    assert(game.player().retail.clothes.some(outfit=>outfit.active))
+    assert(game.player().ledger.recoveryAid > 0)
+    assert.equal(game.player().cash,game.player().ledger.recoveryAid)
+    assert(game.buy('dollar','dollar-beans').amount > 0)
+  })
+}

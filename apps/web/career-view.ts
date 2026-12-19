@@ -1,6 +1,6 @@
 ﻿import {duration,locationById,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {escape} from './ui-assets.ts'
-import {action,close,heading} from './ui-controls.ts'
+import {action,close,mobilePicker} from './ui-controls.ts'
 import {jobs,officeMinutes} from '../../packages/game-core/index.ts'
 import {educationTracks} from '../../packages/game-core/education.ts'
 import {matchesEmployer} from './employer-search.ts'
@@ -149,7 +149,7 @@ export function careerSections(pane:string,player:Player,view:CareerDisplay):Car
 }
 
 function category(id:string, label:string,current:string) {
-  return action('career-category',escape(label),`data-category="${escape(id)}" aria-pressed="${current === id}"`)
+  return action('career-category',escape(label),`data-category="${escape(id)}" data-picker-option="${escape(id)}" aria-pressed="${current === id}"`)
 }
 
 function studyButton(course:Course, prerequisite = false) {
@@ -191,7 +191,7 @@ function careerPlanCatalog(player:Player,selected:Course|undefined,prerequisites
       : 'The latest 80 work hours receive full weight, the next 80 receive half, and older hours receive one quarter. Related roles may earn partial credit.'
   return `<section class="course-list" aria-label="Career plan for ${escape(planTarget.title)}">
     <div class="item-details"><h3>${escape(planTarget.title)} at ${escape(jobVenue(planTarget.venue))}</h3>
-      <p>${plan.educationRequired ? plan.educationMet ? 'Education requirements met.' : 'Education requirements outstanding.' : 'This job has no education requirements.'}</p>
+      <p>${plan.educationMet ? 'Education requirements met.' : 'Education requirements outstanding.'}</p>
       ${!plan.educationMet ? `<p>Remaining tuition ${money(plan.tuition)}</p>${showTimes ? `<p>Estimated study time ${duration(plan.minutes)}</p>` : ''}` : ''}
       ${jobRequirementLines('Experience',plan.experience)}
       ${plan.experience.length ? `<p>${explanation}</p>` : ''}
@@ -235,8 +235,9 @@ function university(player:Player,view:CareerDisplay):CareerSections {
       ${action('education-tree',showTree ? 'Hide education tree' : 'Show education tree',
         `class="course-tree-toggle" aria-expanded="${showTree}" aria-controls="university-tree-links"`)}${sections.join('')}</section>`
   }).join('')
-  const categories = `<nav aria-label="Categories">${universityTabs
-    .filter(([id])=>id !== 'career-plan' || player.career.plan).map(([id,name])=>category(id,name,current)).join('')}</nav>
+  const tabs = universityTabs.filter(([id])=>id !== 'career-plan' || player.career.plan)
+  const categories = `<nav class="desktop-venue-picker" aria-label="Categories">${tabs.map(([id,name])=>category(id,name,current)).join('')}</nav>
+    ${mobilePicker('Category',tabs.map(([id,name])=>[id,name]),current)}
     <label class="career-setting"><input type="checkbox" data-setting="action-times" ${showTimes ? 'checked' : ''}> Show action times</label>
     <p>Education ${player.education.score}${player.education.degree ? ' · Degree earned' : ''}</p>`
   const catalog = current === 'career-plan' ? careerPlanCatalog(player,selected,prerequisites,showTimes) : `<div class="course-list${showTree ? ' show-tree' : ''}">${treeAvailable && list ? `<canvas id="university-tree-links" class="course-links" aria-hidden="true"${showTree ? '' : ' hidden'}></canvas>` : ''}
@@ -298,6 +299,7 @@ function employment(player:Player,view:CareerDisplay):CareerSections {
   const selected = visible.find(job => job.id === view.selection)
   const held = jobs[player.job]
   const education = current === 'education'
+  const businesses = [{id:'all',name:'All businesses'},...officeBusinesses]
   const categories = `<nav class="office-tabs" aria-label="Employment Office views">
     ${action('career-category','Jobs',`class="office-tab" data-category="all" aria-pressed="${!education}" aria-controls="office-catalog"`)}
     ${action('career-category','<span class="office-control-full">My Education</span><span class="office-control-short" aria-hidden="true">Education</span>',
@@ -308,13 +310,17 @@ function employment(player:Player,view:CareerDisplay):CareerSections {
       <h3 id="office-business-label">Businesses</h3>
       <select class="office-level" aria-label="Job level" aria-controls="office-job-list" name="office-job-level">${officeLevels.map(choice=>
         `<option value="${choice.id}"${choice === level ? ' selected' : ''}>${choice.label}</option>`).join('')}</select>
-      <ul class="office-businesses">${[{id:'all',name:'All'},...officeBusinesses].map(location=>
-        `<li>${action('office-business',escape(location.name),`class="office-business" data-office-business="${escape(location.id)}"
+      <ul class="office-businesses">${businesses.map(location=>
+        `<li>${action('office-business',escape(location.id === 'all' ? 'All' : location.name),`class="office-business" data-office-business="${escape(location.id)}"
           aria-controls="office-job-list" aria-pressed="${location.id === business}"`)}</li>`).join('')}</ul>
+      <label class="office-business-picker">Business
+        <select name="office-business" aria-controls="office-job-list">${businesses.map(location=>
+          `<option value="${escape(location.id)}"${location.id === business ? ' selected' : ''}>${escape(location.name)}</option>`).join('')}</select>
+      </label>
     </nav>`}`
   const record = `<section class="office-record" aria-labelledby="office-record-title">
     <h3 id="office-record-title">${held?.tier ? 'Current Job' : 'Current Jobs'}</h3>
-    ${held?.tier ? `<ul><li>${escape(held.title)} · ${escape(jobVenue(held.venue))} · ${money(held.hourly)}/h base</li></ul>` : '<p>Unemployed.</p>'}</section>`
+    ${held?.tier ? `<ul><li>${escape(held.title)} · ${escape(jobVenue(held.venue))} · ${money(player.career.hourly)}/h base</li></ul>` : '<p>Unemployed.</p>'}</section>`
   const catalog = record + (education ? educationRecord(player.education)
     : `<div class="office-search"><label>Search employers <input type="search" name="office-employer" value="${escape(employer)}"
         maxlength="80" autocomplete="off" aria-controls="office-job-list" aria-describedby="office-search-help"></label>
@@ -369,9 +375,10 @@ export function jobRequirementMarkup(job:Job,includeEmpty = true) {
   return requirements ? `<div class="job-requirements">${requirements}</div>` : ''
 }
 
-export function careerPlanAction(job:string,target?:string) {
-  return target === job ? action('go-to-university','Go to Bovine University','data-go="uni"') :
-    action('save-career-plan',target ? 'Replace career plan' : 'Plan at Bovine University',`data-plan-job="${escape(job)}"`)
+export function careerPlanAction(job:Pick<Job,'id'|'education'>,target?:string) {
+  if (!job.education.length) return ''
+  return target === job.id ? action('go-to-university','Go to Bovine University','data-go="uni"') :
+    action('save-career-plan',target ? 'Replace career plan' : 'Plan at Bovine University',`data-plan-job="${escape(job.id)}"`)
 }
 
 function jobDetails(job:Job,hiring:Player['hiring'],view:Partial<JobDisplayPreferences & ComprehensiveInfoPreference>,planTarget?:string) {
@@ -386,18 +393,22 @@ function jobDetails(job:Job,hiring:Player['hiring'],view:Partial<JobDisplayPrefe
     ${view.showJobRequirements ? jobRequirementMarkup(job) : ''}
     ${club?.blocked ? `<p>${escape(club.blocked)}</p>` : ''}
     ${job.blocked ? `<p>${escape(job.blocked)}</p>` : ''}
-    ${careerPlanAction(job.id,planTarget)}
+    ${careerPlanAction(job,planTarget)}
     ${hiring.access.watch ? action('watch-job',watched ? 'Stop watching' : 'Watch vacancy',
       `data-watch-job="${escape(job.id)}" aria-pressed="${watched}"${!watched && hiring.watched.length >= hiring.maxWatches ? ' disabled' : ''}`) : ''}</div>`
 }
 
-export type LearningReview = {type:'studyCourse';course:string;quoteVersion:number;subject:string;minutes:number;price:number}
-
-export function reviewStudy(player:Player,id:string):LearningReview|undefined {
+export function studyCommand(player:Player,id:string) {
   const course = player.education.courses.find(item => item.id === id)
   if (!course || course.blocked || isComplete(course)) return
-  const {subject,minutes,price} = course
-  return {type:'studyCourse',course:id,quoteVersion:player.version,subject,minutes,price}
+  return {type:'studyCourse',course:id,quoteVersion:player.version} as const
+}
+
+export function focusStudyButton(board:HTMLElement,course:string,prerequisite:boolean,selected:string) {
+  const source = prerequisite ? '[data-study-prerequisite]' : ':not([data-study-prerequisite])'
+  const button = board.querySelector<HTMLButtonElement>(`.venue[data-venue="uni"] button[data-study="${CSS.escape(course)}"]${source}:enabled`)
+  if (button) button.focus({preventScroll:true})
+  else focusInspectedCourse(board,selected)
 }
 
 export function officeApplication(player:Player,id:string) {
@@ -408,19 +419,6 @@ export function officeApplication(player:Player,id:string) {
 
 export function focusOfficeJob(board:HTMLElement,job:string|null) {
   if (job) board.querySelector<HTMLButtonElement>(`.office-job-disclosure[data-job="${CSS.escape(job)}"]`)?.focus({preventScroll:true})
-}
-
-export function learningCommand(review:LearningReview) {
-  const {type,quoteVersion,course} = review
-  return {type,quoteVersion,course}
-}
-
-export function learningConfirmation(review:LearningReview,cancel:string) {
-  return `<section class="overlay confirm private" role="dialog" aria-modal="true" aria-label="Review study">
-    ${heading('Review study',cancel,'Close review')}
-    <div class="review-content"><p>${escape(review.subject)}</p><p>Tuition ${money(review.price)}</p>
-      <p>Study time ${duration(review.minutes)}</p><footer>${action(cancel,'Cancel')}${action('confirm-learning','Confirm study','class="primary"')}</footer></div>
-  </section>`
 }
 
 let courseObserver:ResizeObserver | undefined

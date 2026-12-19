@@ -69,7 +69,7 @@ async function withRoom(names,run) {
 
 test('E046 compiled entries only load their own application module and TV requests only its public feed',options,async()=>{
   await inBrowser(async makePage=>{
-    for (const [entryPath,entryModule] of [['/','local'],['/network','lan'],['/display/','display']]) {
+    for (const [entryPath,entryModule] of [['/','local'],['/network','network-play'],['/display/','display']]) {
       const page = await makePage();
       const fetched = [];
       page.on('request',request=>fetched.push({path:new URL(request.url()).pathname,type:request.resourceType()}));
@@ -85,7 +85,7 @@ test('E046 compiled entries only load their own application module and TV reques
             .some(entry=>new URL(entry.name).pathname.startsWith('/assets/'+module+'-') && entry.name.endsWith('.js')),entryModule);
         }
         const scripts = fetched.filter(({type})=>type==='script').map(({path})=>path);
-        const modules = scripts.flatMap(path=>path.match(/^\/assets\/(local|lan|display)-[^/]+\.js$/)?.[1] ?? []);
+        const modules = scripts.flatMap(path=>path.match(/^\/assets\/(local|network-play|display)-[^/]+\.js$/)?.[1] ?? []);
         assert.deepEqual(modules,[entryModule],JSON.stringify(scripts));
         if (entryModule === 'display') {
           assert(fetched.some(({path})=>path==='/api/display'));

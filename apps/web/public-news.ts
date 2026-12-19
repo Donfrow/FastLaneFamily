@@ -4,10 +4,9 @@ import {newspaperView} from './newspaper-view.ts'
 import {action} from './ui-controls.ts'
 import {escape} from './ui-assets.ts'
 
-const alertDuration = 12_000
 type Issue = {room:string;key:string;week:number;headline:string;info:string}
 
-export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>, render:()=>void, persistent = false) {
+export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>, render:()=>void, outputEnabled = ()=>true) {
   const outputId = crypto.getRandomValues(new Uint32Array(2)).join('-')
   let roomCode:string|undefined
   let issue:Issue|undefined
@@ -15,11 +14,10 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
   let open = false
   let automatic = false
   let audible = false
-  let replay = 0
-  let timer:number|undefined
 
   function syncAudio() {
-    if (issue && open && automatic && !audible && (audio.settings.music || audio.settings.sound)) {
+    const enabled = outputEnabled()
+    if (enabled && issue && open && automatic && !audible && (audio.settings.music || audio.settings.sound)) {
       try {
         const key = `flf-news-audio:${issue.room}`
         const preferred = localStorage.getItem(`flf-news-output:${issue.room}`)
@@ -32,8 +30,8 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
         audible = document.hasFocus()
       }
     }
-    const owner = open && audible && issue ? `${issue.key}:${replay}` : undefined
-    audio.use(owner ? {track:'cbcnews',owner,loop:false} : undefined)
+    const owner = enabled && open && audible && issue ? issue.key : undefined
+    audio.use(owner ? {track:'cbcnews',owner,loop:true} : undefined)
     audio.turnNotices(owner ?? '',owner ? ['news'] : [])
   }
 
@@ -61,14 +59,14 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
     if (room !== roomCode) {
       releaseOutput()
       roomCode = room
-      if (persistent) restoreBulletins(room)
+      restoreBulletins(room)
     }
     const story = game && game.phase !== 'over' ? game.town.news ?? game.eventNews : null
     const week = game?.newsWeek ?? game?.week
     const key = room && story && week ? JSON.stringify([room,week,story.title]) : undefined
     if (key === issue?.key) return
     const next = room && story && week && key ? {room,key,week,headline:story.title,info:story.info} : undefined
-    if (persistent && issue?.room === room && room) {
+    if (issue?.room === room && room) {
       if (!next) return
       if (open) {
         if (!queued.some(item=>item.key === next.key) && markNew(next)) {
@@ -83,13 +81,10 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
   }
 
   function show(next:Issue|undefined, visible:boolean) {
-    clearTimeout(timer)
     issue = next
     open = visible
     automatic = open
     audible = false
-    replay = 0
-    if (open && !persistent) timer = window.setTimeout(()=>close(),alertDuration)
   }
 
   function markNew(article:Issue) {
@@ -120,7 +115,7 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
   }
 
   function rememberBulletins() {
-    if (!persistent || !roomCode) return
+    if (!roomCode) return
     try {
       sessionStorage.setItem(`flf-news-pending:${roomCode}`,JSON.stringify(open && issue ? [issue,...queued] : []))
     } catch {
@@ -130,7 +125,6 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
 
   function close() {
     if (!open) return false
-    clearTimeout(timer)
     const next = queued.shift()
     if (next) show(next,true)
     else open = false
@@ -144,15 +138,7 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
       board.querySelector<HTMLElement>('[data-action="open-public-news"]')?.focus({preventScroll:true})
       return true
     }
-    if (name === 'play-public-news' && issue && open) {
-      clearTimeout(timer)
-      audible = true
-      replay++
-      syncAudio()
-      return true
-    }
     if (name !== 'open-public-news' || !issue) return false
-    clearTimeout(timer)
     open = true
     automatic = false
     audible = false
@@ -169,7 +155,7 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
 
   return {update,syncAudio,close,handle,
     alertKey:()=>open ? issue?.key : undefined,
-    alert:()=>open && issue ? newspaperView(issue,true,persistent) : '',
+    alert:()=>open && issue ? newspaperView(issue,'host') : '',
     summary:()=>!open && issue ? `<aside class="room-news" aria-label="Public news"><h2>${escape(issue.headline)}</h2>
       <p>${escape(issue.info)}</p>${action('open-public-news','Read newspaper')}</aside>` : '',
   }

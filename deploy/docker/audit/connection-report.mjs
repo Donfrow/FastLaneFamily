@@ -24,7 +24,7 @@ const eastern = new Intl.DateTimeFormat('en-US', {
 const result = db.prepare(`
   SELECT * FROM connections WHERE (? IS NULL OR ip = ?) ORDER BY last_seen DESC LIMIT ?
 `).all(ip || null, ip || null, limit).map(row => ({
-  source: row.source,
+  source: row.source === 'lan' ? 'network' : row.source,
   ip: row.ip === '?' ? null : row.ip,
   hostname: row.hostname,
   city: row.city,

@@ -1,12 +1,18 @@
 /* Shared chrome and control faces from the frozen VGA edition. */
-#board {
+:root {
   --vga-ink: #14162b;
   --vga-panel: #222441;
+  --vga-screen: #20233d;
+  --vga-title: #393966;
+  --vga-control: #303456;
+  --vga-control-hover: #424b60;
   --vga-frame: #8c93b8;
   --vga-edge: #62698e;
   --vga-text: #ffedce;
-  --vga-mint: #90e4c5;
   --vga-amber: #ffd084;
+}
+
+#board {
   border-color: var(--vga-ink);
   background: repeating-linear-gradient(0deg, #15162d 0 3px, #171830 3px 4px);
 }
@@ -25,7 +31,7 @@
   .destination:not(:focus-visible) > span:first-child { visibility: hidden; }
 }
 
-:is(.hud, .room-banner, .room-roster, .room-news, .room-status) {
+.hud {
   border-color: var(--vga-frame);
   background: var(--vga-panel);
   color: var(--vga-text);
@@ -34,9 +40,8 @@
 
 .hud :is(.who strong, .stats strong) { color: var(--vga-amber); }
 .hud .portrait-hud { border-color: #747d9e; background: #303451; }
-.room-roster li { border-top-color: var(--vga-edge); }
 
-.overlay:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick) {
+.overlay:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick, .week-start-panel) {
   --panel: var(--vga-panel);
   --edge: #535980;
   border-color: #9aa2c9;
@@ -44,9 +49,9 @@
   box-shadow: 4px 4px #11142c;
 }
 
-.overlay:is(.lobby, .room-entry, .gate, .confirm, .turn-management, .room-kick) > .panel-header {
+.overlay:is(.lobby, .room-entry, .gate, .confirm, .turn-management, .room-kick, .week-start-panel) > .panel-header {
   border-color: #747aa4;
-  background: #393966;
+  background: var(--vga-title);
   color: var(--vga-amber);
   box-shadow: inset 0 2px #6a6390;
 }
@@ -54,24 +59,34 @@
 :is(.lobby, .room-entry) .play-choices > div { background: #292d4a; border-color: #555d86; }
 :is(.lobby, .room-entry) .play-choices .play-choice { color: #f8edcf; }
 
-:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick) :is(button, select, input:not([type=radio], [type=checkbox])),
+:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick, .week-start-panel,
+    .host-info, .cast-watch-controls, .tv-end-dialog, .touch-select-dialog)
+  :is(button, select, input:not([type=radio], [type=checkbox])),
 :is(.camera, .map-destination-finder) :is(button, select),
 .hud button[data-action=recenter],
 :is(.lobby, .room-entry) .play-choices .play-choice {
   border: 2px outset #68719a;
-  background: #303456;
+  background: var(--vga-control);
   color: #f8edcf;
   font-family: "Courier New", monospace;
 }
 
-:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick) button.primary {
-  border-color: #a9e5d4;
-  background: var(--vga-mint);
-  color: #102d2b;
+:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick, .week-start-panel,
+    .host-info, .tv-end-dialog, .delivery-panel) button.primary {
+  border-color: #fff1ae;
+  background: var(--vga-amber);
+  color: var(--vga-ink);
   font-weight: 850;
 }
 
-:is(.lobby, .room-entry, .gate, .confirm, .transit) button:disabled,
+:is(.host-info, .cast-watch-controls) button:is([aria-pressed=true], [aria-expanded=true]) {
+  border-color: var(--vga-amber);
+  background: var(--vga-title);
+  color: var(--vga-amber);
+}
+
+:is(.lobby, .room-entry, .gate, .confirm, .transit, .turn-management, .room-kick, .week-start-panel,
+    .host-info, .cast-watch-controls, .tv-end-dialog, .touch-select-dialog) button:disabled,
 :is(.camera, .map-destination-finder) :is(button, select):disabled {
   border-color: #535980;
   background: #292d4a;
@@ -79,7 +94,8 @@
   opacity: 1;
 }
 
-:is(.lobby, .room-entry, .gate, .confirm, .transit) button:enabled:hover,
+:is(.lobby, .room-entry, .gate, .confirm, .transit, .week-start-panel, .host-info, .cast-watch-controls,
+    .tv-end-dialog, .touch-select-dialog) button:enabled:hover,
 :is(.camera, .map-destination-finder) :is(button, select):enabled:hover,
 .hud button[data-action=recenter]:enabled:hover,
 :is(.lobby, .room-entry) .play-choice:hover { filter: brightness(1.12); }
@@ -93,7 +109,7 @@
 .map-end-actions button:enabled:hover { filter: brightness(1.12); }
 .map-end-actions button:disabled { border-color: #525a7b; color: #c6cce3; opacity: 1; }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap) {
+.phone:not(.current-stats) {
   padding: 7px 9px 9px;
   border-color: #737991 #393952 #393952 #a1a3bc;
   border-style: solid;
@@ -104,8 +120,9 @@
   scrollbar-color: var(--vga-frame) #262a48;
 }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap)::before {
+.phone:not(.current-stats)::before {
   display: block;
+  flex: none;
   width: 42px;
   height: 7px;
   margin: 1px auto 8px;
@@ -115,36 +132,41 @@
   content: '';
 }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap) > .panel-header {
+.phone:not(.current-stats) > .panel-header {
   border: 2px solid;
   border-color: #25263f var(--vga-frame) #62698e #25263f;
-  background: #393966;
+  background: var(--vga-title);
   color: var(--vga-amber);
   box-shadow: inset 0 2px #6a6390;
 }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap) > .panel-header h2 {
+.phone:not(.current-stats) > .panel-header h2 {
   font: 700 16px/1.2 "Courier New", monospace;
   text-shadow: 2px 2px var(--vga-ink);
 }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap) > .phone-content {
+@media (pointer: coarse) {
+  .phone:is(.weekly-recap, .delivery-panel) > .panel-header .close { width: 44px; min-height: 44px; }
+}
+
+.phone:not(.current-stats) > .phone-content {
   --edge: var(--vga-edge);
   border: 2px solid;
   border-color: #25263f var(--vga-frame) var(--vga-frame) #25263f;
   border-top: 0;
-  background: #20233d;
+  background: var(--vga-screen);
 }
 
-.phone:where(:not(.current-stats, .delivery-store, .weekly-recap)) :is(.panel-header, .phone-content)
+.phone:where(:not(.current-stats)) :is(.panel-header, .phone-content)
   :where(button, select, input:not([type=radio], [type=checkbox])) {
   border: 2px solid;
   border-color: #8c93b8 #25263f #25263f #62698e;
   background: #39364e;
 }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap) button:enabled:hover { background: #4a4b66; }
-.phone:not(.current-stats, .delivery-store, .weekly-recap) :is(input[type=checkbox], input[type=radio]) { accent-color: #a9e6d0; }
+.phone:not(.current-stats) button:enabled:hover { background: #4a4b66; }
+.phone:not(.current-stats) :is(input[type=checkbox], input[type=radio]) { accent-color: #a9e6d0; }
+.delivery-panel button.primary:enabled:hover { background: var(--vga-amber); filter: brightness(1.12); }
 
 .phone[aria-label="Phone"] > .phone-content {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -209,15 +231,16 @@
   background-size: 10px 12px, 16px 20px;
 }
 
-.phone:not(.current-stats, .delivery-store, .weekly-recap) button:enabled:active,
+.phone:not(.current-stats) button:enabled:active,
 .phone[aria-label="Phone"] > .phone-content > button:enabled:active {
   border-color: #25263f #62698e #8c93b8 #30334e;
   box-shadow: inset 1px 1px #25263f;
 }
-:is(.map-end-actions, .lobby, .room-entry, .gate, .confirm, .transit) button:enabled:active { border-style: inset; }
+:is(.map-end-actions, .lobby, .room-entry, .gate, .confirm, .transit, .week-start-panel, .host-info,
+    .cast-watch-controls, .tv-end-dialog, .touch-select-dialog) button:enabled:active { border-style: inset; }
 
 @media (forced-colors: active) {
-  #board :is(button, select):focus-visible { outline-color: Highlight; }
+  :is(#board, .tv-end-dialog, .touch-select-dialog) :is(button, select):focus-visible { outline-color: Highlight; }
   .phone[aria-label="Phone"] > .phone-content > button::before {
     background: ButtonText;
     filter: none;

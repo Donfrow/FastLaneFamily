@@ -43,9 +43,7 @@ async function play(page) {
   const course = 'Programming Fundamentals';
   await button(campus.locator('.course-list'),course).click();
   await button(campus,`Study ${course}`).click();
-  const study = dialog(page,'Review study');
-  await button(study,'Confirm study').click();
-  await study.waitFor({state:'hidden'});
+  await campus.locator('[data-course-row="course-programming"]').getByText('1/3',{exact:true}).waitFor();
   const learned = await readStats(page);
   await button(campus,'Close venue').click();
   await campus.waitFor({state:'hidden'});

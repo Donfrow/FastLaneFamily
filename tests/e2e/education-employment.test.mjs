@@ -72,20 +72,10 @@ async function stats(page) {
 const course = (venue, title) => button(venue.locator('.course-list'), title);
 const study = (venue, title) => button(venue, `Study ${title}`);
 
-async function studyLevel(page, venue, title, tuition, hours, { cancel = false } = {}) {
+async function studyLevel(page, venue, title, tuition, hours) {
   const before = await stats(page);
   await study(venue, title).click();
-  const review = page.getByRole('dialog', { name: 'Review study' });
-  await see(review, new RegExp(String.raw`\b${hours}h\b`));
-  if (tuition) await see(review, /\$60\.00/);
-  if (cancel) {
-    await button(review, 'Cancel').click();
-    assert.deepEqual(await stats(page), before);
-    await study(venue, title).click();
-    await review.waitFor();
-  }
-  await button(review, 'Confirm study').click();
-  await review.waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('dialog', {name:'Review study',exact:true}).count(),0);
   const expected = { cash: before.cash - tuition, minutes: before.minutes - hours * 60 };
   await page.waitForFunction(({ amount, hours, remainder }) => {
     const text = document.querySelector('.hud')?.innerText ?? '';
@@ -127,7 +117,7 @@ test('Education and employment fixtures match the frozen V1 registry and rules',
 });
 
 test('Local browser studies a prerequisite chain, applies at Employment Office, and works a paid shift', { timeout: 110_000 }, async () => {
-  const browser = await openBrowser();
+  const browser = await openBrowser({showActionTimes:true});
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
     const errors = [];
@@ -176,7 +166,7 @@ test('Local browser studies a prerequisite chain, applies at Employment Office, 
     await see(details, 'Data Structures');
     await button(details, 'Study prerequisite Programming Fundamentals').waitFor();
 
-    await studyLevel(page, campus, programming, 6_000, 8, { cancel: true });
+    await studyLevel(page, campus, programming, 6_000, 8);
     await course(campus, programming).click();
     await see(details, /1\/3/);
     await button(campus, 'In Progress').click();

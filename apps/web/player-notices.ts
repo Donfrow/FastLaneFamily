@@ -1,6 +1,5 @@
-import {playerNotices} from './food-view.ts'
+import type {WeeklyNoticeKind} from '../../packages/game-core/index.ts'
 
-type Dismissed = Parameters<typeof playerNotices>[1]
 const dismissActions = {
   'dismiss-spoilage':'food',
   'dismiss-housing-notice':'housing',
@@ -17,24 +16,9 @@ const dismissActions = {
   'dismiss-employment':'employment',
   'dismiss-chauffeur':'chauffeur',
   'dismiss-lottery':'lottery',
-} satisfies Record<string,keyof Dismissed>
+} satisfies Record<string,WeeklyNoticeKind>
 
-const clearFlags:Dismissed = {
-  food:false,housing:false,bank:false,pawn:false,repair:false,delivery:false,retail:false,
-  weekend:false,cbc:false,health:false,rent:false,hours:false,employment:false,chauffeur:false,lottery:false,
-}
-
-export function noticeState() {
-  let flags = {...clearFlags}
-  return {
-    clear() { flags = {...clearFlags} },
-    dismiss(action:string|undefined) {
-      if (!action || !Object.hasOwn(dismissActions,action)) return false
-      flags[dismissActions[action as keyof typeof dismissActions]] = true
-      return true
-    },
-    markup(player:Parameters<typeof playerNotices>[0],reducedMotion:boolean,showComprehensiveInfo:boolean,weeklyWindow = false) {
-      return playerNotices(player,flags,reducedMotion,showComprehensiveInfo,weeklyWindow)
-    },
-  }
+export function dismissedNoticeKind(action:string|undefined) {
+  if (!action || !Object.hasOwn(dismissActions,action)) return
+  return dismissActions[action as keyof typeof dismissActions]
 }

@@ -223,12 +223,8 @@ async function workStudyFilm(page,readHours,{authority=false}={}) {
   const uni = await go('Campus & Civic','Bovine University');
   const beforeStudy = await readHours();
   await button(uni,'Technology').click();
-  await button(uni,'Study Programming Fundamentals').click();
-  const course = dialog(page,'Review study');
-  await course.getByText('Tuition $60.00',{exact:true}).waitFor();
-  await course.getByText('Study time 8h',{exact:true}).waitFor();
   const studied = authority && replyFor(page,'studyCourse');
-  await button(course,'Confirm study').click();
+  await button(uni,'Study Programming Fundamentals').click();
   if (studied) assert.equal((await (await studied).json()).receipt.amount,6000);
   await uni.locator('[data-course-row="course-programming"]').getByText('1/3',{exact:true}).waitFor();
   assert.deepEqual(await readHours(),{cash:beforeStudy.cash-6000,minutes:beforeStudy.minutes-480});

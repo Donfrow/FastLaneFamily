@@ -12,9 +12,9 @@
 }
 
 .week-start-panel > .week-start-notices {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
   padding: 9px;
 }
 
@@ -25,18 +25,9 @@
 }
 
 .week-start-panel .week-start-notices + .week-start-footer {
-  border-top: 1px solid #ad985e;
+  border-top: 1px solid var(--vga-edge);
 }
 
-.map-frame > .weekly-notice-window {
-  width: min(500px, calc(100% - 10px));
-  border: 3px ridge #c7bd78;
-  background: var(--panel);
-  box-shadow: 6px 8px 0 #1727228c, 0 1px 0 #172622;
-}
-
-.weekly-notice-window > aside { border: 0; background: transparent; }
-.weekly-notice-window .turn-notice-card > header {
-  padding-bottom: 5px;
-  border-bottom: 2px solid #ad985e;
+@media (pointer: coarse) {
+  .week-start-footer button { min-height: 44px; }
 }

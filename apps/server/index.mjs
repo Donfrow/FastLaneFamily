@@ -5,14 +5,15 @@ import { createServer as createHttpsServer } from 'node:https';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
-import { isInitialScene, isOpeningProfile, isPortrait, isTargets, newMatchOpening } from '../../packages/game-core/index.ts';
+import { isInitialScene, isOpeningProfile, isPortrait, isTargets, isWeeklyNoticeKind, newMatchOpening } from '../../packages/game-core/index.ts';
 import { isApartment } from '../../packages/game-core/housing.ts';
 import { isCareerTime, isJob } from '../../packages/game-core/career.ts';
 import { isStudyPercent } from '../../packages/game-core/education.ts';
 import { isStockTicker } from '../../packages/game-core/banking.ts';
 import { isGroceryPack, isShopQuantity } from '../../packages/game-core/inventory.ts';
-import { isTravelMode, isTransportProfile } from '../../packages/game-core/travel-modes.ts';
+import { isRideshareTip, isTravelMode, isTransportProfile } from '../../packages/game-core/travel-modes.ts';
 import { isNewsPenalty } from '../../packages/game-core/news.ts';
+import { validateCastAudio } from '../../packages/game-core/cast-audio.ts';
 import { RoomError, allowsTurnCast, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, validCode } from './rooms.mjs';
 
 const env = process.env;
@@ -35,7 +36,7 @@ const castFrameInterval = 80;
 let castSequence = 0;
 
 if (!tls && (env.FASTLANE_TLS_CERT || env.FASTLANE_TLS_KEY || !['127.0.0.1', '::1'].includes(bind))) {
-  throw new Error('Configure FASTLANE_TLS_CERT and FASTLANE_TLS_KEY to serve the LAN over HTTPS.');
+  throw new Error('Configure FASTLANE_TLS_CERT and FASTLANE_TLS_KEY to serve the game over HTTPS on the network.');
 }
 if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isFinite(grace) || grace < 500 ||
     !Number.isFinite(briefing) || briefing < 250) {
@@ -81,7 +82,8 @@ function castRecipient(client) {
 
 function sendCast(client, frame) {
   if (client.socket.readyState !== WebSocket.OPEN || (frame && client.socket.bufferedAmount > castPayloadLimit)) return;
-  client.socket.send(JSON.stringify({ type: 'cast', frame: frame?.seat === client.seat ? null : frame }));
+  const visible = frame && client.role !== 'host' ? { ...frame, audio: undefined } : frame;
+  client.socket.send(JSON.stringify({ type: 'cast', frame: frame?.seat === client.seat ? null : visible }));
 }
 
 function broadcastCast(room, frame) {
@@ -109,7 +111,8 @@ function publishCast(client, value) {
   const previous = casts.get(room.code);
   if (previous?.source === client && previous.revision > value.revision) return;
   castSequence = Math.max(Date.now(), castSequence + 1);
-  const frame = { sequence: castSequence, seat: client.seat, week: value.week, html: value.html, scroll: value.scroll };
+  const frame = { sequence: castSequence, seat: client.seat, week: value.week, html: value.html, scroll: value.scroll,
+    ...(value.audio ? { audio: value.audio } : {}) };
   casts.set(room.code, { source: client, revision: value.revision, frame });
   broadcastCast(room, frame);
 }
@@ -148,10 +151,13 @@ function castMessage(client, data, binary) {
     return;
   }
   if (value?.type !== 'cast-frame' || !isInteger(value.week, 1) || !isInteger(value.revision, 1) ||
-      !isText(value.html, castPayloadLimit) || !validCastScroll(value.scroll) || !castSourceRoom(client, value)) return;
+      !isText(value.html, castPayloadLimit) || !validCastScroll(value.scroll)) return;
+  const room = castSourceRoom(client, value);
+  if (!room) return;
   // Keep the newest screen when several interface changes arrive together.
   if (client.pendingCast?.week === value.week && client.pendingCast.revision > value.revision) return;
-  client.pendingCast = value;
+  const audio = room.mode === 'turn-cast' ? validateCastAudio(value.audio, now) : undefined;
+  client.pendingCast = { ...value, audio };
   if (client.castTimer) return;
   client.castTimer = setTimeout(() => {
     client.castTimer = undefined;
@@ -251,6 +257,12 @@ function parseCommand(command, seat) {
     routeRevision, holdId, remember, vacancySerial, allWeek, remote, target, packSize } = command;
   const base = { id, week, seat, type };
   switch (type) {
+    case 'chooseContinuation':
+      requireValue(typeof enabled === 'boolean' && isInteger(command.victory, 1), 'Invalid continuation choice.');
+      return {...base, enabled, victory:command.victory};
+    case 'dismissWeeklyNotice':
+      requireValue(isWeeklyNoticeKind(command.notice), 'Invalid weekly notice.');
+      return {...base, notice:command.notice};
     case 'acknowledgeWeek':
     case 'work':
     case 'workForWeek':
@@ -262,7 +274,8 @@ function parseCommand(command, seat) {
       return base;
     case 'travel':
       requireValue(isId(destination, 36) && isTravelMode(mode) && isInteger(quoteVersion, 0), 'Invalid travel quote.');
-      return { ...base, destination, mode, quoteVersion };
+      requireValue(command.rideshareTip === undefined || mode === 'rideshare' && isRideshareTip(command.rideshareTip), 'Invalid rideshare tip.');
+      return { ...base, destination, mode, quoteVersion, ...(command.rideshareTip !== undefined ? {rideshareTip:command.rideshareTip} : {}) };
     case 'choosePhoneTravelMode':
       requireValue(isTravelMode(mode) && isInteger(quoteVersion, 0), 'Invalid transport selection.');
       return {...base,mode,quoteVersion};
@@ -275,6 +288,7 @@ function parseCommand(command, seat) {
         isInteger(quoteVersion, 0), 'Invalid transport selection.');
       return {...base,quoteVersion,...(type === 'setTravelMode' ? {mode} : {}),...(remember === undefined ? {} : {remember})};
     case 'repairScooter':
+    case 'repairBike':
       requireValue(isInteger(quoteVersion, 0), 'Review the scooter repair.');
       return {...base,quoteVersion};
     case 'interruptTravel':
@@ -449,6 +463,18 @@ async function api(request, response, path, query) {
   const value = await body(request);
   const now = Date.now();
   switch (path) {
+    case '/api/session/resume': {
+      const saved = credential(request);
+      if (!saved) throw new RoomError(401, 'Join or create a room to continue.');
+      const room = rooms.get(saved.code, now);
+      const auth = rooms.authorize(room, saved.token, { allowDropped: true });
+      if (auth?.role !== 'player') throw new RoomError(401, 'Your previous seat is unavailable.');
+      if (value.code !== undefined) requireValue(value.code === room.code, 'This browser has joined another room.');
+      if (rooms.authorize(room, saved.token)) return json(response, 200, { snapshot: snapshot(room, auth) });
+      if (room.match?.phase === 'over') throw new RoomError(410, 'This match has ended.');
+      const { token } = rooms.rejoin(room, auth.seat, saved.token, now);
+      return json(response, 200, { snapshot: snapshot(room, auth) }, [cookie(sessionCookie, room.code, token)]);
+    }
     case '/api/rooms': {
       limit(request, path, 12);
       const { mode = 'simultaneous', capacity = mode === 'turn-based' ? 2 : 6, advancedFood = false,
@@ -524,8 +550,12 @@ async function api(request, response, path, query) {
     case '/api/host/kick':
     case '/api/host/approve': {
       const { room, auth } = scope(request, 'host');
-      if (path === '/api/host/start') rooms.start(room, now);
+      if (path === '/api/host/start') {
+        requireValue(value.code === undefined || value.code === room.code, 'Open the host controls for this room.');
+        rooms.start(room, now);
+      }
       if (path === '/api/host/kick') {
+        requireValue(value.code === undefined || value.code === room.code, 'Open the host controls for this room.');
         requireValue(isInteger(value.seat, 1, 6) && isInteger(value.week, 1), 'Select a player and week.');
         rooms.kick(room, value.seat, value.week, now);
       }
@@ -541,6 +571,12 @@ async function api(request, response, path, query) {
       if (auth.role !== 'host') throw new RoomError(403, 'This action belongs to the dedicated host.');
       requireValue(value.code === room.code, 'Open the dedicated host controls for this room.');
       rooms.end(room);
+      return json(response, 200, { snapshot: snapshot(room, auth) });
+    }
+    case '/api/bulletin/continue': {
+      const { room, auth } = scope(request, 'player');
+      requireValue(value.code === room.code && isText(value.key, 500), 'Open the event newspaper for this room.');
+      rooms.acknowledgeBulletin(room, auth.seat, value.key);
       return json(response, 200, { snapshot: snapshot(room, auth) });
     }
     case '/api/action': {

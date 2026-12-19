@@ -1,6 +1,7 @@
 import {catalog, foodProjection, inventoryFor, prepareInventory, storeAppliance, type ApplianceCopy, type InventoryOwner, type Product} from './inventory.ts'
 import {money} from './currency.ts'
 import {pawnPhones, phoneTradeGoods, receivePhone, removeTradePhone, type DeliveryOwner, type Phone} from './delivery.ts'
+import {balancedItemPrice} from './economy.ts'
 
 type PawnTicket = {id:number; copy:ApplianceCopy; phone?:Phone; loan:number; payoff:number; dueWeek:number}
 type Listing = {
@@ -14,7 +15,7 @@ type Listing = {
 export type PawnMarket = {lastPreparedWeek:number; nextId:number; listings:Listing[]}
 export type PawnWallet = {tickets:PawnTicket[]; notices:string[]}
 type PawnOwner = DeliveryOwner & {pawn?:PawnWallet}
-type PawnRates = {percent?:number; price?:(base:number)=>number}
+type PawnRates = {percent?:number; price?:(base:number)=>number; balanced?:boolean}
 
 const loanWeeks = 4
 const randomLimit = 6
@@ -42,9 +43,10 @@ function eligibleCopy(copy:ApplianceCopy):boolean {
 
 function ownedOffer(copy:ApplianceCopy, rates:PawnRates) {
   const paid = copy.paidPrice ?? Math.round(copy.item.price*70/100)
+  const basis = rates.balanced ? Math.min(paid,copy.item.price,rates.price?.(copy.item.price) ?? copy.item.price) : paid
   const rate = 0.25 + Math.max(-0.05,Math.min(0.05,(rates.percent ?? 0)/600))
-  const loan = Math.round(paid*rate)
-  const sale = Math.round(paid*(rate+0.10))
+  const loan = Math.round(basis*rate)
+  const sale = Math.round(basis*(rate+0.10))
   const payoff = Math.round(loan*140/100)
   return {loan,sale,payoff}
 }
@@ -71,8 +73,10 @@ function weeklyDraw(seed:number,week:number) {
   }
 }
 
-function availableAppliances(retained:Set<string>) {
-  const goods = [...['wally','best','dave','bulk'].flatMap(venue=>catalog(venue).filter(eligibleProduct)),...pawnPhones()]
+function availableAppliances(retained:Set<string>, balanced = false) {
+  const appliances = ['wally','best','dave','bulk'].flatMap(venue=>catalog(venue).filter(eligibleProduct))
+  const goods = [...(balanced ? appliances.map(item=>({...item,price:balancedItemPrice(item.id,item.price)})) : appliances),
+    ...pawnPhones(balanced)]
   return [...new Map(goods.map(item=>[item.id,item])).values()].filter(item=>!retained.has(item.id))
 }
 
@@ -97,7 +101,7 @@ export function preparePawnWeek(market:PawnMarket,owners:readonly PawnOwner[],we
   }
 
   const retained = new Set(market.listings.filter(listing => listing.expiresWeek !== null).map(listing => listing.item.id))
-  const pool = availableAppliances(retained)
+  const pool = availableAppliances(retained,rates.balanced)
   const limit = Math.min(4,randomLimit-retained.size,pool.length)
   const random = weeklyDraw(seed,week)
   const count = limit < 2 ? limit : 2+Math.floor(random()*(limit-1))
@@ -135,7 +139,7 @@ export function pawnProjection(owner:PawnOwner,market:PawnMarket,week:number,inc
       coldCapacity,coldUsed:food.coldUsed,capacityChanges:coldCapacity !== food.coldCapacity,
     }
   })
-  const phones = phoneTradeGoods(owner,week).map(copy=>({id:copy.id,item:copy.item,installed:copy.index === 0,
+  const phones = phoneTradeGoods(owner,week,rates.balanced).map(copy=>({id:copy.id,item:copy.item,installed:copy.index === 0,
     ...ownedOffer(copy,rates),dueWeek:week+loanWeeks,coldCapacity:food.coldCapacity,coldUsed:food.coldUsed,capacityChanges:false}))
   const owned = [...appliances,...phones]
   return {owned,tickets,listings,notices:[...wallet.notices]}
@@ -168,7 +172,7 @@ function inventoryHint(owner:PawnOwner,previousCapacity:number) {
 function pawnOrSell(owner:PawnOwner,market:PawnMarket,copyId:number,week:number,pawning:boolean,rates:PawnRates):PawnReceipt {
   const inventory = inventoryFor(owner)
   const index = inventory.appliances.findIndex(candidate => candidate.id === copyId)
-  const phone = phoneTradeGoods(owner,week).find(good=>good.id === copyId)
+  const phone = phoneTradeGoods(owner,week,rates.balanced).find(good=>good.id === copyId)
   const copy:ApplianceCopy|undefined = inventory.appliances[index] ?? (phone && {id:phone.id,item:phone.item,paidPrice:phone.paidPrice})
   if (!copy || !eligibleCopy(copy)) return rejected('That item is no longer available to trade.')
   const {loan,sale,payoff} = ownedOffer(copy,rates)

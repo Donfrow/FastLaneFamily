@@ -14,7 +14,7 @@ export const workHazardMarkup = (note?:string) => note ? `<p class="work-hazard"
 export function retailWorkRole(player:Player,selection:string|null,showDescription = false) {
   const job = jobs[player.job]
   const title = escape(job.title)
-  const terms = `${money(job.hourly)}/h · Tier ${job.tier}${job.chauffeur ? ' · Chauffeur access' : ''}`
+  const terms = `${money(player.career.hourly)}/h · Tier ${job.tier}${job.chauffeur ? ' · Chauffeur access' : ''}`
   return {
     title:job.title,
     catalog:`<article class="workplace-role-card retail-work-card"><h3>${action('inspect-workplace-role',
@@ -34,7 +34,7 @@ export function workplaceSections(player:Player,venue:string,selection:string|nu
   if (job.venue !== venue) return {catalog:`<p class="workplace-context">${venue === 'techno'
     ? 'Visit the Employment Office to apply for jobs at Techno Bros.' : 'Visit the Employment Office to apply for jobs here.'}</p>`,details:''}
   const title = escape(job.title)
-  const wage = money(job.hourly)+'/h'
+  const wage = money(player.career.hourly)+'/h'
   if (!isSecondaryWorkRole(job.id)) return {catalog:`<p class="workplace-context">Use Work to start your ${title} shift.</p>
     <p class="shift">${title} · ${wage}</p>`,details:''}
   const expanded = selection === job.id

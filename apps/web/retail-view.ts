@@ -3,6 +3,7 @@ import {isGroceryPack,type GroceryPack} from '../../packages/game-core/inventory
 import {offerStorageDetails,pantryFull} from './food-view.ts'
 import {asset,escape} from './ui-assets.ts'
 import {action,close,heading} from './ui-controls.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 import {coffeeStudyInfo} from './caffeine-view.ts'
 import type {RetailResult} from './retail-visit.ts'
 
@@ -201,8 +202,6 @@ export function costumeOptions(retail:Player['retail']) {
 
 export function privateRetailNotice(messages:readonly string[]) {
   if (!messages.length) return ''
-  return `<aside class="food-notice private" aria-label="Personal updates">
-    <div role="status"><h3>Personal updates</h3><ul>${messages.map(message => `<li>${escape(message)}</li>`).join('')}</ul></div>
-    ${close('dismiss-retail','Dismiss personal updates')}
-  </aside>`
+  return weeklyNotice('Personal updates','dismiss-retail','Dismiss personal updates',
+    `<ul class="turn-notice-lines" role="status">${messages.map(message => `<li>${escape(message)}</li>`).join('')}</ul>`)
 }

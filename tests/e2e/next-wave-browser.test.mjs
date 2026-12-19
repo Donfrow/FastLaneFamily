@@ -180,12 +180,8 @@ test('E019–E021 Bovine partial study through the prerequisite action retains t
   await button(university, 'Data Structures')[input]();
   const details = university.locator('.study-details');
   const prerequisite = button(details, 'Study prerequisite Programming Fundamentals');
-  const review = dialog(page, 'Review study');
   const initial = await finances(page);
   await prerequisite[input]();
-  await see(review, /\$60\.00/);
-  await see(review, /\b8h\b/);
-  await button(review, 'Confirm study')[input]();
   await see(details, /Programming Fundamentals · 1\/3 levels/);
   assert.equal(await button(university, 'Data Structures').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await finances(page), { cash: initial.cash - 6000, minutes: initial.minutes - 480 });
@@ -197,20 +193,15 @@ test('E019–E021 Bovine partial study through the prerequisite action retains t
   });
   await treeRendered();
   const oneLevel = await finances(page);
-  await prerequisite[input]();
-  await see(review, /\$0\.00/);
   await page.setViewportSize({ width: 844, height: 390 });
-  await see(review, /\b8h\b/);
-  await page.keyboard.press('Escape');
-  assert(await prerequisite.evaluate(element => document.activeElement === element));
   await treeRendered();
   await see(details, /Programming Fundamentals · 1\/3 levels/);
   assert.deepEqual(await finances(page), oneLevel);
   await prerequisite.press('Enter');
-  await button(review, 'Confirm study').press('Enter');
   await see(details, /Programming Fundamentals · 2\/3 levels/);
   assert.equal(await button(university, 'Data Structures').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await finances(page), { cash: oneLevel.cash, minutes: oneLevel.minutes - 480 });
+  assert(await prerequisite.evaluate(element => document.activeElement === element));
 }, portrait));
 
 test('E022–E024 simultaneous paid hospital speakers, decoded cues, and rotated result dismissal stay seat-private', { timeout: 55_000, skip: !lan }, () => simultaneous(async (owner, peer, host) => {

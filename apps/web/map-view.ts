@@ -7,6 +7,10 @@ import {districtLinks} from './district-links.ts'
 
 export {asset,escape} from './ui-assets.ts'
 export type BoardView = ReturnType<typeof projectPublic>
+export function timeExpiredOnBoard(previous:BoardView|null|undefined,next:BoardView|null|undefined) {
+  return Boolean(previous && next?.seats.some(seat=>seat.timeExhaustedWeek === previous.week &&
+    previous.seats.some(prior=>prior.id === seat.id && prior.timeExhaustedWeek !== previous.week)))
+}
 type PublicSeat = BoardView['seats'][number]
 type Point = number[]
 type Frame = {
@@ -42,7 +46,7 @@ export function publicVenueLabel(seat:PublicSeat|undefined, phase:BoardView['pha
 }
 
 export function publicSeatStatusMarkup(seat:PublicSeat|undefined,presence:string) {
-  const phase = seat?.phase === 'finished' ? 'Finished' : seat?.outOfTime ? 'Out of time' : seat?.phase === 'playing' ? 'Playing' : seat ? 'Waiting' : ''
+  const phase = seat?.phase === 'finished' || seat?.phase === 'retired' ? 'Finished' : seat?.outOfTime ? 'Out of time' : seat?.phase === 'playing' ? 'Playing' : seat ? 'Waiting' : ''
   const connection = presence === 'dropped' ? 'Disconnected' : presence === 'recovering' ? 'Recovering' : presence === 'connected' ? 'Connected' : ''
   const parts = [phase,connection].filter(Boolean).map(label=>`<span>${label}</span>`)
   return parts.length ? `<span data-public-seat-status>${parts.join(' · ')}</span>` : ''
@@ -269,7 +273,10 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const angle = Math.atan2(y,x) * 180/Math.PI
     return `<span class="closure" data-closed-road="${road.id}" role="img" aria-label="Road closed" style="left:${start[0]}%;top:${start[1]}%;width:${Math.hypot(x,y)}%;transform:rotate(${angle}deg)"></span>`
   })
-  const paws = view?.seats.flatMap(seat => {
+  const visibleSeats = view?.active != null
+    ? view.seats.filter(seat=>view.phase === 'active' && seat.id === view.active && seat.phase === 'playing')
+    : view?.seats ?? []
+  const paws = visibleSeats.flatMap(seat => {
     const point = frame.points[seat.location]
     if (!point && !seat.trip) return []
     const [x,y] = point ?? [0,0]
@@ -277,8 +284,8 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const end = showPublicRoutes && showWeekEnd(seat,view?.phase) ? '<b class="public-pawn-end">END</b>' : ''
     const outfit = privatePawn?.seatId === seat.id ? privatePawn.clubOutfit : undefined
     return `<span class="pawn" data-pawn="${seat.id}" title="${escape(seat.name)}" style="left:${x}%;top:${y}%;--pawn:${seatColors[(seat.id-1)%6]}">${portraitImage(seat.portrait,'pawn','',outfit)}${number}${end}</span>`
-  }) ?? []
-  const routeSeats = view?.seats.filter(seat=>showPublicRoutes || privatePawn?.seatId === seat.id) ?? []
+  })
+  const routeSeats = visibleSeats.filter(seat=>showPublicRoutes || privatePawn?.seatId === seat.id)
   return `<section class="map-viewport" aria-label="Town board"><div class="map-shell" style="--map-ratio:${width}/${height};--map-art-image:url('${asset('graphics/map/'+frame.background)}')">
     ${controls ? `<header class="map-header">${controls.status}<div class="map-week-controls">${controls.shortcuts}</div></header>` : ''}
     <div class="map-frame" data-map="${map}" style="background-image:var(--map-art-image)">
@@ -296,6 +303,10 @@ export function placePawns(container: HTMLElement, map: string, view: BoardView,
   for (const seat of view.seats) {
     const pawn = container.querySelector<HTMLElement>(`[data-pawn="${seat.id}"]`)
     if (!pawn) continue
+    if (view.active != null && (view.phase !== 'active' || view.active !== seat.id || seat.phase !== 'playing')) {
+      pawn.hidden = true
+      continue
+    }
     const trip = seat.trip
     let point = frame.points[seat.location]
     let facing = 'right'

@@ -1,7 +1,8 @@
 ﻿import {money} from '../../packages/game-core/index.ts'
 import {loanSizes,type BankAction,type bankProjection} from '../../packages/game-core/banking.ts'
 import {escape} from './ui-assets.ts'
-import {action,close,heading} from './ui-controls.ts'
+import {action,heading} from './ui-controls.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 import './bank-ticker.css'
 
 type Bank = ReturnType<typeof bankProjection>
@@ -191,6 +192,7 @@ function loanView(player:BankPlayer,categories:string,draft:BankDraft):BankSecti
         ${bankButton('Pay off loan','payLoan',`data-bank-full="true" ${player.cash >= loan.balance ? '' : 'disabled'}`)}
       </div></div>`
     : `<div class="bank-service"><h3>Loans</h3><p>Borrow up to ${money(offer.limit)} at ${offer.rate}% every four weeks.</p>
+      ${offer.essentialWeeklyCents === undefined ? '' : `<p>Based on recent pay of ${money(offer.weeklyIncomeCents)} per week and a ${money(offer.essentialWeeklyCents)} weekly allowance for rent and food.</p>`}
       <label>Loan amount <select name="bank-loan-size">${loanSizes.map(size =>
         `<option value="${size}"${draft.loanSize === size ? ' selected' : ''}${offer.limit < size ? ' disabled' : ''}>${money(size)}</option>`).join('')}</select></label>
       ${bankButton('Apply for loan','requestLoan','class="primary"')}</div>`
@@ -271,9 +273,8 @@ export function bankConfirmation(review:BankReview,cancel:string) {
 
 export function bankNotices(bank:Bank) {
   if (!bank.notices.length) return ''
-  return `<aside class="housing-notices private" aria-label="Bank notices"><div role="status">
-    <h3>Bank notices</h3>${bank.notices.map(message => `<p>${escape(message)}</p>`).join('')}</div>
-    ${close('dismiss-bank-notice','Dismiss bank notice')}</aside>`
+  return weeklyNotice('Bank notices','dismiss-bank-notice','Dismiss bank notice',
+    `<div role="status">${bank.notices.map(message => `<p>${escape(message)}</p>`).join('')}</div>`)
 }
 
 export function bankRecap(bank:{loanPaid:number;remainingDue:number}|undefined) {

@@ -1,4 +1,5 @@
-import {defaultTargets,isOpeningProfile,isTargets,newMatchOpening,type OpeningProfile,type Targets} from '../../packages/game-core/index.ts'
+import {defaultTargets,isOpeningProfile,isTargets,money,newMatchOpening,type OpeningProfile,type Targets} from '../../packages/game-core/index.ts'
+import {balancedApartmentRent} from '../../packages/game-core/housing.ts'
 import {isNewsPenalty,type Penalty} from '../../packages/game-core/news.ts'
 
 const goals = (['money','comfort','education','career'] as const)
@@ -13,7 +14,8 @@ const scenes:Record<Opening['initialScene'],string> = {clear:'Clear',protest:'Pr
 
 export function startingRules(options:Opening) {
   return `<div class="setup-controls"><label>Starting home <select name="home">
-    <option value="slum">Slum Lord Apartments</option><option value="gated" ${options.home === 'gated' ? 'selected' : ''}>Gated Community</option>
+    <option value="slum">Slum Lord Apartments · ${money(balancedApartmentRent.slum,{grouped:true})} per 4 weeks</option>
+    <option value="gated" ${options.home === 'gated' ? 'selected' : ''}>Gated Community · ${money(balancedApartmentRent.gated,{grouped:true})} per 4 weeks</option>
     </select></label>
     <label>Starting cash ($)<input type="number" name="startingCash" min="0" max="90071992547409" step="1" value="${options.startingCash/100}" required></label>
     <label>Town seed<input type="number" name="seed" min="0" max="4294967295" step="1" value="${options.seed}" required></label>

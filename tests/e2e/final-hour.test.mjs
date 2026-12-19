@@ -21,7 +21,7 @@ async function visit(page,district,name,mode) {
   return venue;
 }
 
-async function setup(page,commute) {
+async function trackActionAudio(page) {
   await page.addInitScript(()=>{
     window.endOfWeekCues = 0;
     window.purchaseCues = 0;
@@ -37,6 +37,10 @@ async function setup(page,commute) {
       }
     };
   });
+}
+
+async function setup(page,commute) {
+  await trackActionAudio(page);
   await page.goto(entry);
   await button(page,'Play on one screen').click();
   await page.getByRole('textbox',{name:'Player 1',exact:true}).fill('QA Final Hour');
@@ -48,9 +52,28 @@ async function setup(page,commute) {
   for (let i = 0; i < 7; i++) await button(workplace,'Work shift').click();
 }
 
-for (const {name,commute,reviewName,commit,act,fee,message} of [
-  {name:'Bovine University',commute:'Rideshare',reviewName:'Review study',commit:'Confirm study',act:'Study Programming Fundamentals',fee:'$60.00',message:/Studied Programming Fundamentals/},
-  {name:'Please Wait General',commute:'Chauffeur',act:'See doctor',fee:'$40.00',message:/Paid \$40\.00/},
+test('Running out of time in local play sounds once before the pawn hands off',{timeout:35_000},async()=>{
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+    await trackActionAudio(page);
+    await page.goto(entry);
+    for (const name of ['Play on one screen','Start game','Ready']) await button(page,name).click();
+    const park = await visit(page,'West End','West End Park','Walk');
+    await button(park,'Relax for the rest of the week').click();
+    await page.waitForFunction(()=>window.endOfWeekCues === 1);
+    await button(park,'Close venue').click();
+    await button(page,'Ready').click();
+    assert.equal(await page.locator('.pawn[data-pawn="1"]').count(),0);
+    assert.equal(await page.evaluate(()=>window.endOfWeekCues),1);
+  } finally {
+    await browser.close();
+  }
+});
+
+for (const {name,commute,act,message} of [
+  {name:'Bovine University',commute:'Rideshare',act:'Study Programming Fundamentals',message:/Studied Programming Fundamentals/},
+  {name:'Please Wait General',commute:'Chauffeur',act:'See doctor',message:/Paid \$40\.00/},
 ]) {
   test(`The final half hour at ${name} leaves results open until exit and settles once`,{timeout:60_000},async()=>{
     const browser = await openBrowser();
@@ -62,13 +85,9 @@ for (const {name,commute,reviewName,commit,act,fee,message} of [
       await hud.getByText('30m',{exact:true}).waitFor();
       const prior = await page.evaluate(()=>window.endOfWeekCues);
       const priorPurchases = await page.evaluate(()=>window.purchaseCues);
-      if (!reviewName) assert.match(await button(venue,act).innerText(),/\$40\.00/);
+      if (act === 'See doctor') assert.match(await button(venue,act).innerText(),/\$40\.00/);
       await button(venue,act).click();
-      if (reviewName) {
-        const review = dialog(page,reviewName);
-        await review.getByText(new RegExp(fee.replace(/[.$]/g,'\\$&'))).first().waitFor();
-        await button(review,commit).click();
-      } else assert.equal(await dialog(page,'Review service').count(),0);
+      assert.equal(await page.getByRole('dialog',{name:/Review (study|service)/}).count(),0);
       await venue.getByText(message).first().waitFor();
       await hud.getByText('0h',{exact:true}).waitFor();
       if (act === 'See doctor') {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+import {beginWeek,createMatch,projectPlayer,projectPublic} from '../../packages/game-core/index.ts';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
@@ -8,6 +9,48 @@ const reporter = 'QA CBC Reporter';
 const rival = 'QA CBC Rival';
 const studio = 'Cry Blame Compensate News';
 const btn = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
+
+test('a rejected CBC tip uses the V1 private notice in every network mode', {timeout:40_000},async()=>{
+  const browser = await openBrowser();
+  try {
+    const title = `Your Tip About ${rival}`;
+    const detail = 'CBC found no grounds for the story.';
+    for (const mode of ['simultaneous','turn-based','device-turns','turn-cast']) {
+      const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      page.setDefaultTimeout(5_000);
+      const state = beginWeek(createMatch({names:[reporter,rival],mode:mode === 'simultaneous' ? mode : 'turn-based',seed:42}));
+      const player = {...projectPlayer(state,1),startedWeek:2,cbcNotices:[{title,detail}]};
+      const game = {...projectPublic(state),week:2};
+      const snapshot = {type:'snapshot',role:'player',mode,code:'CBC123',capacity:2,revision:1,
+        serverTime:Date.now(),game,player,seat:1,seats:game.seats.map(seat=>({...seat,presence:'connected'}))};
+      await page.route('**/api/session',route=>route.fulfill({json:{snapshot}}));
+      await page.route('**/api/action',route=>{
+        const {command} = route.request().postDataJSON();
+        assert.equal(command.type,'dismissWeeklyNotice');
+        assert.equal(command.notice,'cbc');
+        return route.fulfill({json:{receipt:{ok:true},snapshot:{...snapshot,revision:2,
+          player:{...player,dismissedWeeklyNotices:{cbc:true}}}}});
+      });
+      await page.routeWebSocket('**/live',()=>{});
+      await page.goto(new URL('/network',localEntry).href);
+      const notice = page.getByRole('complementary',{name:'CBC News',exact:true});
+      for (const viewport of [{width:390,height:844},{width:1280,height:720}]) {
+        await page.setViewportSize(viewport);
+        await notice.locator('.weekly-notice-page').getByRole('heading',{name:title,exact:true}).waitFor();
+        await notice.getByText(detail,{exact:true}).waitFor();
+        assert.equal(await page.locator('.newspaper-reader').count(),0);
+        const bounds = await notice.boundingBox();
+        assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x+bounds.width <= viewport.width &&
+          bounds.y+bounds.height <= viewport.height,`Private result fits the ${mode} controller`);
+      }
+      await btn(notice,'Dismiss CBC News').click();
+      await notice.waitFor({state:'hidden'});
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
 
 async function see(scope, text) {
   try {
@@ -54,6 +97,7 @@ test('Local setup applies custom opening and goals, then ends via actual victory
     await page.getByRole('textbox', { name: 'Player 1', exact: true }).fill(reporter);
     await page.getByRole('textbox', { name: 'Player 2', exact: true }).fill(rival);
     await page.locator('select[name="home"]').selectOption('gated');
+    await page.getByLabel('Opening profile').selectOption('guided');
     await page.locator('input[name="startingCash"]').fill('1800');
     await page.locator('input[name="seed"]').fill('42');
     await page.getByText('Player 1 targets', { exact: true }).click();
@@ -84,14 +128,16 @@ test('Local setup applies custom opening and goals, then ends via actual victory
 
     const school = await venue(page, 'Bovine University', 'Campus & Civic');
     await btn(school.locator('.course-list'), 'Programming Fundamentals').click();
-    const study = page.getByRole('dialog', { name: 'Review study', exact: true });
     for (const _ of [1, 2, 3]) {
       await btn(school, 'Study Programming Fundamentals').click();
-      await btn(study, 'Confirm study').click();
     }
     await see(school.locator('.study-details'), 'Completed');
     await btn(page, 'End Week').click();
     await page.getByRole('heading', { name: `${reporter} wins!`, exact: true }).waitFor();
+    const continuation = page.getByRole('region',{name:'Continue after a win',exact:true});
+    await see(continuation,`Pass to ${rival}. Do you want to keep playing?`);
+    assert(await btn(continuation,'Keep playing').isVisible());
+    await btn(continuation,'Stop playing').click();
     const results = page.getByRole('region', { name: 'Match results', exact: true });
     await see(results, 'Final week 1');
     const scores = results.getByRole('table', { name: 'Final scores and targets', exact: true });
@@ -219,6 +265,8 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     await see(host, 'Main Street protest');
     await see(owner.locator('.hud'), 'Week 2');
     const privateNews = owner.getByRole('complementary',{name:'CBC News',exact:true});
+    const dismissWeekend = btn(owner,'Dismiss weekend');
+    if (await dismissWeekend.isVisible()) await dismissWeekend.click();
     await see(privateNews, /Other news took priority. CBC passed on your tip/);
     await see(privateNews, /CBC Profiles QA CBC Reporter/);
     const newsroom = privateNews.getByRole('img',{name:'CBC newsroom'});
@@ -227,10 +275,13 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.equal(await other.getByRole('complementary',{name:'CBC News',exact:true}).count(),0);
     const beforeNewsReload = (await session(owner)).player;
     await owner.reload();
+    await privateNews.or(dismissWeekend).waitFor();
+    if (await dismissWeekend.isVisible()) await dismissWeekend.click();
     await see(privateNews,/CBC Profiles QA CBC Reporter/);
     const afterNewsReload = (await session(owner)).player;
     assert.deepEqual(afterNewsReload.cbcNotices,beforeNewsReload.cbcNotices);
     assert.equal(afterNewsReload.cash,beforeNewsReload.cash);
+    await btn(privateNews,'Dismiss CBC News').click();
     const weekTwoDesk = await venue(owner, studio);
     const investigate = await inspectSubmission(weekTwoDesk, 'cbcRival');
     const choose = weekTwoDesk.locator('select[name="news-target"]');
@@ -264,6 +315,7 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.deepEqual((await rivalReplay.json()).receipt,tipBody.receipt);
     assert.equal((await session(owner)).player.minutes,before.minutes-2400);
 
+    await btn(host,'Close newspaper').click();
     await Promise.all([owner, other].map(page => btn(page, 'End Week').click()));
     const publicTitle = 'Whistleblower Says QA CBC Rival Sold Town Hall’s Lost and Found';
     await see(host, publicTitle);

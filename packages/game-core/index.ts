@@ -4,11 +4,12 @@ import {canCook, catalog, foodProjection, hasHomeComputer, inventoryFor, isGroce
   trimColdStock, useStock, type GroceryPack, type Inventory, type Product} from './inventory.ts'
 import {activateLease, homeComfort, housingFor, housingProjection, initialHousing, isApartment, noteParkTheft, parkHome, parkMugging,
   payRentArrears, prepayRent, scheduleLease, settleHousing, type Apartment, type Housing} from './housing.ts'
-import {hasPointGate, isJob, jobHazardNote, jobList, jobs, officeCareerPlan, officeDecision, officeMinutes, officeOffer, unemployed, workInjury, type CareerTime, type WorkEntry} from './career.ts'
+import {hasEducationRequirements, hasPointGate, isJob, jobHazardNote, jobList, jobs, officeCareerPlan, officeDecision, officeMinutes, officeOffer, unemployed, workInjury, type CareerTime, type WorkEntry} from './career.ts'
 import {courseOffer, educationScore, educationView, initialEducation, isStudyPercent, studyLevel, type Education} from './education.ts'
 import {bankProjection, bankValue, loanOffer, newBankAccount, prepareBankAccount, prepareBankIncident, prepareQuotes,
   runBankAction, settleBankLoan, type BankAccount, type BankAction, type BankIncident, type ExchangeQuotes} from './banking.ts'
 import {money} from './currency.ts'
+import {balancedHourly, balancedProduct, type EconomyVersion} from './economy.ts'
 import {applyActionCarryover,spendActionTime,type TimeLoss} from './action-time.ts'
 import {garbageProfile, resolveGarbage} from './garbage.ts'
 import {initialPawnMarket, pawnProjection, preparePawnWeek, runPawnAction, type PawnAction, type PawnMarket, type PawnWallet} from './pawn.ts'
@@ -20,13 +21,13 @@ import {currentRoadClosures, exchangeEventAdjustment, marketPrice, newspaperHead
   type RoundEvents} from './events.ts'
 import {availableRetailCatalog, beginRetailWeek, chooseCostume, coffeeStudyProjection, commitRetailStudy, consumeRetailItem, costumeByKey, hasRetailWorkAttire,
   nextItemHealth,
-  initialRetail, isRetailKind, loseParkRetail, noteRetailMeal, receiveRetailGear, resolveRetailFamilyGift, resolveRetailLottery, retailClothesProjection, retailDietResult,
+  initialRetail, isRetailKind, loseParkRetail, noteRetailMeal, receiveRetailGear, resolveRetailLottery, retailClothesProjection, retailDietResult,
   retailGearUseQuote, retailQuote, retailStudyQuote, runRetailPurchase, selectedCostume, settleRetailWeek, useRetailGear,
-  weeklyMealsRequired, type RetailState} from './retail.ts'
-import {equipTransportPurchase, finishPhoneTravelSelection, initialTransport, isTravelMode, loseParkTransport, prepareTransportWeek, recordTransportTrip,
+  trackClothesFreeTurn, weeklyMealsRequired, type RetailState} from './retail.ts'
+import {defaultRideshareTip, equipTransportPurchase, finishPhoneTravelSelection, initialTransport, isRideshareTip, isTravelMode, loseParkTransport, prepareTransportWeek, recordTransportTrip,
   renewTransportWeek, resolveTravelMode, runTransportAction, settleTransportHealth, transportProjection, transportPurchaseBlock,
-  travelModeRules, type TransportAction, type TransportProfile, type TransportState, type TravelMode} from './travel-modes.ts'
-import {weekendOutcome, weekendRandom} from './weekend.ts'
+  rideshareWaitMinutes, travelModeRules, untippedPickupChance, type RideshareTip, type TransportAction, type TransportProfile, type TransportState, type TravelMode} from './travel-modes.ts'
+import {weekendOutcome, weekendPossessions, weekendRandom} from './weekend.ts'
 import {beginJobAttendance, cancelHiringAtVenue, expireHiringOffers, hiringProjection, onlineAccess, prepareSeniorHiring, reviewHiringWeek,
   reviewJobAttendance, runHiringAction, scarceSeniorJob, type HiringAction, type HiringChannel, type HiringEnvironment, type HiringOutcome, type HiringState,
   type SeniorHiringReservations} from './hiring.ts'
@@ -57,6 +58,11 @@ export {studyPercents} from './education.ts'
 export const hasGarbage = (venue:string) => locationById.has(venue)
 export {garbageProfile}
 type Mode = 'local' | 'simultaneous' | 'turn-based'
+const weeklyNoticeKinds = ['food','housing','bank','pawn','repair','delivery','retail',
+  'weekend','cbc','health','rent','hours','employment','chauffeur','lottery'] as const
+export type WeeklyNoticeKind = typeof weeklyNoticeKinds[number]
+export const isWeeklyNoticeKind = (value:unknown):value is WeeklyNoticeKind =>
+  weeklyNoticeKinds.some(kind => kind === value)
 export type OpeningProfile = 'guided' | 'classic' | 'fresh'
 export type InitialScene = keyof typeof source.scenes
 export const newMatchOpening = {
@@ -90,13 +96,13 @@ export const portraits: readonly {id:string; name:string; sprite?:string}[] = [
 const portraitIds = new Set(portraits.map(({id}) => id))
 export const isPortrait = (id: unknown): id is string => typeof id === 'string' && portraitIds.has(id)
 export const portraitForSeat = (id: number) => portraits[(id - 1) % portraits.length]?.id ?? portraits[0].id
-type SeatPhase = 'waiting' | 'playing' | 'finished' | 'removed'
+type SeatPhase = 'waiting' | 'playing' | 'finished' | 'retired' | 'removed'
 type Trip = RedirectableTrip<TravelMode>
 type FoodQuantity = {name:string; quantity:number}
 type CourseProgress = {subject:string; progress:number; levels:number}
 type Ledger = {purchases:number; fares:number; wages:number; minutesWorked:number; meals:number[];
   foodPurchases?:number; shoppingPurchases?:number; phoneSpending?:number; chauffeurFees?:number; rideshareFares?:number;
-  pawnAdvances?:number; pawnSales?:number; pawnRedemptions?:number; familyGift?:number; laundryCash?:number; bankIncident?:BankIncident;
+  pawnAdvances?:number; pawnSales?:number; pawnRedemptions?:number; familyGift?:number; recoveryAid?:number; laundryCash?:number; bankIncident?:BankIncident;
   arrearsPaid?:number; prepaid?:number; leasePaid?:number; tuition?:number; savingsInterest?:number; loanInterest?:number;
   deliveryRefunds?:number; foodDeliveryRefunds?:number; packageDeliveryRefunds?:number; failedMealDeliveries?:number;
   booksStudied?:string[]; coursesStudied?:Record<string,CourseProgress>; bookMinutesSaved?:number;
@@ -125,7 +131,10 @@ type Seat = {
   happiness: number
   startedWeek: number
   startedWeekWithTime?: boolean
+  timeExhaustedWeek?: number
   startPending?: boolean
+  weeklyNoticesClosed?: boolean
+  dismissedWeeklyNotices?: Partial<Record<WeeklyNoticeKind,true>>
   nextPenalty: number
   nextTimeLosses?: TimeLoss[]
   turnStartHours?: {losses:TimeLoss[]; carryover:number}
@@ -152,6 +161,8 @@ type Seat = {
   dismissedWeek?: number
   retail?: RetailState
   retailNotices?: string[]
+  recoveryHardshipTurns?: number
+  recoveryAidCount?: number
   cbcNotices?: ReturnType<typeof collectNewsNotices>
   lastingDamage?: number
   transport?: TransportState
@@ -174,6 +185,7 @@ type TownView = {closed: string[]; news: {title:string; info:string} | null; vac
 type Town = TownView & {events?:RoundEvents}
 export type Match = {
   schemaVersion: 1
+  economyVersion?: EconomyVersion
   seed: number
   mode: Mode
   advancedFood?: boolean
@@ -191,11 +203,12 @@ export type Match = {
   hiringMarket?: HiringMarket
   pawnMarket?: PawnMarket
   week: number
-  phase: 'handoff' | 'briefing' | 'active' | 'over'
+  phase: 'handoff' | 'briefing' | 'active' | 'continuation' | 'over'
   active: number
   seats: Seat[]
   town: Town
   winners: number[]
+  continuation?: number[]
   receipts: Record<string, {key:string; receipt:Receipt}>
 }
 export type Command = {
@@ -204,7 +217,9 @@ export type Command = {
   seat: number
 } & (
   | {type:'ready' | 'acknowledgeWeek' | 'work' | 'workForWeek' | 'garbage' | 'relax' | 'relaxForWeek' | 'closeVenue' | 'endWeek'}
-  | {type:'travel'; destination:string; mode:TravelMode; quoteVersion:number}
+  | {type:'chooseContinuation'; enabled:boolean; victory:number}
+  | {type:'dismissWeeklyNotice'; notice:WeeklyNoticeKind}
+  | {type:'travel'; destination:string; mode:TravelMode; quoteVersion:number; rideshareTip?:RideshareTip}
   | {type:'finishTravel' | 'interruptTravel'; tripId:string; routeRevision?:number}
   | {type:'reviewRedirect' | 'redirectTravel'; destination:string; tripId:string; routeRevision:number}
   | {type:'confirmRedirect' | 'cancelRedirect' | 'expireRedirect'; holdId:string; tripId:string; routeRevision:number}
@@ -232,7 +247,7 @@ export type Command = {
 )
 export type Receipt = {ok:boolean; message:string; amount?:number; arrived?:string; settled?:boolean; exhausted?:boolean; hired?:boolean;
   art?:string; payout?:number; casinoValues?:number[]|string[]; refund?:number; consultation?:Consultation;
-  newsSpeech?:string; buffetHappinessGain?:number;
+  newsSpeech?:string; buffetHappinessGain?:number; rideshareMissed?:boolean;
   newspaper?:{week:number; headline:string}}
 
 function ledger(): Ledger {
@@ -250,7 +265,7 @@ function roundTown(week:number, seed:number, previous?:Town, vacancyAvailable = 
 
 export function createMatch(options: {names:string[]; mode:Mode; seed?:number; startingCash?:number; home?:string; targets?:Targets[]; portraits?:string[];
   advancedFood?:boolean; studyPercent?:number; careerTime?:CareerTime; transportProfile?:TransportProfile; starterRideshare?:boolean;
-  openingProfile?:OpeningProfile; initialScene?:InitialScene; cbcPenalty?:Penalty}) {
+  openingProfile?:OpeningProfile; initialScene?:InitialScene; cbcPenalty?:Penalty; economyVersion?:EconomyVersion}) {
   const {names, mode, seed=42, startingCash=200000, home='slum', targets=[], portraits:choices=[],
     advancedFood=false, studyPercent=100, careerTime='fast', transportProfile='starter', starterRideshare=true,
     openingProfile='guided',initialScene='clear',cbcPenalty='standard'} = options
@@ -260,6 +275,7 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
   const classic = openingProfile === 'classic'
   const state: Match = {
     schemaVersion:1,
+    ...(options.economyVersion ? {economyVersion:options.economyVersion} : {}),
     seed,
     mode,
     advancedFood,
@@ -278,16 +294,33 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
       phase:'waiting', cash:startingCash, minutes:START_MINUTES, health:100, happiness:25,
       startedWeek:0, nextPenalty:0, target:{...(targets[index] ?? defaultTargets)}, job:guided ? 'poutine:crew' : unemployed,
       hiredWeek:guided ? 1 : undefined,
-      version:0, randomDraw:0, inventory:inventoryFor({home}), housing:initialHousing(home),
+      version:0, randomDraw:0, inventory:inventoryFor({home}), housing:initialHousing(home,1,options.economyVersion === 2),
       education:initialEducation(), workHistory:[], bank:newBankAccount(), retail:initialRetail(), transport:initialTransport(transportProfile), ledger:ledger(),
     })),
     town:roundTown(1,seed,undefined,true,guided,initialScene),
     winners:[],
     receipts:{},
   }
-  preparePawnWeek(pawnMarket,state.seats,1,seed)
+  preparePawnWeek(pawnMarket,state.seats,1,seed,pawnRates(state))
   updateHiringMarket(state)
   return state
+}
+
+function balancedMatch(match:Match) {
+  return match.economyVersion === 2
+}
+
+function jobForMatch(match:Match, job:typeof jobs[string]) {
+  return balancedMatch(match) ? {...job,hourly:balancedHourly(job.tier,job.hourly)} : job
+}
+
+function itemForMatch(match:Match, item:Product):Product {
+  return balancedMatch(match) ? balancedProduct(item) : item
+}
+
+function matchCatalog(match:Match,seat:Seat) {
+  return availableRetailCatalog(catalog(seat.location),seat.location,match.seed,seat.id,match.week)
+    .map(item => itemForMatch(match,item))
 }
 
 function startTime(seat:Seat) {
@@ -316,11 +349,14 @@ function hiringNotice({job,status,message}:HiringOutcome):EmploymentNotice {
 }
 
 function startSeat(match: Match, seat: Seat) {
-  if (seat.startedWeek === match.week || seat.phase === 'removed') return
+  if (seat.startedWeek === match.week || !inPlay(seat)) return
+  if (balancedMatch(match)) seat.housing ??= initialHousing(seat.home,match.week,true)
   finishPhoneTravelSelection(seat.transport)
   seat.startedWeek = match.week
   seat.phase = 'playing'
   seat.startPending = match.openingProfile === 'classic' && match.week > 1 ? true : undefined
+  seat.weeklyNoticesClosed = false
+  seat.dismissedWeeklyNotices = undefined
   seat.location = seat.home
   startTime(seat)
   seat.ledger = ledger()
@@ -336,17 +372,18 @@ function startSeat(match: Match, seat: Seat) {
   seat.retailNotices = [...(seat.eventNotices ?? []),...beginRetailWeek(retail,match.week)]
   seat.employmentNotices = (seat.hiringNotices ?? []).map(notice=>typeof notice === 'string' ? {kind:'message',message:notice} : notice)
   seat.hiringNotices = []
+  const possessions = match.week > 1 ? weekendPossessions(seat,match.week) : undefined
   const deliverySettings = deliveryOptions(match,seat)
   seat.deliveryNotices = prepareDeliveryArrivals(seat,match.week,{...deliverySettings,
     receiveAppliance:(item,source) => storeAppliance(seat,item,source,deliverySettings.price),
     receiveGear:item=>{
       const transportBlock = transportPurchaseBlock(seat,item,{...transportOptions(match,seat),pendingScooter:false})
       if (transportBlock) return transportBlock
-      receiveRetailGear(seat,item)
+      receiveRetailGear(seat,item,1,balancedMatch(match))
       equipTransportPurchase(seat,item)
       return 'Added to My Belongings.'
     }})
-  for (const event of seat.deliveryNotices) recordDelivery(seat,event,event.kind === 'phone')
+  for (const event of seat.deliveryNotices) recordDelivery(match,seat,event,event.kind === 'phone')
   const decisions = reviewHiringWeek(seat,match.week,hiringEnvironment(match),match.seniorReservations)
   seat.employmentNotices.push(...decisions.map(hiringNotice))
   const lottery = resolveRetailLottery(seat,match.week,() => chance(match,seat))
@@ -360,13 +397,9 @@ function startSeat(match: Match, seat: Seat) {
   seat.ledger.savingsInterest = banking.savingsInterest
   seat.ledger.loanInterest = banking.loanInterest
   if (banking.incident) seat.ledger.bankIncident = banking.incident
-  const gift = resolveRetailFamilyGift(seat,match.week,netWorth(match,seat))
-  if (gift) {
-    seat.ledger.familyGift = gift
-    seat.retailNotices.push(`Your family sent ${money(gift)} to help replace your work clothes.`)
-  }
   if (match.week > 1) {
-    const outcome = weekendOutcome(seat.cash,weekendRandom(match.seed,match.week,seat.id))
+    const repairReserve = balancedMatch(match) ? automaticRepairReserve(match,seat) : undefined
+    const outcome = weekendOutcome(seat.cash,weekendRandom(match.seed,match.week,seat.id),possessions,repairReserve)
     seat.weekend = outcome
     seat.cash -= outcome.charge
     seat.ledger.weekendSpending = outcome.charge
@@ -378,7 +411,7 @@ function startSeat(match: Match, seat: Seat) {
   const foodDeliveries = prepareRecurringFood(seat,match.week,deliverySettings)
   seat.startedWeekWithTime = seat.minutes > 0
   seat.deliveryNotices.push(...foodDeliveries)
-  for (const event of foodDeliveries) recordDelivery(seat,event)
+  for (const event of foodDeliveries) recordDelivery(match,seat,event)
   seat.cbcNotices = collectNewsNotices(seat,match.week)
   const hire = renewTransportWeek(seat,match.week,transportOptions(match,seat))
   seat.chauffeurUnavailable = hire && 'unavailable' in hire ? true : undefined
@@ -386,6 +419,7 @@ function startSeat(match: Match, seat: Seat) {
     seat.retailNotices.push(hire.message)
     recordChauffeurFee(seat,hire.amount)
   }
+  creditRecoveryAid(match,seat,retail)
   seat.lastWorkedVenue = undefined
   seat.version++
 }
@@ -409,7 +443,7 @@ export function projectPublic(state: Match) {
     road: source.scenes[scene].closed.find(road => closed.includes(road)),
   })
   const publicTown:TownView = {
-    ...town,closed,protest,parkOccupied:state.seats.some(seat=>seat.phase !== 'removed' && seat.home === parkHome),
+    ...town,closed,protest,parkOccupied:state.seats.some(seat=>inPlay(seat) && seat.home === parkHome),
     vacancy:{...town.vacancy,available:availableJob(state,'dollar:stock')},
   }
   return {
@@ -421,10 +455,10 @@ export function projectPublic(state: Match) {
     eventNews:structuredClone(events?.news ?? (scene !== 'clear'
       ? {title:source.scenes[scene].title,info:source.scenes[scene].info} : null)),
     newsWeek:!town.news && events?.market && events.news?.title === events.market.headline ? events.market.startWeek : state.week,
-    seats:state.seats.filter(seat => seat.phase !== 'removed').map(seat => {
+    seats:state.seats.filter(seat=>state.phase === 'over' || state.phase === 'continuation' ? seat.phase !== 'removed' : inPlay(seat)).map(seat => {
       const {id,name,portrait,phase,location,trip} = seat
       return {
-        id,name,portrait:portrait ?? portraitForSeat(id),phase,location,
+        id,name,portrait:portrait ?? portraitForSeat(id),phase,location,timeExhaustedWeek:seat.timeExhaustedWeek,
         ...(phase === 'playing' && endsOnVenueExit(seat) ? {outOfTime:true as const} : {}),
         trip:trip ? {nodes:[...trip.nodes],weights:[...trip.weights],startedAt:trip.startedAt,endsAt:trip.endsAt,covered:trip.covered,
           originFraction:trip.originFraction,hold:trip.hold ? {pausedAt:trip.hold.pausedAt} : undefined} : undefined,
@@ -452,35 +486,39 @@ export function projectPlayer(state: Match, id: number) {
   const weekend = seat.weekend
   const legacyWeekendNotice = weekend ? `${weekend.title}. ${weekend.detail} Weekend spending ${money(weekend.charge)}.` : undefined
   const price = (base:number)=>marketPrice(base,state.town.events?.market)
-  const planJob = isJob(careerPlanJob) ? jobs[careerPlanJob] : undefined
+  const planJob = isJob(careerPlanJob) && hasEducationRequirements(jobs[careerPlanJob]) ? jobs[careerPlanJob] : undefined
   const planTarget = planJob && {id:planJob.id,title:planJob.title,venue:planJob.venue}
   const plan = seat.location === 'uni' && planJob ? playerCareerPlan(state,seat,planJob,price) : undefined
   const position = moneyPosition(state,seat)
   const comfort = comfortModifiers(seat)
+  const openingMinutes = START_MINUTES - (seat.turnStartHours?.losses ?? []).reduce((total,loss)=>total+loss.minutes,0)
+  const weeklyNoticesClosed = seat.weeklyNoticesClosed ??
+    (!seat.startPending && (Boolean(seat.trip) || seat.location !== seat.home || seat.minutes < openingMinutes))
   return structuredClone({...view, settleOnVenueExit:seat.phase === 'playing' && endsOnVenueExit(seat),
-    food:foodProjection(seat,state.advancedFood ?? false), housing:housingProjection(seat,state.week,remoteRent(seat),price), portrait,
+    weeklyNoticesClosed, economyVersion:state.economyVersion,
+    food:foodProjection(seat,state.advancedFood ?? false), housing:housingProjection(seat,state.week,remoteRent(seat),price,balancedMatch(state)), portrait,
     education:educationView(education ?? initialEducation(),seat.cash,seat.minutes,state.studyPercent ?? 100,seat.location === 'uni',
       (base,subject)=>retailStudyQuote(retail,base,subject).minutes,price,seat.location === 'employment'),
-    career:{score:jobs[seat.job].tier*10,job:seat.job,history:workHistory ?? [],planTarget,plan,
+    career:{score:jobs[seat.job].tier*10,job:seat.job,hourly:jobForMatch(state,jobs[seat.job]).hourly,history:workHistory ?? [],planTarget,plan,
       offers:seat.location === 'employment' ? jobList.map(job => currentJobOffer(state,seat,job.id)) : []},
-    hiring:{...profile,jobs:jobRows,betterJobAlerts:betterJobAlerts(seat,jobRows,profile)},
+    hiring:{...profile,jobs:jobRows,betterJobAlerts:betterJobAlerts(state,seat,jobRows,profile)},
     cbcNotices:cbcNotices ?? [],
     employmentNotices:(employmentNotices ?? []).map(notice=>{
       const job = notice.job ? jobs[notice.job] : undefined
       return {...notice,title:job?.title,venue:job?.venue}
     }),
-    club:seat.location === 'bare' ? clubProjection(seat,state.week,{venueBlock:venueEventBlock(state.town.events,'bare')}) : null,
+    club:seat.location === 'bare' ? clubProjection(seat,state.week,clubOptions(state,seat)) : null,
     newsDesk:seat.location === 'news' ? newsProjection(seat,state.newsDesk ?? initialNewsDesk(),activeSeats(state),state.week,newsEnvironment(state)) : null,
     bank:{...bankProjection(bank ?? newBankAccount(),quotesFor(state),state.week,loanFor(state,seat),state.town.events?.market),
       accessible:canBank(seat)},
     pawn:{...pawnProjection(seat,pawnMarketFor(state),state.week,seat.location === 'pawn',pawnRates(state)),accessible:seat.location === 'pawn'},
     delivery:{...deliveryProjection(seat,state.week,deliveryOptions(state,seat)),notices:deliveryNotices ?? []},
-    services:servicesProjection(seat,state.seed,state.week,base=>marketPrice(base,state.town.events?.market)),
+    services:servicesProjection(seat,state.seed,state.week,price,balancedMatch(state)),
     fastFoodClosures:fastFoodVenues.filter(venue=>Boolean(venueEventBlock(state.town.events,venue))),
     scores:{current:score(state,seat,position.netWorth),targets:seat.target,details:{...position,...comfort}},
     transport:transportProjection(seat,state.week,transportOptions(state,seat)),
     shop:shopQuotes(state,seat),
-    retail:{books:retail?.books ?? [],clothes:retailClothesProjection(retail),gear:ownedGear(seat),
+    retail:{books:retail?.books ?? [],clothes:retailClothesProjection(retail),gear:ownedGear(state,seat),
       notices:(retailNotices ?? []).filter(notice=>notice !== legacyWeekendNotice),
       mealsRequired:weeklyMealsRequired(retail),costumeChoice:retail?.costumeChoice ?? 'auto',caffeine:coffeeStudyProjection(retail)},
     workBlocked:jobs[seat.job].venue === seat.location ? ordinaryWorkBlock(state,seat) : undefined,
@@ -492,7 +530,7 @@ export function projectPlayer(state: Match, id: number) {
 
 function workplacePortrait(state: Match, visitor: Seat, visitorPortrait: string) {
   const candidates = state.seats
-    .filter(worker => worker.id !== visitor.id && worker.phase !== 'removed' &&
+    .filter(worker => worker.id !== visitor.id && inPlay(worker) &&
       worker.job !== unemployed && jobs[worker.job].venue === visitor.location)
     .map(worker => worker.portrait ?? portraitForSeat(worker.id))
     .filter(portrait => portrait !== visitorPortrait)
@@ -551,6 +589,7 @@ function shortestRoute(origin: string, to: string, closed: string[]) {
 const fastFoodVenues = ['poutine','tom']
 // Distinguish V1 network quotes from unrefreshed clients using the former road weights.
 const travelQuoteVersionBase = 1_000_000_000
+const rideshareQuoteOffsets:Record<RideshareTip,number> = {0:100_000_000,10:200_000_000}
 
 export function nearestFastFood(seat:Pick<Seat,'location'|'trip'>,town:TownView,now:number,blocked:readonly string[] = []) {
   const anchor = seat.trip && tripProgress(seat.trip,now).anchor
@@ -565,10 +604,10 @@ export function nearestFastFood(seat:Pick<Seat,'location'|'trip'>,town:TownView,
   return best?.id
 }
 
-export function quoteTravel(state: Match, id: number, destination: string, mode: TravelMode) {
+export function quoteTravel(state: Match, id: number, destination: string, mode: TravelMode,tip?:RideshareTip) {
   const seat = state.seats[id-1]
   if (!seat || state.phase !== 'active' || (state.mode !== 'simultaneous' && state.active !== id)) return null
-  return seatTravelQuote(state,seat,destination,mode)
+  return seatTravelQuote(state,seat,destination,mode,tip)
 }
 
 export function travelDestinationBlock(town:Town,destination:string) {
@@ -580,32 +619,36 @@ export function travelDestinationBlock(town:Town,destination:string) {
   }
 }
 
-function seatTravelQuote(state:Match,seat:Seat,destination:string,mode:TravelMode) {
+function seatTravelQuote(state:Match,seat:Seat,destination:string,mode:TravelMode,tip?:RideshareTip) {
+  const balanced = balancedMatch(state)
   const choice = resolveTravelMode(seat,mode,state.week,transportOptions(state,seat),candidate=>
-    travelQuote(seat,state.town,destination,candidate)?.fare ?? Infinity)
-  const quote = travelQuote(seat,state.town,destination,choice.mode)
+    travelQuote(seat,state.town,destination,candidate,balanced,tip)?.fare ?? Infinity)
+  const quote = travelQuote(seat,state.town,destination,choice.mode,balanced,tip)
   return quote ? {...quote,blocked:choice.blocked,affordable:quote.affordable && !choice.blocked} : null
 }
 
-export function travelQuote(seat: Pick<Seat,'phase' | 'trip' | 'minutes' | 'location' | 'cash' | 'version'>, town:Town, destination: string, mode: TravelMode) {
+export function travelQuote(seat: Pick<Seat,'phase' | 'trip' | 'minutes' | 'location' | 'cash' | 'version'> & Pick<Match,'economyVersion'>,
+  town:Town,destination:string,mode:TravelMode,balanced = seat.economyVersion === 2,tip = defaultRideshareTip) {
   if (seat.phase !== 'playing' || seat.trip || !seat.minutes || !locationById.has(destination)) return null
   if (travelDestinationBlock(town,destination)) return null
   if (!isTravelMode(mode)) return null
   const route = shortestRoute(seat.location,destination,currentRoadClosures(town.closed,town.events?.workplaceProtest ?? town.protest))
   if (!route) return null
-  const {factor,fare:baseFare} = travelRules(mode,town)
+  const rideshareTip = balanced && mode === 'rideshare' ? tip : undefined
+  const {factor,fare:baseFare} = travelRules(mode,town,balanced,rideshareTip)
   const minutes = travelMinutes(route.ticks,factor)
   const covered = Math.min(route.ticks, seat.minutes / (HALF_HOUR * factor))
   const fare = travelFare(covered,baseFare)
   return {
-    version:travelQuoteVersionBase+seat.version, ...route, covered, destination, mode, fare,
+    version:travelQuoteVersionBase+seat.version+(rideshareTip === undefined ? 0 : rideshareQuoteOffsets[rideshareTip]),
+    ...route, covered, destination, mode, fare, rideshareTip,
     minutes:Math.min(minutes, seat.minutes), arrives:covered === route.ticks,
     affordable:seat.cash >= fare,
   }
 }
 
-function travelRules(mode:TravelMode,town:TownView) {
-  return travelModeRules(mode,base => Math.round(base * (100+(town.marketPercent ?? 0)) / 100))
+function travelRules(mode:TravelMode,town:TownView,balanced = false,tip?:RideshareTip) {
+  return travelModeRules(mode,base => Math.round(base * (100+(town.marketPercent ?? 0)) / 100),balanced,tip)
 }
 
 function tripDuration(minutes:number) {
@@ -613,15 +656,18 @@ function tripDuration(minutes:number) {
 }
 
 function moneyPosition(match:Match,seat:Seat) {
-  const appliances = inventoryFor(seat).appliances.reduce((sum,copy)=>sum + (!copy.condition || copy.condition === 'working' ? copy.item.price : 0),0)
-  const wardrobe = Object.entries(seat.retail?.clothes ?? {}).reduce((sum,[id,copies])=>sum+(productById(id)?.price ?? 0)*copies.length,0)
+  const balanced = balancedMatch(match)
+  const appliances = inventoryFor(seat).appliances.reduce((sum,copy)=>sum + (!copy.condition || copy.condition === 'working'
+    ? Math.min(copy.item.price,balanced ? copy.paidPrice ?? copy.item.price : copy.item.price) : 0),0)
+  const value = (item:Product|undefined) => item ? itemForMatch(match,item).price : 0
+  const wardrobe = Object.entries(seat.retail?.clothes ?? {}).reduce((sum,[id,copies])=>sum+value(productById(id))*copies.length,0)
   const gear = Object.entries(seat.retail?.gear ?? {}).reduce((sum,[id,count])=>{
     const item = productById(id) ?? costumeByKey(id)
-    return sum + (item && !item.bikeUnits ? item.price*count : 0)
+    return sum + (item && !item.bikeUnits ? value(item)*count : 0)
   },0)
   const bike = seat.transport?.bike
-  const bikes = bike ? (productById(bike.id)?.price ?? 0)*bike.remaining/bike.units : 0
-  const belongings = Math.round((appliances+wardrobe+gear+bikes+phonePossessionValue(seat))/2)
+  const bikes = bike ? value(productById(bike.id))*bike.remaining/bike.units : 0
+  const belongings = Math.round((appliances+wardrobe+gear+bikes+phonePossessionValue(seat,balanced))/2)
   const finances = seat.bank ? bankValue(seat.bank,quotesFor(match)) : 0
   const rentDebt = housingFor(seat,match.week).arrears
   return {netWorth:seat.cash+belongings+finances-rentDebt,belongings,rentDebt}
@@ -645,11 +691,41 @@ function score(match: Match, seat: Seat, worth = netWorth(match,seat)) {
   }
 }
 
-const activeSeats = (match:Match) => match.seats.filter(seat=>seat.phase !== 'removed')
+const inPlay = (seat:Seat) => seat.phase !== 'removed' && seat.phase !== 'retired'
+const activeSeats = (match:Match) => match.seats.filter(inPlay)
 
 export function projectLocalResults(match:Match) {
   if (match.mode !== 'local' || match.phase !== 'over') return null
-  return activeSeats(match).map(seat=>({id:seat.id,name:seat.name,current:score(match,seat),targets:{...seat.target}}))
+  return match.seats.filter(seat=>seat.phase !== 'removed')
+    .map(seat=>({id:seat.id,name:seat.name,current:score(match,seat),targets:{...seat.target}}))
+}
+
+function retireSeat(match:Match, seat:Seat) {
+  seat.phase = 'retired'
+  seat.trip = undefined
+  if (seat.job === 'dollar:stock') match.town.vacancy.available = true
+  advanceVacancy(match,seat.job)
+}
+
+function recordVictory(match:Match, winners:Seat[]) {
+  for (const seat of winners) {
+    match.winners.push(seat.id)
+    retireSeat(match,seat)
+  }
+  const remaining = activeSeats(match)
+  match.phase = remaining.length ? 'continuation' : 'over'
+  match.continuation = remaining.length ? remaining.map(seat=>seat.id) : undefined
+}
+
+function resolveContinuation(match:Match) {
+  if (match.continuation?.length) return
+  delete match.continuation
+  if (match.mode !== 'simultaneous' && match.seats.some(seat=>seat.phase === 'waiting')) {
+    match.phase = 'active'
+    startNextSeat(match)
+  } else {
+    finishWeek(match,false)
+  }
 }
 
 function qualifies(match: Match, seat: Seat) {
@@ -657,16 +733,16 @@ function qualifies(match: Match, seat: Seat) {
   return (Object.keys(scores) as Array<keyof Targets>).every(key => scores[key] >= seat.target[key])
 }
 
-function finishWeek(match: Match) {
+function finishWeek(match: Match, checkVictory = true) {
   const remaining = activeSeats(match)
   if (!remaining.length) {
     match.phase = 'over'
     return
   }
   if (remaining.some(seat => seat.phase !== 'finished')) return
-  match.winners = remaining.filter(seat => qualifies(match,seat)).map(seat => seat.id)
-  if (match.winners.length) {
-    match.phase = 'over'
+  const winners = checkVictory ? remaining.filter(seat => qualifies(match,seat)) : []
+  if (winners.length) {
+    recordVictory(match,winners)
     return
   }
   match.week++
@@ -811,11 +887,18 @@ function settle(match: Match, seat: Seat, travelEnd?:{destination:string;arrived
   const wallet = {cash:seat.cash,bank:seat.bank ??= newBankAccount()}
   const {amount:loanPaid,remainingDue,message} = settleBankLoan(wallet,match.week)
   seat.cash = wallet.cash
+  const rentArrears = housingFor(seat,match.week)
+  const missedMeals = meals.length + stockedMealCount(seat) < mealsRequired
+  const unpaidRent = rentArrears.currentDebt > 0 || housing.evicted
+  if ((missedMeals || unpaidRent) && seat.cash + wallet.bank.savings < basicMealPrice(match)) {
+    seat.recoveryHardshipTurns = (seat.recoveryHardshipTurns ?? 0) + 1
+  } else {
+    delete seat.recoveryHardshipTurns
+  }
   if (!housing.evicted && housing.rentPaid < housing.rentDue) {
-    const lease = housingFor(seat,match.week)
-    lease.notices.push({
+    rentArrears.notices.push({
       title:'Rent overdue',
-      detail:`Paid ${money(housing.rentPaid)} of ${money(housing.rentDue)}. Clear ${money(lease.currentDebt)} on this lease by the end of Week ${lease.deadline}.`,
+      detail:`Paid ${money(housing.rentPaid)} of ${money(housing.rentDue)}. Clear ${money(rentArrears.currentDebt)} on this lease by the end of Week ${rentArrears.deadline}.`,
     })
   }
   const {coldUsed,coldCapacity,pantryUsed,pantryCapacity} = foodProjection(seat,match.advancedFood ?? false)
@@ -830,8 +913,7 @@ function settle(match: Match, seat: Seat, travelEnd?:{destination:string;arrived
   seat.phase = 'finished'
   if (match.mode !== 'simultaneous') {
     if (qualifies(match,seat)) {
-      match.winners = [seat.id]
-      match.phase = 'over'
+      recordVictory(match,[seat])
       return
     }
     if (startNextSeat(match)) return
@@ -843,10 +925,19 @@ export function removeSeat(state: Match, id: number) {
   if (state.mode === 'local' || state.phase === 'over' || !state.seats[id-1] || state.seats[id-1].phase === 'removed') return state
   const next = structuredClone(state)
   const seat = next.seats[id-1]
+  const wasPlaying = inPlay(seat)
   seat.phase = 'removed'
   seat.trip = undefined
-  ;(next.careerLocks ??= {})[seat.job] = next.week
-  advanceVacancy(next,seat.job)
+  if (wasPlaying) {
+    ;(next.careerLocks ??= {})[seat.job] = next.week
+    advanceVacancy(next,seat.job)
+  }
+  if (next.phase === 'continuation') {
+    next.continuation = next.continuation?.filter(pending=>pending !== id)
+    resolveContinuation(next)
+    return next
+  }
+  if (!wasPlaying) return next
   if (next.mode === 'turn-based' && next.active === id) {
     if (next.phase === 'active' && startNextSeat(next)) return next
     if (next.phase === 'briefing') {
@@ -902,7 +993,7 @@ function availableJob(match:Match, job:string) {
   if (match.seniorReservations?.[job]?.week === match.week) return false
   if (job === 'dollar:stock') return match.town.vacancy.available
   if (match.hiringMarket && !routineJobOpen(jobs[job],match.hiringMarket,Boolean(match.emergencyOpenings?.[job]))) return false
-  return !match.seats.some(seat => seat.phase !== 'removed' && seat.job === job)
+  return !match.seats.some(seat => inPlay(seat) && seat.job === job)
 }
 
 const scheduledJobs = jobList.map(job=>({...job,pointGates:hasPointGate(job.id)}))
@@ -917,20 +1008,20 @@ function updateHiringMarket(match:Match) {
 }
 
 function currentJobOffer(match:Match, seat:Seat, job:string) {
-  const position = jobs[job]
+  const position = jobForMatch(match,jobs[job])
   const hiringBlock = jobHiringBlock(match,job)
   const clean = position.requires?.cleanWeeks ?? 0
   const reapply = Math.max((seat.dismissedWeek ?? -Infinity)+clean,newsHiringRetry(seat,match.week,position.tier,clean) ?? 0)
-  const offer = officeOffer(jobs[job],seat.education ?? initialEducation(),seat.workHistory ?? [],match.careerTime ?? 'fast',
+  const offer = officeOffer(position,seat.education ?? initialEducation(),seat.workHistory ?? [],match.careerTime ?? 'fast',
     vacancyVersion(match,job),availableJob(match,job),seat.job === job,seat.minutes,reapply > match.week ? reapply : undefined,
     match.emergencyOpenings?.[job])
-  const occupied = match.seats.some(seat => seat.phase !== 'removed' && seat.job === job)
+  const occupied = match.seats.some(seat => inPlay(seat) && seat.job === job)
   const followsSchedule = job !== 'dollar:stock' && match.hiringMarket && !match.emergencyOpenings?.[job] &&
     match.seniorReservations?.[job]?.week !== match.week
   const nextOpening = !hiringBlock && !offer.available && !occupied && followsSchedule
     ? nextRoutineJobOpening(position,match.week) : undefined
   return {...offer,blocked:hiringBlock ?? offer.blocked,hiringBlock,occupied,nextOpening,
-    club:clubJob(job) ? clubHiringQuote(seat,job,match.week) : undefined}
+    club:clubJob(job) ? clubHiringQuote(seat,job,match.week,balancedMatch(match)) : undefined}
 }
 
 function playerCareerPlan(match:Match, seat:Seat, job:typeof jobs[string], price:(base:number)=>number) {
@@ -942,13 +1033,13 @@ function playerCareerPlan(match:Match, seat:Seat, job:typeof jobs[string], price
   return plan
 }
 
-function betterJobAlerts(seat:Seat, offers:ReturnType<typeof currentJobOffer>[], profile:ReturnType<typeof hiringProjection>) {
+function betterJobAlerts(match:Match,seat:Seat,offers:ReturnType<typeof currentJobOffer>[],profile:ReturnType<typeof hiringProjection>) {
   const phone = seat.delivery?.phone
   if (!phone || !profile.access.watch) return
   const enabled = phone.betterJobAlerts ?? false
   const disabled = seat.location === parkHome || Boolean(seat.trip) || seat.phase !== 'playing'
   const blocked = phoneServiceBlock(seat)
-  const hourly = jobs[seat.job === unemployed ? 'poutine:crew' : seat.job].hourly
+  const hourly = jobForMatch(match,jobs[seat.job === unemployed ? 'poutine:crew' : seat.job]).hourly
   const submitted = new Set([...profile.pending,...profile.senior,...profile.offers].map(entry=>entry.job))
   const suggestions = enabled && !disabled && !blocked ? offers.filter(offer=>offer.available && offer.hourly > hourly &&
     !submitted.has(offer.id) && !offer.reapplyWeek && !offer.club?.blocked &&
@@ -980,7 +1071,7 @@ function hiringEnvironment(match:Match):HiringEnvironment {
     vacancy:id=>{
       if (!isJob(id)) return
       const venue = jobs[id].venue
-      const holder = match.seats.find(seat=>seat.phase !== 'removed' && seat.job === id)
+      const holder = match.seats.find(seat=>inPlay(seat) && seat.job === id)
       return {version:vacancyVersion(match,id),hireSerial:hireSerial(match,id),available:availableJob(match,id),
         occupied:Boolean(holder),hiredWeek:holder?.hiredWeek,closedThrough:match.careerLocks?.[id],
         permanentlyClosed:venue === 'warehouse' && match.town.warehouseClosed,blocked:jobHiringBlock(match,id)}
@@ -989,7 +1080,7 @@ function hiringEnvironment(match:Match):HiringEnvironment {
       const seat = match.seats[owner.id-1]
       const reservation = match.seniorReservations?.[job.id]
       if (!seat || (reservation?.week === match.week && reservation.seat !== seat.id) ||
-          match.seats.some(other=>other.phase !== 'removed' && other.job === job.id)) return false
+          match.seats.some(other=>inPlay(other) && other.job === job.id)) return false
       hire(match,seat,job.id)
       return true
     },
@@ -1008,7 +1099,7 @@ function hiringEnvironment(match:Match):HiringEnvironment {
 function newsEnvironment(match:Match, random = weekendRandom(match.seed ^ 0x434243,match.week,0)):NewsEnvironment {
   const position = (id:string, seat?:Seat) => {
     if (!isJob(id)) return
-    const {venue,title,tier,hourly} = jobs[id]
+    const {venue,title,tier,hourly} = jobForMatch(match,jobs[id])
     return {id,venue,title,tier,hourly,version:hireSerial(match,id),hiredWeek:seat?.hiredWeek,
       permanentlyClosed:venue === 'warehouse' && match.town.warehouseClosed}
   }
@@ -1057,10 +1148,12 @@ function quotesFor(match:Match) {
 function loanFor(match:Match, seat:Seat) {
   const recent = (seat.workHistory ?? []).reduce((total,shift) => {
     if (shift.week < match.week - 3 || shift.week > match.week) return total
-    const hourly = jobs[shift.job]?.hourly ?? 0
+    const job = jobs[shift.job]
+    const hourly = job ? jobForMatch(match,job).hourly : 0
     return total + (shift.paid ?? Math.round(shift.minutes * hourly / 60))
   },0)
-  return loanOffer(jobs[seat.job].hourly,Math.round(recent/4),match.town.events?.market)
+  const essentials = balancedMatch(match) ? Math.ceil((housingFor(seat,match.week).rent ?? 0)/4)+budgetMealPrice(match) : undefined
+  return loanOffer(jobForMatch(match,jobs[seat.job]).hourly,Math.round(recent/4),match.town.events?.market,essentials)
 }
 
 function canBank(seat:Seat) {
@@ -1073,7 +1166,7 @@ function remoteRent(seat:Seat) {
 
 function deliveryOptions(match:Match,seat:Seat) {
   const events = match.town.events
-  return {workingComputer:hasHomeComputer(seat),warehouseClosed:match.town.warehouseClosed ?? false,
+  return {balanced:balancedMatch(match),workingComputer:hasHomeComputer(seat),warehouseClosed:match.town.warehouseClosed ?? false,
     price:(base:number)=>marketPrice(base,events?.market),vendorBlock:(venue:string)=>venueEventBlock(events,venue),
     packageBlock:(item:Product)=>transportPurchaseBlock(seat,item,transportOptions(match,seat))}
 }
@@ -1094,7 +1187,7 @@ function retailSpendingBucket(item:Product, venue:string) {
     ? 'foodPurchases' : 'shoppingPurchases'
 }
 
-function recordDelivery(seat:Seat, event:DeliveryEvent, phoneService = false) {
+function recordDelivery(match:Match,seat:Seat,event:DeliveryEvent,phoneService = false) {
   const bucket = phoneService ? 'phoneSpending' : event.kind === 'food' ? 'foodPurchases' : 'shoppingPurchases'
   recordPurchaseSpend(seat,event.amount ?? 0,bucket)
   if (event.refund) {
@@ -1104,7 +1197,7 @@ function recordDelivery(seat:Seat, event:DeliveryEvent, phoneService = false) {
   }
   if (event.kind === 'food' && event.refused) seat.ledger.failedMealDeliveries = (seat.ledger.failedMealDeliveries ?? 0)+1
   if (event.meal) eat(seat,event.meal)
-  if (event.snack) consumeRetailItem(seat,event.snack)
+  if (event.snack) consumeRetailItem(seat,event.snack,balancedMatch(match))
 }
 
 function retailOptions(match:Match,seat:Seat) {
@@ -1113,23 +1206,25 @@ function retailOptions(match:Match,seat:Seat) {
 }
 
 function transportOptions(match:Match,seat:Seat) {
-  return {allowStarterRideshare:match.starterRideshare ?? true,jobChauffeur:jobs[seat.job].chauffeur,
+  return {balanced:balancedMatch(match),allowStarterRideshare:match.starterRideshare ?? true,jobChauffeur:jobs[seat.job].chauffeur,
     pendingScooter:hasPendingScooter(seat),price:(base:number)=>marketPrice(base,match.town.events?.market)}
 }
 
-function ownedGear(seat:Seat) {
+function ownedGear(match:Match,seat:Seat) {
+  const options = {workingComputer:hasHomeComputer(seat),balanced:balancedMatch(match)}
   return Object.entries(seat.retail?.gear ?? {}).flatMap(([id,count])=>{
     const item = productById(id) ?? costumeByKey(id)
-    return item && count > 0 ? [{item,count,...(item.use ? retailGearUseQuote(seat,item,{workingComputer:hasHomeComputer(seat)}) : {})}] : []
+    if (!item || count <= 0) return []
+    const gear = itemForMatch(match,item)
+    return [{item:gear,count,...(gear.use ? retailGearUseQuote(seat,gear,options) : {})}]
   })
 }
 
 function shopQuotes(match:Match,seat:Seat): (Product & {minutes:number;blocked?:string;healthAfterUse?:number;packs?:{size:GroceryPack;price:number}[];
   quantities?:{quantity:number;price:number}[]})[] {
-  const {location,id} = seat
   const options = retailOptions(match,seat)
   const inventory = inventoryFor(seat)
-  return availableRetailCatalog(catalog(location),location,match.seed,id,match.week).map(item => {
+  return matchCatalog(match,seat).map(item => {
     if (isRetailKind(item.kind)) {
       const {amount,minutes,blocked} = retailQuote(seat,item,1,options)
       const effects = item.kind === 'treat' ? {healthAfterUse:nextItemHealth(seat,item)} : {}
@@ -1148,6 +1243,62 @@ function shopQuotes(match:Match,seat:Seat): (Product & {minutes:number;blocked?:
 function packPrice(match:Match,item:Pick<Product,'price'|'fixedPrice'|'quantity'>,size?:number,count = 1) {
   const base = item.price * count * (size ?? item.quantity ?? 1)/(item.quantity ?? 1)
   return marketPrice(base,match.town.events?.market,item.fixedPrice)
+}
+
+const basicMealOffers = locations.flatMap(({id:venue}) => catalog(venue)
+  .filter(item => ['meal','pantry','cold'].includes(item.kind) && !item.category.toLowerCase().includes('pet food'))
+  .map(item => ({venue,item})))
+
+function basicMealPrice(match:Match) {
+  return Math.min(...basicMealOffers
+    .filter(({venue}) => !venueEventBlock(match.town.events,venue))
+    .map(({item}) => packPrice(match,itemForMatch(match,item),item.id === 'market-staples' ? quickGroceryPackSizes[0] : undefined)))
+}
+
+function budgetMealPrice(match:Match) {
+  const price = basicMealPrice(match)
+  const staple = productById('dollar-peaches')!
+  return Number.isFinite(price) ? price : packPrice(match,itemForMatch(match,staple))
+}
+
+function automaticRepairReserve(match:Match,seat:Seat) {
+  const housing = housingFor(seat,match.week)
+  const currentRent = housing.rent ?? 0
+  const rent = housing.dueWeek !== null && housing.dueWeek <= match.week ? currentRent : Math.ceil(currentRent/4)
+  const groceries = Math.max(0,weeklyMealsRequired(seat.retail)-stockedMealCount(seat))*budgetMealPrice(match)
+  return rent+housing.currentDebt+groceries+(seat.bank?.loan?.dueAmount ?? 0)
+}
+
+function stockedMealCount(seat:Seat) {
+  return inventoryFor(seat).stock.reduce((count,{remaining}) => count + remaining,0)
+}
+
+const recoveryAidStories = [
+  (amount:string) => `Your family sent ${amount} to help you get back on your feet.`,
+  (amount:string) => `You found a winning lottery ticket on the sidewalk and cashed it for ${amount}.`,
+  (amount:string) => `A distant relative left you ${amount} in their will.`,
+]
+
+function creditRecoveryAid(match:Match,seat:Seat,retail:RetailState) {
+  const consecutiveClothesFree = trackClothesFreeTurn(retail,match.week)
+  const liquidFunds = seat.cash + (seat.bank?.savings ?? 0)
+  const casualClothes = itemForMatch(match,catalog('threads').find(item => item.id === 'threads-casual')!)
+  const clothesPrice = retailQuote(seat,casualClothes,1,retailOptions(match,seat)).amount
+  const clothesHardship = consecutiveClothesFree && liquidFunds < clothesPrice
+  const needsFood = seat.ledger.meals.length + stockedMealCount(seat) < weeklyMealsRequired(retail)
+  const unpaidRent = housingFor(seat,match.week).currentDebt > 0 || seat.recap?.housing?.evicted
+  const foodPrice = (seat.recoveryHardshipTurns ?? 0) >= 2 && (needsFood || unpaidRent) ? basicMealPrice(match) : 0
+  const essentialsHardship = Number.isFinite(foodPrice) && liquidFunds < foodPrice
+  if (!clothesHardship && !essentialsHardship) return
+
+  const amount = Math.max(clothesPrice,essentialsHardship ? foodPrice : 0) - seat.cash
+  const count = seat.recoveryAidCount ?? 0
+  seat.cash += amount
+  seat.ledger.recoveryAid = amount
+  seat.retailNotices?.push(recoveryAidStories[count % recoveryAidStories.length](money(amount)))
+  seat.recoveryAidCount = count + 1
+  delete seat.recoveryHardshipTurns
+  delete retail.clothesFreeWeek
 }
 
 function fileApplication(match:Match, seat:Seat, jobId:string, quotedVacancy:number) {
@@ -1189,8 +1340,12 @@ function fileHiringAction(match:Match, seat:Seat, action:HiringAction) {
   return accepted(result.message + carryover,{amount:result.amount,hired:result.status === 'hired',exhausted:!seat.minutes})
 }
 
+function clubOptions(match:Match,seat:Seat) {
+  return {venueBlock:venueEventBlock(match.town.events,'bare'),balanced:balancedMatch(match),hourly:jobForMatch(match,jobs[seat.job]).hourly}
+}
+
 function clubAction(match:Match, seat:Seat, action:ClubAction) {
-  const result = runClubAction(seat,action,match.week,()=>chance(match,seat),{venueBlock:venueEventBlock(match.town.events,'bare')})
+  const result = runClubAction(seat,action,match.week,()=>chance(match,seat),clubOptions(match,seat))
   if (!result.ok) return rejected(result.reason)
   if (result.worked) {
     seat.ledger.wages += result.amount
@@ -1213,7 +1368,7 @@ function pawnMarketFor(match:Match) {
 
 function pawnRates(match:Match) {
   const market = match.town.events?.market
-  return {percent:market?.percent,price:(base:number)=>marketPrice(base,market)}
+  return {balanced:balancedMatch(match),percent:market?.percent,price:(base:number)=>marketPrice(base,market)}
 }
 
 function ordinaryWorkBlock(match:Match,seat:Seat) {
@@ -1229,6 +1384,16 @@ function endsOnVenueExit(seat:Seat) {
 }
 
 function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
+  if (action.type === 'chooseContinuation') {
+    if (match.phase !== 'continuation' || action.victory !== match.winners.length ||
+        !match.continuation?.includes(seat.id) || (match.mode === 'local' && match.continuation[0] !== seat.id)) {
+      return rejected('This continuation choice is no longer available.')
+    }
+    match.continuation = match.continuation.filter(id=>id !== seat.id)
+    if (!action.enabled) retireSeat(match,seat)
+    resolveContinuation(match)
+    return accepted(action.enabled ? 'You chose to keep playing.' : 'You chose to stop playing.')
+  }
   if (action.type === 'ready') {
     if (match.mode !== 'local' || match.phase !== 'handoff' || match.active !== seat.id) return rejected('This seat is waiting for its turn.')
     startSeat(match,seat)
@@ -1236,6 +1401,11 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     return accepted(`Week ${match.week} started.`)
   }
   if (match.phase !== 'active' || seat.phase !== 'playing' || (match.mode !== 'simultaneous' && match.active !== seat.id)) return rejected('This seat cannot act.')
+  if (action.type === 'dismissWeeklyNotice') {
+    if (seat.weeklyNoticesClosed || !isWeeklyNoticeKind(action.notice)) return rejected('This notice is no longer available.')
+    ;(seat.dismissedWeeklyNotices ??= {})[action.notice] = true
+    return accepted('Weekly notice dismissed.')
+  }
   if (action.type === 'acknowledgeWeek') {
     if (!seat.startPending) return rejected('The week is already open for this seat.')
     seat.startPending = undefined
@@ -1244,7 +1414,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
   if (seat.startPending) return rejected('Review your week-start notices and select Start Week.')
   if (seat.trip && !('tripId' in action)) return rejected('Finish or interrupt your trip first.')
   if (action.type === 'setStudyPercent') {
-    if (match.mode !== 'local') return rejected('Study time is set at LAN room creation.')
+    if (match.mode !== 'local') return rejected('Study time is set when the network room is created.')
     if (action.quoteVersion !== seat.version || !isStudyPercent(action.percent)) return rejected('Choose a current study time setting.')
     if (action.percent !== (match.studyPercent ?? 100)) {
       match.studyPercent = action.percent
@@ -1258,7 +1428,8 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     const destinationBlock = travelDestinationBlock(match.town,action.destination)
     if (destinationBlock) return rejected(destinationBlock)
     if (action.quoteVersion < travelQuoteVersionBase) return rejected('The road map changed. Reload the game and request a fresh quote.')
-    const quote = seatTravelQuote(match,seat,action.destination,action.mode)
+    if (action.rideshareTip !== undefined && !isRideshareTip(action.rideshareTip)) return rejected('Choose a rideshare tip.')
+    const quote = seatTravelQuote(match,seat,action.destination,action.mode,action.rideshareTip)
     if (!quote || quote.version !== action.quoteVersion) return rejected('The trip changed. Request a fresh quote.')
     if (quote.blocked) return rejected(quote.blocked)
     if (!quote.affordable) return rejected(`You need ${money(quote.fare)} for the fare.`)
@@ -1266,10 +1437,18 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
       seat.location = quote.destination
       return accepted('You are already here.',{arrived:seat.location})
     }
-    leaveCasino(seat,base=>marketPrice(base,match.town.events?.market))
+    if (quote.rideshareTip === 0 && chance(match,seat) >= untippedPickupChance) {
+      const carry = spendActionTime(seat,rideshareWaitMinutes,'after last week’s missed rideshare pickup')
+      const message = 'No driver accepted the untipped ride. You weren’t charged.' +
+        (carry ? ` You waited ${duration(rideshareWaitMinutes-carry)} this week and ${duration(carry)} carries over.` : ' You lost 30 minutes waiting.')
+      return accepted(message,{rideshareMissed:true,amount:0,exhausted:!seat.minutes})
+    }
+    leaveCasino(seat,base=>marketPrice(base,match.town.events?.market),balancedMatch(match))
     seat.trip = {
       id:action.id, startedAt:now, endsAt:now + tripDuration(quote.minutes),
       nodes:quote.nodes, weights:quote.weights, destination:quote.destination, mode:quote.mode,
+      ...(quote.mode === 'chauffeur' && balancedMatch(match) ? {factor:travelRules(quote.mode,match.town,true).factor} : {}),
+      ...(quote.rideshareTip !== undefined ? {rideshareTip:quote.rideshareTip} : {}),
       walking:quote.ticks, covered:quote.covered, minutes:quote.minutes, fare:quote.fare, arrives:quote.arrives,
     }
     return accepted('Trip started.')
@@ -1277,7 +1456,8 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
   if ('tripId' in action) {
     const trip = seat.trip
     if (!trip || trip.id !== action.tripId || (action.routeRevision ?? 0) !== tripRevision(trip)) return rejected('This route is no longer active.')
-    const rules = travelRules(trip.mode,match.town)
+    const rules = travelRules(trip.mode,match.town,false,trip.rideshareTip)
+    rules.factor = trip.factor ?? rules.factor
     if (action.type === 'reviewRedirect' || action.type === 'redirectTravel') {
       if (!locationById.has(action.destination)) return rejected('Choose a destination.')
       const destinationBlock = travelDestinationBlock(match.town,action.destination)
@@ -1327,7 +1507,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     })
   }
   if (action.type === 'buy') {
-    const item = availableRetailCatalog(catalog(seat.location),seat.location,match.seed,seat.id,match.week).find(entry => entry.id === action.item)
+    const item = matchCatalog(match,seat).find(entry => entry.id === action.item)
     if (!item || action.quoteVersion !== seat.version) return rejected('The purchase changed. Select the item again.')
     if (action.packSize !== undefined && (item.id !== 'market-staples' || !isGroceryPack(action.packSize))) return rejected('Choose an available grocery pack.')
     const count = action.quantity === undefined ? 1 : action.quantity
@@ -1394,11 +1574,11 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     }
     const item = productById(action.item)
     if (!item) return rejected('That item is unavailable.')
-    const result = useRetailGear(seat,item,{workingComputer:hasHomeComputer(seat)})
+    const result = useRetailGear(seat,itemForMatch(match,item),retailOptions(match,seat))
     return result.ok ? accepted(result.message,{exhausted:!seat.minutes}) : rejected(result.reason)
   }
   if (action.type === 'setTravelMode' || action.type === 'choosePhoneTravelMode' || action.type === 'rememberPhoneTravelMode' ||
-      action.type === 'hireChauffeur' || action.type === 'repairScooter') {
+      action.type === 'hireChauffeur' || action.type === 'repairScooter' || action.type === 'repairBike') {
     if (action.quoteVersion !== seat.version) return rejected('The transport offer changed. Review it again.')
     const result = runTransportAction(seat,action,match.week,transportOptions(match,seat))
     if (!result.ok) return rejected(result.reason)
@@ -1406,7 +1586,8 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
       if (action.type === 'hireChauffeur' ||
           ((action.type === 'setTravelMode' || action.type === 'choosePhoneTravelMode') && action.mode === 'chauffeur')) {
         recordChauffeurFee(seat,result.amount)
-      } else seat.ledger.fares += result.amount
+      } else if (balancedMatch(match)) recordPurchaseSpend(seat,result.amount,'shoppingPurchases')
+      else seat.ledger.fares += result.amount
     }
     return accepted(result.message,{amount:result.amount,exhausted:!seat.minutes})
   }
@@ -1474,14 +1655,14 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     if (action.quoteVersion !== seat.version) return rejected('The delivery or phone quote changed. Review it again.')
     const result = runDeliveryAction(seat,action,match.week,{...deliveryOptions(match,seat),random:() => chance(match,seat)})
     if (!result.ok) return rejected(result.reason)
-    recordDelivery(seat,result,action.type === 'phoneService')
+    recordDelivery(match,seat,result,action.type === 'phoneService')
     return accepted(result.message,{amount:result.amount,refund:result.refund,exhausted:!seat.minutes})
   }
   if (action.type === 'watchFilm' || action.type === 'medicalVisit' || action.type === 'casinoWager' || action.type === 'casinoBuffet') {
     if (action.quoteVersion !== seat.version) return rejected('The service quote changed. Review it again.')
     const priorHealth = seat.health
     const priorDamage = seat.lastingDamage ?? 0
-    const result = serviceResult(seat,action,match.seed,match.week,() => chance(match,seat),base=>marketPrice(base,match.town.events?.market))
+    const result = serviceResult(seat,action,match.seed,match.week,() => chance(match,seat),base=>marketPrice(base,match.town.events?.market),balancedMatch(match))
     if (!result.ok) return rejected(result.message)
     const {amount,minutes,payout,art,casinoValues,consultation,film} = result
     seat.cash += (payout ?? 0)-amount
@@ -1519,7 +1700,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     if (action.quoteVersion !== seat.version) return rejected('The housing quote changed. Review it again.')
     if (action.type === 'scheduleLease') {
       if (!isApartment(action.home)) return rejected('Select an apartment.')
-      const payment = scheduleLease(seat,match.week,action.home,base=>marketPrice(base,match.town.events?.market))
+      const payment = scheduleLease(seat,match.week,action.home,base=>marketPrice(base,match.town.events?.market),balancedMatch(match))
       if (!payment.ok) return rejected(payment.reason)
       seat.ledger.leasePaid = (seat.ledger.leasePaid ?? 0) + payment.amount
       const {home,moveWeek,dueWeek} = payment.move
@@ -1539,7 +1720,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     return accepted(`Paid ${money(payment.amount)} toward rent arrears. ${money(housingFor(seat,match.week).arrears)} remains.`,{amount:payment.amount})
   }
   if (action.type === 'work' || action.type === 'workForWeek') {
-    const job = jobs[seat.job]
+    const job = jobForMatch(match,jobs[seat.job])
     const allWeek = action.type === 'workForWeek'
     if (job.venue === 'bare') return clubAction(match,seat,{type:'workClub',allWeek})
     const blocked = ordinaryWorkBlock(match,seat)
@@ -1610,6 +1791,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
       if (blocked) return rejected(blocked)
     } else if (seat.location !== 'employment') return rejected('Choose a career plan from a job listing.')
     if (!isJob(action.job)) return rejected('Choose a listed job for your career plan.')
+    if (!hasEducationRequirements(jobs[action.job])) return rejected('This job has no education requirements.')
     seat.careerPlanJob = action.job
     return accepted(`Career plan saved for ${jobs[action.job].title}.`)
   }
@@ -1625,7 +1807,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
   if (action.type === 'garbage') {
     if (!hasGarbage(seat.location) || seat.minutes <= 0) return rejected('No time to search the garbage here.')
     const carry = spendActionTime(seat,HALF_HOUR,'due to last week’s search for food in the garbage')
-    const result = resolveGarbage(seat,()=>chance(match,seat))
+    const result = resolveGarbage(seat,()=>chance(match,seat),balancedMatch(match))
     if (result.found) eat(seat,{diet:0,happiness:0})
     const mealStatus = result.found ? ` Meals this week ${seat.ledger.meals.length}/${weeklyMealsRequired(seat.retail)}.` : ''
     return accepted(result.message+mealStatus+(carry ? ` ${duration(carry)} carries into next week.` : ''),{exhausted:!seat.minutes})
@@ -1659,7 +1841,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     settle(match,seat)
     return accepted('Week settled.',{settled:true})
   }
-  if (action.type === 'closeVenue') leaveCasino(seat,base=>marketPrice(base,match.town.events?.market))
+  if (action.type === 'closeVenue') leaveCasino(seat,base=>marketPrice(base,match.town.events?.market),balancedMatch(match))
   return action.type === 'closeVenue' ? accepted('Venue closed.') : rejected('Unknown action.')
 }
 
@@ -1682,7 +1864,12 @@ export function apply(state: Match, command: Command, now: number): {state:Match
   const seat = next.seats[id-1]
   const receipt = run(next,seat,command,now)
   if (!receipt.ok) return {state,receipt}
-  seat.version++
+  const prior = state.seats[id-1]
+  if (prior.phase === 'playing' && prior.minutes > 0 && seat.minutes === 0) seat.timeExhaustedWeek = week
+  if (command.type === 'acknowledgeWeek' || command.type === 'travel' || command.type === 'closeVenue') {
+    seat.weeklyNoticesClosed = true
+  }
+  if (command.type !== 'dismissWeeklyNotice') seat.version++
   next.receipts[recordId] = {key,receipt}
   return {state:next,receipt:{...receipt}}
 }

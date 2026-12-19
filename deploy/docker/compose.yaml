@@ -79,13 +79,13 @@ services:
       - ./tls/ca.crt:/run/fastlane/ca.crt:ro
     command: [tunnel]
 
-  lan: &audit_proxy
+  network: &audit_proxy
     build:
       context: .
       dockerfile: Tunnel.Dockerfile
-      target: lan
-    image: fastlanefamily-lan:local
-    container_name: fastlanefamily-lan
+      target: network
+    image: fastlanefamily-network:local
+    container_name: fastlanefamily-network
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -95,17 +95,17 @@ services:
       - /tmp:mode=0755,noexec,nosuid,nodev
     environment:
       XTABLES_LOCKFILE: /tmp/xtables.lock
-      FASTLANE_CERT_NAME: "${FASTLANE_LAN_IP:?Set FASTLANE_LAN_IP to the private LAN interface}"
+      FASTLANE_CERT_NAME: "${FASTLANE_NETWORK_IP:-${FASTLANE_LAN_IP:?Set FASTLANE_NETWORK_IP to the private network interface}}"
     sysctls:
       net.ipv6.conf.all.disable_ipv6: "1"
       net.ipv6.conf.default.disable_ipv6: "1"
     ports:
-      - "${FASTLANE_LAN_IP:?Set FASTLANE_LAN_IP to the private LAN interface}:${FASTLANE_LAN_PORT:-17442}:8443"
+      - "${FASTLANE_NETWORK_IP:-${FASTLANE_LAN_IP:?Set FASTLANE_NETWORK_IP to the private network interface}}:${FASTLANE_NETWORK_PORT:-${FASTLANE_LAN_PORT:-17442}}:8443"
     networks:
       game:
         ipv4_address: 172.30.252.4
         interface_name: eth1
-      lan_ingress:
+      network_ingress:
         interface_name: eth0
         gw_priority: 1
     volumes:
@@ -118,7 +118,7 @@ services:
       options:
         max-size: 5m
         max-file: "2"
-    command: [lan]
+    command: [network]
 
   origin_audit:
     <<: *audit_proxy
@@ -146,7 +146,7 @@ networks:
         - subnet: 172.30.252.0/28
   tunnel_egress:
     enable_ipv6: false
-  lan_ingress:
+  network_ingress:
     enable_ipv6: false
 
 volumes:

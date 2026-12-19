@@ -127,7 +127,7 @@ test('SQLite retains room scopes, pending travel and receipts across restart and
       return view.game.phase === 'active' ? view : null;
     });
     const quote = travelQuote(active.player, active.game.town, 'poutine', 'rideshare');
-    assert.equal(quote.fare, 1300);
+    assert.equal(quote.fare, 1430);
     const travel = { id: 'trip-restart', type: 'travel', seat: 1, week: 1, destination: 'poutine', mode: 'rideshare', quoteVersion: quote.version };
     const started = await one.request('/api/action', { command: travel });
     assert(started.receipt.ok);
@@ -176,14 +176,14 @@ test('SQLite retains room scopes, pending travel and receipts across restart and
       const view = await one.session();
       return view.player?.location === 'poutine' && !view.player.trip ? view : null;
     });
-    assert.equal(arrived.player.cash, 198700);
+    assert.equal(arrived.player.cash, active.player.cash - quote.fare);
     assert.equal(arrived.player.portrait, 'cali');
     assert.deepEqual((await host.session()).seats.map(({ portrait }) => portrait), ['cali', 'beanie', 'brad']);
-    assert.equal(arrived.player.ledger.fares, 1300);
+    assert.equal(arrived.player.ledger.fares, quote.fare);
     assert.equal(arrived.player.minutes, 3450);
     const travelReplay = await one.request('/api/action', { command: travel });
     assert.deepEqual(travelReplay.receipt, started.receipt);
-    assert.equal(travelReplay.snapshot.player.ledger.fares, 1300);
+    assert.equal(travelReplay.snapshot.player.ledger.fares, quote.fare);
     const secondArrived = await waitFor(async()=>{
       const view = await two.session();
       return view.player?.location === 'corner' && !view.player.trip ? view : null;
@@ -198,7 +198,8 @@ test('SQLite retains room scopes, pending travel and receipts across restart and
     const buy = { id: 'meal-once', type: 'buy', seat: 1, week: 1, item: 'garden-poutine', quoteVersion: arrived.player.version };
     const buyers = await Promise.all([one.request('/api/action', { command: buy }), one.request('/api/action', { command: buy })]);
     assert.deepEqual(buyers[0].receipt, buyers[1].receipt);
-    assert.equal(buyers[1].snapshot.player.cash, 196800);
+    assert.equal(buyers[1].receipt.amount, 3500);
+    assert.equal(buyers[1].snapshot.player.cash, arrived.player.cash - 3500);
     assert.equal(buyers[1].snapshot.player.ledger.meals.length, 1);
     assert.equal((await two.session()).player.cash, secondArrived.player.cash);
     assert.doesNotMatch(JSON.stringify(await host.session()), /"cash"|"minutes"|"receipt"|"recoverySecret"|"player"/);
@@ -348,8 +349,9 @@ test('SQLite retains room scopes, pending travel and receipts across restart and
       const view = await ownerRecovery.session();
       return view.game.week === 2 && view.player?.phase === 'playing' ? view : null;
     });
-    assert.equal(atHome.player.ledger.weekendSpending,5741);
-    assert.equal(atHome.player.cash, 196800-5741);
+    assert.equal(atHome.player.ledger.weekendSpending,2871);
+    const expectedAtHome = boughtFood.snapshot.player.cash - 2871;
+    assert.equal(atHome.player.cash, expectedAtHome);
     assert.equal(atHome.player.food.autoEat, false);
     assert.equal(atHome.player.food.stock[0].id, savedPack);
     assert.equal(atHome.player.food.coldUsed, 1);
@@ -364,19 +366,19 @@ test('SQLite retains room scopes, pending travel and receipts across restart and
     const oldQuote = replayed.snapshot.player.version;
     const rent = foodAction('rent-next', 'prepayRent', {quoteVersion: oldQuote}, 2);
     const paidRent = await ownerRecovery.request('/api/action', rent);
-    assert.equal(paidRent.receipt.amount, 112000);
-    assert.equal(paidRent.snapshot.player.cash, 84800-5741);
+    assert.equal(paidRent.receipt.amount, 96000);
+    assert.equal(paidRent.snapshot.player.cash, expectedAtHome - 96000);
     assert.equal(paidRent.snapshot.player.housing.dueWeek, 8);
     const staleRent = await ownerRecovery.request('/api/action', foodAction('stale-rent', 'prepayRent', {quoteVersion: oldQuote}, 2));
     assert.equal(staleRent.receipt.ok, false);
-    assert.equal(staleRent.snapshot.player.cash, 84800-5741);
+    assert.equal(staleRent.snapshot.player.cash, expectedAtHome - 96000);
     await stop();
     await start();
     sockets.push(await ownerRecovery.live());
     const rentAgain = await ownerRecovery.request('/api/action', rent);
     assert.deepEqual(rentAgain.receipt, paidRent.receipt);
     assert.equal(rentAgain.snapshot.player.housing.dueWeek, 8);
-    assert.equal(rentAgain.snapshot.player.cash, 84800-5741);
+    assert.equal(rentAgain.snapshot.player.cash, expectedAtHome - 96000);
 
     const organizer = client(url);
     const custom = client(url);

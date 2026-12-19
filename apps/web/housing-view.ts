@@ -1,6 +1,7 @@
 ﻿import {locationById,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {escape} from './ui-assets.ts'
-import {action,close,heading} from './ui-controls.ts'
+import {action,heading} from './ui-controls.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 
 type Player = NonNullable<ReturnType<typeof projectPlayer>>
 type Housing = Player['housing']
@@ -136,10 +137,8 @@ export function receiptMarkup(result:string) {
 export function housingNotices(player:Player) {
   const {notices} = player.housing
   if (!notices.length) return ''
-  return `<aside class="housing-notices private" aria-label="Housing notices">
-    <div role="status">${notices.map(({title,detail}) => `<h3>${escape(title)}</h3><p>${escape(detail)}</p>`).join('')}</div>
-    ${close('dismiss-housing-notice','Dismiss housing notice')}
-  </aside>`
+  return weeklyNotice('Housing notices','dismiss-housing-notice','Dismiss housing notice',
+    `<div role="status">${notices.map(({title,detail}) => `<h3>${escape(title)}</h3><p>${escape(detail)}</p>`).join('')}</div>`)
 }
 
 export function housingRecap(recap:NonNullable<Player['recap']>) {

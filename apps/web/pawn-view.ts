@@ -1,7 +1,8 @@
 ﻿import {money} from '../../packages/game-core/index.ts'
 import {type pawnProjection,type PawnAction} from '../../packages/game-core/pawn.ts'
 import {asset,escape} from './ui-assets.ts'
-import {action,close,heading} from './ui-controls.ts'
+import {action,heading} from './ui-controls.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 import './pawn-view.css'
 
 type Pawn = ReturnType<typeof pawnProjection> & {accessible:boolean}
@@ -112,14 +113,12 @@ export function pawnConfirmation(review:PawnReview,cancel:string) {
 
 export function pawnNotices(notices:string[]) {
   if (!notices.length) return ''
-  return `<aside class="housing-notices private" aria-label="Pawn Again notices"><div role="status">
-    <h3>Pawn Again notices</h3>${notices.map(message => `<p>${escape(message)}</p>`).join('')}</div>
-    ${close('dismiss-pawn-notice','Dismiss pawn notice')}</aside>`
+  return weeklyNotice('Pawn Again notices','dismiss-pawn-notice','Dismiss pawn notice',
+    `<div role="status">${notices.map(message => `<p>${escape(message)}</p>`).join('')}</div>`)
 }
 
 export function repairNotice(message:string|undefined) {
   if (!message) return ''
-  return `<aside class="housing-notices private" aria-label="Appliance repair notice"><div role="status">
-    <h3>Appliance repair notice</h3><p>${escape(message)}</p></div>
-    ${close('dismiss-repair-notice','Dismiss repair notice')}</aside>`
+  return weeklyNotice('Appliance repair notice','dismiss-repair-notice','Dismiss repair notice',
+    `<p role="status">${escape(message)}</p>`)
 }

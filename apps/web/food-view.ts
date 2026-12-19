@@ -3,7 +3,7 @@ import {productById} from '../../packages/game-core/inventory.ts'
 import {vitaminHealth} from '../../packages/game-core/retail.ts'
 import {parkHome,parkMugging} from '../../packages/game-core/housing.ts'
 import {asset,escape} from './ui-assets.ts'
-import {action,close,heading,venueScenery} from './ui-controls.ts'
+import {action,ambientVenueGreeting,close,heading,venueScenery} from './ui-controls.ts'
 import {housingNotices,housingPhone,housingStatus,prepayOffer,receiptMarkup,rentOffer,rentalTerms} from './housing-view.ts'
 import {bankNotices,bankSections,type BankDraft} from './bank-view.ts'
 import {pawnNotices} from './pawn-view.ts'
@@ -13,6 +13,7 @@ import {workActions} from './work-view.ts'
 import {relaxActions} from './relax-view.ts'
 import {weekendCard} from './weekend-view.ts'
 import {cbcNewsCard,chauffeurCard,employmentCard,healthCard,hoursLostCard,lotteryCard,rentDueCard} from './turn-notice-view.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 import {canStoreMeal,clothesLabel,costumeOptions,privateRetailNotice,retailGearDetails,retailGearLabel,retailImage} from './retail-view.ts'
 import {portraitImage,portraitName,workerPortraitImage} from './portrait-view.ts'
 import './belongings.css'
@@ -104,6 +105,7 @@ export function offerStorageDetails(item:Product & {healthAfterUse?:number},play
   const diet = item.diet*([1,.5,.25][player.ledger.meals.length] ?? 0)
   const coverage = meal ? `<p>Covers ${quantity} ${quantity === 1 ? 'week' : 'weeks'}</p>
     <p class="retail-item-effect">Meal Type: ${mealType}${showStatInfo ? ` · ${signed(diet)} Health at End Week` : ''}</p>
+    ${player.economyVersion === 2 && item.happiness ? `<p class="retail-item-effect">${signed(item.happiness)} Happiness if eaten first this week</p>` : ''}
     ${showStatInfo && mealType === 'Risky' ? '<p>Risky for a person.</p>' : ''}` : ''
   if (!storage) return coverage
   const cold = storage === 'cold'
@@ -119,30 +121,29 @@ function spoilageNotice(player:Player) {
   if (!spoiled.length) return ''
   const lost = spoiled.reduce((sum,entry)=>sum+entry.quantity,0)
   const detail = spoilage ? `<p>Cold storage after spoilage <strong>${spoilage.coldUsed}/${spoilage.coldCapacity}</strong>.</p>` : ''
-  return `<aside class="food-notice private" aria-label="Food spoiled">
+  return weeklyNotice('Food spoiled','dismiss-spoilage','Dismiss spoilage notice',`<div class="turn-notice-story">
     <img src="${roomImage('food-spoilage')}" alt="Spoiled food">
-    <div role="status"><h3>Food spoiled</h3><p>Spoiled food totaled ${meals(lost)}.</p>${detail}
-      <ul>${spoiled.map(({name,quantity}) => `<li>${escape(name)} · ${meals(quantity)}</li>`).join('')}</ul></div>
-    ${close('dismiss-spoilage','Dismiss spoilage notice')}
-  </aside>`
+    <div role="status"><p>Spoiled food totaled ${meals(lost)}.</p>${detail}
+      <ul class="turn-notice-lines">${spoiled.map(({name,quantity}) => `<li>${escape(name)} · ${meals(quantity)}</li>`).join('')}</ul></div>
+  </div>`)
 }
 
 function applianceRepairNotice(message:string|undefined) {
   if (!message) return ''
-  return `<aside class="turn-notice-card private" aria-label="Appliance repair notice">
-    <header><h3>Appliance repair notice</h3>${close('dismiss-repair-notice','Dismiss repair notice')}</header>
-    <div class="turn-notice-story" role="status">
+  return weeklyNotice('Appliance repair notice','dismiss-repair-notice','Dismiss repair notice',
+    `<div class="turn-notice-story" role="status">
       <img src="${roomImage('dented-daves-background')}" alt="Discount Dave’s Appliances">
       <p>${escape(message)}</p>
-    </div></aside>`
+    </div>`)
 }
 
-export function playerNotices(player:Player,dismissed:{
-  food:boolean;housing:boolean;bank:boolean;pawn:boolean;repair:boolean;delivery:boolean;retail:boolean;
-  weekend:boolean;cbc:boolean;health:boolean;rent:boolean;hours:boolean;employment:boolean;chauffeur:boolean;lottery:boolean;
-},reducedMotion:boolean,showComprehensiveInfo:boolean,weeklyWindow = false) {
-  const notice = (!dismissed.weekend && weekendCard(player.weekend))
-    || (!dismissed.cbc && cbcNewsCard(player,showComprehensiveInfo))
+export function playerNotices(player:Player,reducedMotion:boolean,showComprehensiveInfo:boolean,weeklyWindow = false,cbcFirst = false) {
+  if (player.weeklyNoticesClosed) return ''
+  const dismissed = player.dismissedWeeklyNotices ?? {}
+  const cbc = !dismissed.cbc && cbcNewsCard(player,showComprehensiveInfo)
+  const notice = (cbcFirst && cbc)
+    || (!dismissed.weekend && weekendCard(player.weekend))
+    || cbc
     || (!dismissed.health && healthCard(player))
     || (!dismissed.rent && rentDueCard(player))
     || (!dismissed.chauffeur && chauffeurCard(player))
@@ -277,7 +278,7 @@ export function onlinePaymentsView(player:Player,venue:string,payment:string,res
 }
 
 export function apartmentView(player:Player, venue:string, name:string, purchase:string, result:string, resultArt:string,
-  computerOpen = false, showActionTimes = true, options:HomeSceneOptions = {}) {
+  computerOpen = false, showActionTimes = true, options:HomeSceneOptions = {}, greeting?:string|null) {
   const room = rooms[venue]
   if (!room) return ''
   const resident = player.home === venue
@@ -331,12 +332,13 @@ export function apartmentView(player:Player, venue:string, name:string, purchase
         ${resident ? home : offer}
       </section>
       ${inspector}
+      ${ambientVenueGreeting(inspector ? null : greeting)}
     </div>
   </section>`
 }
 
 export function parkView(player:Player,venue:string,name:string,result:string,resultArt:string,showStats = true,showActionTimes = true,
-  options:HomeSceneOptions = {}) {
+  options:HomeSceneOptions = {}, greeting?:string|null) {
   const west = venue === parkHome
   const resident = west && player.home === venue
   const camp = west && (options.campOccupied ?? resident)
@@ -361,6 +363,7 @@ export function parkView(player:Player,venue:string,name:string,result:string,re
         ${resident ? action('belongings','My Belongings','class="primary"')+homeSupplies(player,true) : ''}
       </section>
       ${inspector}
+      ${ambientVenueGreeting(inspector ? null : greeting)}
     </div>
   </section>`
 }

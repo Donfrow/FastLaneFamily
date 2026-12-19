@@ -54,6 +54,16 @@ export function pendingRejoins(room, now = Date.now()) {
   }));
 }
 
+function turnBulletin(room, board) {
+  if (room.mode !== 'turn-cast' || !room.match || room.match.phase === 'over' || room.match.phase === 'continuation') return null;
+  const view = board ?? projectPublic(room.match);
+  const story = view.town.news ?? view.eventNews;
+  if (!story) return null;
+  const week = view.newsWeek ?? view.week;
+  const key = JSON.stringify([week, story.title]);
+  return key === room.acknowledgedBulletin ? null : { key, week, headline: story.title, info: story.info };
+}
+
 export function snapshot(room, session, now = Date.now()) {
   const match = room.match;
   const hidesPlayerTurns = room.mode === 'device-turns' && room.hidePlayerTurns;
@@ -72,8 +82,9 @@ export function snapshot(room, session, now = Date.now()) {
     revision: room.revision,
     serverTime: now,
     game,
+    ...(room.mode === 'turn-cast' ? { bulletin: turnBulletin(room, game) } : {}),
     ...(room.mode === 'device-turns' ? { hidePlayerTurns: room.hidePlayerTurns ?? false } : {}),
-    seats: room.seats.filter(seat => seat.presence !== 'removed').map(rosterEntry),
+    seats: room.seats.filter(seat => seat.presence !== 'removed' || match?.winners.includes(seat.id)).map(rosterEntry),
   };
   if (room.endedByHost) view.endedByHost = true;
   if (canManage(room, session)) {
@@ -82,6 +93,9 @@ export function snapshot(room, session, now = Date.now()) {
   if (session.role === 'player') {
     if (canManage(room, session)) view.manager = true;
     view.seat = session.seat;
+    if (match?.continuation?.includes(session.seat)) view.canContinue = true;
+    if (match?.seats[session.seat - 1]?.phase === 'retired') view.retired = true;
+    view.timeExhaustedWeek = match?.seats[session.seat - 1]?.timeExhaustedWeek;
     view.player = match && !hiddenTurn ? projectPlayer(match, session.seat) : null;
   }
   return view;
@@ -278,7 +292,7 @@ export function openRooms(path, { grace, briefing, changed }) {
     requireRoom(room.mode !== 'device-turns' || room.seats.length >= 2, 409, 'At least two players must join before starting device turns.');
     room.match = createMatch({ names: room.seats.map(({ name }) => name), portraits: room.seats.map(({ id, portrait }) => portrait ?? portraitForSeat(id)),
       mode: isPlayerManagedMode(room.mode) || room.mode === 'turn-cast' ? 'turn-based' : room.mode ?? 'simultaneous', seed: room.seed, advancedFood: room.advancedFood ?? false,
-      studyPercent: room.studyPercent, careerTime: room.careerTime, transportProfile:room.transportProfile,
+      studyPercent: room.studyPercent, careerTime: room.careerTime, transportProfile:room.transportProfile, economyVersion:2,
       startingCash:room.startingCash, home:room.home, openingProfile:room.openingProfile, initialScene:room.initialScene, cbcPenalty:room.cbcPenalty,
       targets:room.seats.map(seat=>seat.targets) });
     room.briefingUntil = now + briefing;
@@ -293,6 +307,9 @@ export function openRooms(path, { grace, briefing, changed }) {
   function action(room, command, now) {
     const previousWeek = room.match?.week;
     requireRoom(room.match, 409, 'The game has not started.');
+    if (turnBulletin(room) && !Object.hasOwn(room.match.receipts, `${command.seat}:${command.id}`)) {
+      return { ok: false, message: 'Select Continue on the event newspaper before playing.' };
+    }
     const outcome = apply(room.match, command, now);
     if (outcome.state !== room.match) {
       room.match = outcome.state;
@@ -300,6 +317,16 @@ export function openRooms(path, { grace, briefing, changed }) {
       save(room);
     }
     return outcome.receipt;
+  }
+
+  function acknowledgeBulletin(room, seat, key) {
+    const match = room.match;
+    requireRoom(room.mode === 'turn-cast' && match?.phase === 'active' && match.active === seat &&
+      match.seats[seat - 1]?.phase === 'playing', 403, 'The active player can continue from the newspaper.');
+    if (room.acknowledgedBulletin === key) return;
+    requireRoom(turnBulletin(room)?.key === key, 409, 'The event newspaper has changed.');
+    room.acknowledgedBulletin = key;
+    save(room);
   }
 
   function kick(room, id, week, now) {
@@ -322,9 +349,9 @@ export function openRooms(path, { grace, briefing, changed }) {
     if (room.endedByHost) return;
     requireRoom(room.match && room.match.phase !== 'over', 409, 'There is no game in progress.');
     room.match.phase = 'over';
-    room.match.winners = [];
+    delete room.match.continuation;
     for (const seat of room.match.seats) {
-      if (seat.phase !== 'removed') seat.phase = 'finished';
+      if (seat.phase !== 'removed' && seat.phase !== 'retired') seat.phase = 'finished';
       seat.trip = undefined;
       seat.startPending = undefined;
     }
@@ -381,6 +408,6 @@ export function openRooms(path, { grace, briefing, changed }) {
     if (dirty) save(room, false);
   }
   return { get, load, authorize, create, recoverHost, displayCredential, displaySnapshot, admission,
-    join, setPresence, rejoin, approve, recovery, cancelRecovery, start, action, kick, end, tick };
+    join, setPresence, rejoin, approve, recovery, cancelRecovery, start, action, acknowledgeBulletin, kick, end, tick };
 }
 

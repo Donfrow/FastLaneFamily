@@ -1,5 +1,8 @@
 import {phoneServiceBlock, type DeliveryOwner} from './delivery.ts'
 import {parkHome} from './housing.ts'
+import {money} from './currency.ts'
+import {balancedItemPrice} from './economy.ts'
+import {productById} from './inventory.ts'
 
 export const travelModes = {
   walk:{label:'Walk',factor:1},
@@ -9,6 +12,11 @@ export const travelModes = {
   chauffeur:{label:'Chauffeur',factor:0.40},
 } as const
 export type TravelMode = keyof typeof travelModes
+export type RideshareTip = 0|10
+export const defaultRideshareTip:RideshareTip = 10
+export const untippedPickupChance = 0.75
+export const rideshareWaitMinutes = 30
+export const isRideshareTip = (value:unknown):value is RideshareTip => value === 0 || value === 10
 export type TransportProfile = 'starter'|'wheels'|'career'
 export const isTransportProfile = (value:unknown):value is TransportProfile => value === 'starter' || value === 'wheels' || value === 'career'
 type PersonalMode = Exclude<TravelMode,'chauffeur'>
@@ -16,7 +24,8 @@ type PersonalMode = Exclude<TravelMode,'chauffeur'>
 const fallbackModes = ['rideshare','scooter','bike','walk'] as const
 const presidentJobs = new Set(['bank:president','techno:president','hospital:president','leaky:president'])
 const demoScooter = {id:'demo-scooter',name:'E-scooter',breakChance:0,injury:0}
-const chauffeurFee = 150000
+const chauffeurFee = (balanced = false) => balanced ? 35000 : 150000
+const chauffeurCostMessage = (price:number) => `You need ${money(price,{grouped:true})} to hire the chauffeur this week.`
 const scooterRepairPrice = 2500
 const scooterRepairMinutes = 120
 
@@ -52,6 +61,7 @@ type ModeOwner = Pick<TransportOwner,'transport'|'job'|'location'|'home'|'delive
 type TransportItem = {id:string;name:string;bikeUnits?:number;bikeBreakChance?:number;scooterBreakChance?:number;scooterInjury?:number}
 
 type TransportOptions = {
+  balanced?:boolean
   allowStarterRideshare?:boolean
   jobChauffeur?:boolean
   pendingScooter?:boolean
@@ -65,6 +75,7 @@ export type TransportAction =
   | {type:'rememberPhoneTravelMode';remember:boolean}
   | {type:'hireChauffeur';remember?:boolean}
   | {type:'repairScooter'}
+  | {type:'repairBike'}
 
 type Outcome = {message:string;amount?:number;minutes?:number;injury?:number;headline?:string}
 type Result = ({ok:true} & Outcome) | {ok:false;reason:string}
@@ -106,7 +117,9 @@ export function preferredTravelMode(state:TransportState|undefined):TravelMode {
 export function travelModeBlock(owner:ModeOwner, mode:TravelMode, week:number, options:TransportOptions = {}):string|undefined {
   if (!isTravelMode(mode)) return 'Travel mode unavailable.'
   const state = owner.transport
-  if (mode === 'bike' && !state?.demoBike && !state?.bike?.remaining) return 'Buy a bike at Wallymart or Bulkco.'
+  if (mode === 'bike' && !state?.demoBike && !state?.bike?.remaining) {
+    return state?.bike && options.balanced ? 'Repair your bike at home.' : 'Buy a bike at Wallymart or Bulkco.'
+  }
   if (mode === 'scooter') {
     const scooter = ownedTransportScooter(state)
     if (!scooter) return 'Buy an e-scooter at Wallymart, Discount Dave\u2019s, or Bulkco.'
@@ -119,17 +132,19 @@ export function travelModeBlock(owner:ModeOwner, mode:TravelMode, week:number, o
     return phoneServiceBlock(owner,{smart:true})
   }
   if (mode === 'chauffeur' && !chauffeurActive(owner,week,options)) {
-    if (owner.cash < chauffeurFee) return 'You need $1,500.00 to hire the chauffeur this week.'
+    const price = chauffeurFee(options.balanced)
+    if (owner.cash < price) return chauffeurCostMessage(price)
     return 'Hire a chauffeur in the Travel app.'
   }
 }
 
-export function travelModeRules(mode:TravelMode, price?:(baseCents:number)=>number) {
+export function travelModeRules(mode:TravelMode, price?:(baseCents:number)=>number,balanced = false,tip?:RideshareTip) {
   return {
-    factor:travelModes[mode].factor,
+    factor:balanced && mode === 'chauffeur' ? 0.35 : travelModes[mode].factor,
     fare:mode === 'rideshare' ? (distance:number) => {
       const cents = Math.round((4 + distance) * 100)
-      return price?.(cents) ?? cents
+      const fare = price?.(cents) ?? cents
+      return fare + Math.round(fare * (tip ?? 0) / 100)
     } : undefined,
   }
 }
@@ -151,21 +166,33 @@ export function currentTravelMode(owner:ModeOwner, week:number, options:Transpor
   return choices.find(mode => mode && !travelModeBlock(owner,mode,week,options)) ?? 'walk'
 }
 
-export function scooterRepairQuote(owner:ModeOwner) {
+function repairQuote(owner:ModeOwner, mode:'bike'|'scooter',options:TransportOptions) {
   const scooter = owner.transport?.scooter
-  let blocked:string|undefined
-  if (!scooter?.broken) blocked = 'Your e-scooter does not need repair.'
-  else if (owner.location !== owner.home) blocked = 'Repair your e-scooter at home.'
-  else if (owner.cash < scooterRepairPrice) blocked = 'You need $25.00 for the repair.'
-  else if (owner.minutes < scooterRepairMinutes) blocked = 'You need two hours left this week.'
-  return {itemId:scooter?.id,price:scooterRepairPrice,minutes:scooterRepairMinutes,blocked}
+  const bike = owner.transport?.bike
+  const vehicle = mode === 'bike' ? bike : scooter
+  const needsRepair = mode === 'bike' ? options.balanced && bike?.remaining === 0 : scooter?.broken
+  const name = mode === 'bike' ? 'bike' : 'e-scooter'
+  const item = vehicle && productById(vehicle.id)
+  const replacement = item && balancedItemPrice(item.id,item.price)
+  const price = options.balanced && replacement !== undefined
+    ? Math.round((options.price?.(replacement) ?? replacement)*0.15)
+    : scooterRepairPrice
+  const blocked = !needsRepair ? `Your ${name} does not need repair.`
+    : owner.location !== owner.home ? `Repair your ${name} at home.`
+    : owner.cash < price ? `You need ${money(price)} for the repair.`
+    : owner.minutes < scooterRepairMinutes ? 'You need two hours left this week.' : undefined
+  return {itemId:vehicle?.id,price,minutes:scooterRepairMinutes,blocked}
+}
+
+export function scooterRepairQuote(owner:ModeOwner,options:TransportOptions = {}) {
+  return repairQuote(owner,'scooter',options)
 }
 
 export function chauffeurQuote(owner:ModeOwner, week:number, options:TransportOptions = {}) {
   const complimentary = hasComplimentaryChauffeur(owner,options)
   const active = chauffeurActive(owner,week,options)
-  const price = active ? 0 : chauffeurFee
-  const blocked = owner.cash < price ? 'You need $1,500.00 to hire the chauffeur this week.' : undefined
+  const price = active ? 0 : chauffeurFee(options.balanced)
+  const blocked = owner.cash < price ? chauffeurCostMessage(price) : undefined
   return {complimentary,active,price,blocked}
 }
 
@@ -232,15 +259,17 @@ export function runTransportAction(owner:TransportOwner, action:TransportAction,
     state.rememberSelection = action.remember
     return {ok:true,message:'Travel preference updated.'}
   }
-  if (action.type === 'repairScooter') {
-    const quote = scooterRepairQuote(owner)
+  if (action.type === 'repairScooter' || action.type === 'repairBike') {
+    const bike = action.type === 'repairBike'
+    const quote = repairQuote(owner,bike ? 'bike' : 'scooter',options)
     if (quote.blocked) return {ok:false,reason:quote.blocked}
-    const scooter = owner.transport?.scooter
-    if (!scooter) return {ok:false,reason:'Your e-scooter is unavailable.'}
+    const vehicle = bike ? owner.transport?.bike : owner.transport?.scooter
+    if (!vehicle) return {ok:false,reason:'Your vehicle is unavailable.'}
     owner.cash -= quote.price
     owner.minutes -= quote.minutes
-    scooter.broken = false
-    return {ok:true,amount:quote.price,minutes:quote.minutes,message:'Repaired ' + scooter.name + '.'}
+    if ('remaining' in vehicle) vehicle.remaining = vehicle.units
+    else vehicle.broken = false
+    return {ok:true,amount:quote.price,minutes:quote.minutes,message:'Repaired ' + vehicle.name + '.'}
   }
   if (action.type !== 'setTravelMode' && action.type !== 'hireChauffeur') return {ok:false,reason:'Travel action unavailable.'}
   const mode = action.type === 'hireChauffeur' ? 'chauffeur' : action.mode
@@ -314,6 +343,8 @@ export function prepareTransportWeek(owner:TransportOwner, week:number, random:(
     bike.remaining--
     if (bike.remaining > 0) {
       results.push({message:'A bike broke. You switched to a spare.',headline:'Bike Trouble Reported'})
+    } else if (options.balanced) {
+      results.push({message:'Your last bike broke. Repair the bike set at home.',headline:'Bike Trouble Reported'})
     } else {
       const amount = Math.min(owner.cash,options.price?.(2500) ?? 2500)
       owner.cash -= amount
@@ -370,7 +401,7 @@ export function loseParkTransport(owner:TransportOwner, stolen:()=>boolean) {
         bike.remaining--
       }
     }
-    if (!bike.remaining) delete state.bike
+    if (available > 0 && !bike.remaining) delete state.bike
   }
   return losses
 }
@@ -384,10 +415,11 @@ export function transportProjection(owner:ModeOwner, week:number, options:Transp
   return {
     preferred,mode,rememberSelection:transport?.rememberSelection ?? true,fallback:preferred === 'chauffeur' && !chauffeur.active,
     modes:(Object.keys(travelModes) as TravelMode[]).map(mode => ({
-      mode,...travelModes[mode],blocked:travelModeBlock(owner,mode,week,options),
+      mode,label:travelModes[mode].label,factor:travelModeRules(mode,undefined,options.balanced).factor,
+      blocked:travelModeBlock(owner,mode,week,options),
     })),
     bike:transport?.bike ? {...transport.bike} : transport?.demoBike ? {id:'demo-bike',name:'Bike',remaining:1,units:1} : undefined,
-    scooter:scooter && {...scooter},repair:scooterRepairQuote(owner),
+    scooter:scooter && {...scooter},repair:scooterRepairQuote(owner,options),bikeRepair:repairQuote(owner,'bike',options),
     chauffeur:{...chauffeur,remember:transport?.chauffeurPreference === 'always',renewalWeek:transport?.paidChauffeurWeek},
   }
 }

@@ -1,4 +1,5 @@
 import type {Receipt} from '../../packages/game-core/index.ts'
+import {venuePurchaseLine} from './venue-quip.ts'
 
 export type ConsultationSpeaker = 'doctor' | 'dietician'
 
@@ -17,7 +18,10 @@ export function applicationFeedback(job:string, receipt:Receipt):VenueFeedback|u
 
 export function consultationFeedback(speaker:ConsultationSpeaker, receipt:Receipt):VenueFeedback|undefined {
   if (!receipt.ok || !receipt.consultation?.dialogue) return
-  return {kind:'consultation',speaker,lines:[receipt.consultation.dialogue]}
+  const lines = [receipt.consultation.dialogue]
+  const quip = venuePurchaseLine('hospital',speaker)
+  if (quip && (receipt.amount ?? 0) > 0) lines.push(quip)
+  return {kind:'consultation',speaker,lines}
 }
 
 export function preserveVenueFeedbackFocus(board:HTMLElement, feedback:VenueFeedback|undefined) {

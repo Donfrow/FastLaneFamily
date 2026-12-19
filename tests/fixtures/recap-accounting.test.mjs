@@ -127,7 +127,7 @@ test('savings and brokerage incident losses transfer to the affected owner’s p
   }
 })
 
-test('laundry cash and family aid enter the credited week without changing wages or duplicating cash', () => {
+test('laundry cash and recovery aid enter the credited week without changing wages or duplicating cash', () => {
   const laundry = exercise(weekOne({names:['Owner'],seed:32}))
   laundry.send({type:'endWeek'})
   assert.equal(laundry.state.town.news.title,'Cash Turns Up on Laundry Day')
@@ -141,17 +141,22 @@ test('laundry cash and family aid enter the credited week without changing wages
   assert.equal(laundry.state.seats[0].recap.laundryCash,800)
   assert.equal(laundry.state.seats[0].recap.wages,0)
 
-  const family = exercise(weekOne({names:['Owner'],startingCash:1000,openingProfile:'classic'}))
-  family.state.seats[0].retail.clothes = {}
-  family.state.seats[0].retail.clothesFreeWeek = 1
+  const recovery = createMatch({names:['Owner'],mode:'simultaneous',startingCash:1000,openingProfile:'classic'})
+  recovery.seats[0].retail.clothes = {}
+  const family = exercise(beginWeek(recovery))
   family.send({type:'endWeek'})
-  assert.equal(family.state.seats[0].recap.familyGift,undefined)
+  assert.equal(family.state.seats[0].recap.recoveryAid,undefined)
   family.startNextWeek()
-  assert.equal(family.player().ledger.familyGift,5000)
-  assert.equal(family.player().cash,6000-family.player().ledger.weekendSpending)
+  const award = family.player().ledger.recoveryAid
+  assert(award > 0)
+  assert.equal(family.player().cash,1000-family.player().ledger.weekendSpending+award)
+  assert.equal(family.player().ledger.wages,0)
+  assert.doesNotMatch(JSON.stringify(projectPublic(family.state)),/recoveryAid/)
   family.send({type:'acknowledgeWeek'})
   family.send({type:'endWeek'})
-  assert.equal(family.state.seats[0].recap.familyGift,5000)
+  assert.equal(family.state.seats[0].recap.recoveryAid,award)
+  assert.equal(family.state.seats[0].recap.wages,0)
   family.startNextWeek()
-  assert.equal(family.player().ledger.familyGift,undefined)
+  assert.equal(family.player().ledger.recoveryAid,undefined)
+  assert.equal(family.player().recap.recoveryAid,award)
 })

@@ -73,7 +73,7 @@ export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
   if (!timeBar) return
   return (now:number) => {
     const progress = tripProgress(trip,now)
-    const travel = progress.finished ? trip.minutes : travelMinutes(progress.totalDistance,travelModes[trip.mode].factor)
+    const travel = progress.finished ? trip.minutes : travelMinutes(progress.totalDistance,trip.factor ?? travelModes[trip.mode].factor)
     const remaining = Math.max(0,player.minutes-travel)
     const elapsed = elapsedMapTime(remaining)
     if (timeBar.value === elapsed) return

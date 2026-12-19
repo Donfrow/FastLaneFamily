@@ -394,11 +394,14 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
     await jobs.locator('select[name="hiring-venue"]').selectOption({ label: 'Box Factory' });
     await btn(jobs, role).click();
     await see(jobs, 'Hiring: Open');
+    assert.equal(await btn(jobs,'Plan at Bovine University').count(),0);
+    const planJob = 'box-factory:plant-manager';
+    await jobs.locator(`[data-hiring-job="${planJob}"]`).click();
     const deskPlan = actionReply(owner,'careerPlan');
     await btn(jobs,'Plan at Bovine University').click();
     const planned = await deskPlan;
     assert.equal(planned.request().postDataJSON().command.channel,'computer');
-    assert.equal((await planned.json()).snapshot.player.career.planTarget.id,job);
+    assert.equal((await planned.json()).snapshot.player.career.planTarget.id,planJob);
     await btn(jobs,'Go to Bovine University').click();
     const universityTravel = dialog(owner,'Travel review');
     await universityTravel.getByRole('heading',{name:'Travel to Bovine University',exact:true}).waitFor();
@@ -407,6 +410,7 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
     assert.equal(await jobs.locator('select[name="hiring-venue"]').inputValue(),'box-factory');
     assert(await btn(jobs,'Go to Bovine University').isVisible());
     assert.deepEqual(await stats(owner),{cash:before.cash,minutes:before.minutes});
+    await btn(jobs, role).click();
     await btn(jobs, 'Apply online').click();
     const reviewApplication = dialog(owner, 'Review online application');
     await see(reviewApplication, 'Application fee $0.00 · Time 30m');

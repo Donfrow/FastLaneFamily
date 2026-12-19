@@ -1,6 +1,6 @@
 # Architecture
 
-FastLaneFamily is the working name for V2. Local play runs one deterministic rules engine in the browser for one to six human seats on a shared device. Simultaneous play runs that engine on a LAN server and uses one dedicated host device plus one controller device per player. Three players use four devices. The host device drives the TV and occupies no player seat.
+FastLaneFamily is the working name for V2. Local play runs one deterministic rules engine in the browser for one to six human seats on a shared device. Simultaneous play runs that engine on a network server and uses one dedicated host device plus one controller device per player. Three players use four devices. The host device drives the TV and occupies no player seat.
 
 ## Runtime and package boundaries
 
@@ -15,7 +15,7 @@ Validate the stack with the first two-week browser slice. Give the host role onl
 
 ## Two-browser turn-based play
 
-Turn-based LAN rooms use the same room writer, credential and recovery flows, and shared rules. The creator holds Seat 1 and the room management capability, and the second browser claims Seat 2 by code. Both seats must exist before starting. A dedicated host browser is unnecessary for this mode.
+Turn-based network rooms use the same room writer, credential and recovery flows, and shared rules. The creator holds Seat 1 and the room management capability, and the second browser claims Seat 2 by code. Both seats must exist before starting. A dedicated host browser is unnecessary for this mode.
 
 One server-authorized seat can act at a time. The first seat activates after the public briefing. Settlement activates the next seat immediately, without a shared-device Ready screen. The town advances after both seats finish. A waiting browser sees the public map and turn owner, and game commands from that seat are rejected. The original active-seat order and committed receipts survive reconnect and restart. A disconnected active seat holds its turn until it is recovered or the creator removes it.
 
@@ -24,7 +24,7 @@ One server-authorized seat can act at a time. The first seat activates after the
 1. The host starts the game from the lobby and locks the roster. The server prepares the town once, including shared quotes, roads, vacancies, and public stories. The TV shows the briefing and protests on the city map. A brief shared briefing phase also works for quiet weeks. Player devices show the current phase.
 2. The server applies private weekly starts once in stable seat order and opens the same week for all seats. Personal notices are visible on each controller. Each player travels, shops, works, or studies on their own device using their own in-game hours. The server stays authoritative even if the TV disconnects or a controller is backgrounded.
 3. End Week settles that seat once and locks further actions for the week. Keep final-hour venue behavior and applicable zero-time actions until the exit or End Week path settles the seat. The TV shows who is playing, finished, or disconnected. Finished players can read their own recap while waiting.
-4. When every remaining seat has settled, compare each remaining seat’s settled state using the same completed-week market snapshot. Freeze results or prepare the next week. The proposed simultaneous rule awards a joint win to all remaining seats meeting their targets in that week, regardless of when their End Week arrived. Local play keeps its first-settled winner rule.
+4. When every remaining seat has settled, compare each remaining seat’s settled state using the same completed-week market snapshot. Simultaneous play records a joint win for everyone who meets their targets in that week. Sequential play records the winner at the end of their turn. After each victory the match pauses for the remaining players to choose whether to continue. Those who continue resume from the current turn order or move into the next week if everyone already settled.
 
 Presence and game phase are independent. An unfinished disconnected seat holds the next week while others continue the current week. A seat that already settled counts toward rollover even if disconnected. The host can wait for recovery or remove the seat and continue with the remaining players.
 
@@ -32,7 +32,7 @@ Presence and game phase are independent. An unfinished disconnected seat holds t
 
 - The host's map includes a roster with each player's name, seat number, connection and week status. A **Kick player** confirmation names the selected player and stays within the city map. The host can remove any seat in an ongoing game, including a connected, disconnected, or already finished player. The TV and remaining controllers receive the updated roster. The removed controller clears its private view and shows a short explanation.
 - The server commits removal through the same room writer as moves, recovery and settlement. Bind the confirmation to the selected seat and displayed week. If the week has advanced or the match has ended, reject the stale confirmation and refresh the host view. A committed kick revokes the seat credential, lease and subscriptions, invalidates pending recovery requests, stops outstanding trip and action timers, and removes the pawn. Actions already committed stay in game history. Pending actions and quotes are canceled. Retain shared changes already committed that week and apply the normal vacancy and availability rules at the next weekly preparation. A removed seat cannot be reclaimed with the room code.
-- Recheck the week once after removal. Continue the current week if any remaining player is still playing. If all remaining players have finished, evaluate victory or advance immediately. Exclude the removed seat from victory and future weeks. If no seats remain, close the room without a winner.
+- Recheck the week once after removal. During a continuation pause, remove that seat’s pending choice. Otherwise continue the current week if any remaining player is still playing. If all remaining players have finished, evaluate victory or advance immediately. Exclude the removed seat from future play and keep any recorded wins.
 
 Keep town draws independent of private seat draws so command arrival order does not select another player's random result. The first valid server commit claims a shared vacancy or Pawn Again listing. This favors faster connections when otherwise eligible players compete. Both valid job applicants spend the quoted time when they contest a vacancy, and only the successful buyer of a shared listing pays its price. Use entity versions on confirmations. Give actions a unique command ID, week and seat context, and relevant quote or entity versions. A retry returns the original receipt. Reject other stale requests without applying a new rule effect.
 
@@ -75,11 +75,11 @@ Support both orientations without locking the screen. Choose the layout using av
 
 On rotation keep the current district, selected venue and item, open panels, scroll position where possible, and pending confirmations. Reflow existing controls without advancing a trip, resubmitting a command, or dismissing a confirmation. Preserve an obvious close X and exposed destination links. Support tap to select, explicit travel confirmations and zoom or recenter controls so pinch, hover, and physical keys are optional. Use generous touch targets, a visible focus order, reduced motion, and legible VGA text. Preserve receipt placement and action order, separate portrait layers and the phone return path. Verify Dollarish and a second themed shop against [the V1 shop interface requirements](../../FewstersInTheFastLane/SHOP-INTERFACE.md).
 
-## Docker and LAN
+## Docker and network
 
-Create a new Docker container with the exact name `FastLaneFamily`. Give it its own Compose project `fastlanefamily`, app service, network, and named data volume. Compose uses lowercase project names and supports the requested capitalization on the container. Choose an available LAN port. Before initial deployment, check for collisions on the exact container name, Compose project labels, network and volume names. Report conflicts without adopting or modifying existing resources. [Docker Compose project names](https://docs.docker.com/compose/how-tos/project-name/) · [Docker Compose container names](https://docs.docker.com/reference/compose-file/services/#container_name)
+Create a new Docker container with the exact name `FastLaneFamily`. Give it its own Compose project `fastlanefamily`, app service, network, and named data volume. Compose uses lowercase project names and supports the requested capitalization on the container. Choose an available network port. Before initial deployment, check for collisions on the exact container name, Compose project labels, network and volume names. Report conflicts without adopting or modifying existing resources. [Docker Compose project names](https://docs.docker.com/compose/how-tos/project-name/) · [Docker Compose container names](https://docs.docker.com/reference/compose-file/services/#container_name)
 
-Publish one app port on the intended LAN interface and scope the Windows firewall rule to the private network. Give controllers the Docker machine's LAN address and the room code, optionally with a QR link. The machine running Docker can also drive the host display. Keep the launch on the LAN without router port forwarding. Use HTTPS and WSS with a certificate trusted by participating devices for play. Test the published address from the host browser and separate controllers. Document certificate setup and Wi-Fi client isolation in the deployment handoff. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+Publish one app port on the intended network interface and scope the Windows firewall rule to the private network. Give controllers the Docker machine's network address and the room code, optionally with a QR link. The machine running Docker can also drive the host display. Keep the launch on the local network without router port forwarding. Use HTTPS and WSS with a certificate trusted by participating devices for play. Test the published address from the host browser and separate controllers. Document certificate setup and Wi-Fi client isolation in the deployment handoff. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 
 ## Ownership
 
@@ -98,7 +98,7 @@ Accessories and equipped items use stable physical copy IDs where condition or o
 | Seat | Auto Eat, recurring order and category tips, current and saved Phone Travel choices, and better-job alerts |
 | Match | Education study-time scale, Advanced food mode, and locked New Game targets and cash |
 | Device presentation | Reduced motion, sound, greeting duration, action/stat detail visibility, camera defaults, and optional destination confirmation |
-| Controller tab | Bovine's last tab and education tree, keyed by the current seat and LAN room |
+| Controller tab | Bovine's last tab and education tree, keyed by the current seat and network room |
 | Debug | Read-only rule inputs for the active seat, behind the existing debug toggle and the same Ready gate |
 
 ## Turn and interaction contracts

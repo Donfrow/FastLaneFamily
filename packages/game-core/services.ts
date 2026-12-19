@@ -12,6 +12,7 @@ export type ServiceAction =
 
 export const buffetMeal = {diet:4,happiness:2}
 const compTarget = 20000
+const balancedCompTarget = 65000
 const wagerMinutes = 120
 const buffetMinutes = 60
 const symbols = ['seven','cherry','bell','bar']
@@ -40,29 +41,32 @@ function compAvailable(casino:CasinoLedger|undefined,target:number) {
   return !!casino && !casino.compUsed && casino.staked >= target
 }
 
-export function leaveCasino(player:ServicePlayer,priceFor = (base:number)=>base) {
+export function leaveCasino(player:ServicePlayer,priceFor = (base:number)=>base,balanced = false) {
   const casino = player.ledger.casino
-  if (player.location === 'casino' && casino && compAvailable(casino,priceFor(compTarget))) casino.compUsed = true
+  if (player.location === 'casino' && casino && compAvailable(casino,priceFor(balanced ? balancedCompTarget : compTarget))) casino.compUsed = true
 }
 
-export function servicesProjection(player:ServicePlayer,seed:number,week:number,priceFor = (base:number)=>base) {
+export function servicesProjection(player:ServicePlayer,seed:number,week:number,priceFor = (base:number)=>base,balanced = false) {
   const {id,location,happiness} = player
   const doctorMinutes = (2+Math.floor(serviceRoll(seed,week,id,1)*7))*30
   const casino = player.ledger.casino
-  const goal = priceFor(compTarget)
-  const buffetPrice = compAvailable(casino,goal) ? 0 : 2000
+  const goal = priceFor(balanced ? balancedCompTarget : compTarget)
+  const buffetPrice = compAvailable(casino,goal) ? 0 : balanced ? priceFor(3800) : 2000
+  const doctorPrice = balanced ? 5500 : 4000
+  const dieticianPrice = balanced ? 2500 : 2000
+  const minimumWager = balanced ? 100 : 1
   return {
     films:location === 'cinema' ? lineup(seed,week).map(film => {
-      const price = priceFor(film.price)
+      const price = priceFor(balanced ? 1800 : film.price)
       return {...film,price,happiness:Math.min(film.rating-1,100-happiness),blocked:block(player,price)}
     }) : [],
     medical:location === 'hospital' ? {
-      doctor:{price:4000,minutes:doctorMinutes,blocked:block(player,4000)},
-      dietician:{price:2000,minutes:120,blocked:block(player,2000)},
+      doctor:{price:doctorPrice,minutes:doctorMinutes,blocked:block(player,doctorPrice)},
+      dietician:{price:dieticianPrice,minutes:120,blocked:block(player,dieticianPrice)},
     } : null,
     casino:location === 'casino' ? {
       staked:casino?.staked ?? 0, net:casino?.net ?? 0, compUsed:casino?.compUsed ?? false,
-      compTarget:goal,wagerMinutes,wagerBlocked:player.minutes < wagerMinutes ? 'You need 2h for a wager.' : block(player,1),
+      compTarget:goal,wagerMinutes,minimumWager,wagerBlocked:player.minutes < wagerMinutes ? 'You need 2h for a wager.' : block(player,minimumWager),
       buffet:{price:buffetPrice,minutes:Math.min(buffetMinutes,player.minutes),
         blocked:player.cash < buffetPrice ? `Needs ${money(buffetPrice)}.` : undefined},
     } : null,
@@ -77,8 +81,8 @@ type Result = {ok:false;message:string} | {
 }
 
 export function serviceResult(player:ServicePlayer, action:ServiceAction, seed:number, week:number, random:()=>number,
-  priceFor?: (base:number)=>number):Result {
-  const view = servicesProjection(player,seed,week,priceFor)
+  priceFor?: (base:number)=>number,balanced = false):Result {
+  const view = servicesProjection(player,seed,week,priceFor,balanced)
   if (action.type === 'watchFilm') {
     const film = view.films.find(film => film.poster === action.poster)
     if (!film) return {ok:false,message:'Choose a film on the Cinemeh lineup.'}
@@ -115,13 +119,14 @@ export function serviceResult(player:ServicePlayer, action:ServiceAction, seed:n
   if (action.type === 'casinoBuffet') {
     const {price,minutes,blocked} = view.casino.buffet
     if (blocked) return {ok:false,message:blocked}
+    if (balanced && !price && player.ledger.casino) player.ledger.casino.compUsed = true
     const message = price ? `Paid ${money(price)} for the buffet. It counts as your weekly meal.`
       : 'The casino covered your buffet. It counts as your weekly meal.'
     return {ok:true,amount:price,minutes,art:'buffet',message}
   }
   const stake = action.amount
-  if (!Number.isSafeInteger(stake) || stake < 1 || stake > Math.floor(Number.MAX_SAFE_INTEGER/47)) {
-    return {ok:false,message:'Enter a valid wager of at least $0.01.'}
+  if (!Number.isSafeInteger(stake) || stake < view.casino.minimumWager || stake > Math.floor(Number.MAX_SAFE_INTEGER/47)) {
+    return {ok:false,message:`Enter a valid wager of at least ${money(view.casino.minimumWager)}.`}
   }
   const blocked = view.casino.wagerBlocked ?? block(player,stake)
   if (blocked) return {ok:false,message:blocked}

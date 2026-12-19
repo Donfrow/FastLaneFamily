@@ -1,5 +1,7 @@
 import careerData from './career-data.json' with {type:'json'}
 import type {WorkEntry} from './career.ts'
+import {money} from './currency.ts'
+import {balancedHourly} from './economy.ts'
 import {hasRetailWorkAttire, selectedCostume, type RetailState} from './retail.ts'
 
 type Role = {
@@ -58,7 +60,7 @@ export type ClubOwner = {
   club?:ClubState
 }
 
-type ClubOptions = {venueBlock?:string}
+type ClubOptions = {venueBlock?:string;balanced?:boolean;hourly?:number}
 
 export type ClubAction =
   | {type:'payClubCover'}
@@ -78,8 +80,11 @@ function stateFor(owner:ClubOwner) {
   return owner.club ??= initialClub()
 }
 
-export function clubJob(id:string|undefined) {
-  return id && jobsById.get(id) || undefined
+export function clubJob(id:string|undefined, balanced = false) {
+  const job = id ? jobsById.get(id) : undefined
+  if (!job || !balanced) return job
+  const hourly = balancedHourly(job.tier,job.hourly)
+  return {...job,hourly,role:{...job.role,hourly}}
 }
 
 function requirements(job:ClubJob) {
@@ -106,8 +111,8 @@ function experienceHours(history:readonly WorkEntry[], direct:ReadonlySet<string
   return credited/60
 }
 
-export function clubHiringQuote(owner:ClubOwner, jobId:string, week:number) {
-  const job = clubJob(jobId)
+export function clubHiringQuote(owner:ClubOwner, jobId:string, week:number, balanced = false) {
+  const job = clubJob(jobId,balanced)
   if (!job) return
   const {role} = job
   const requirement = requirements(job)
@@ -164,23 +169,25 @@ function canUseClub(owner:ClubOwner, options:ClubOptions) {
 }
 
 function coverQuote(owner:ClubOwner, week:number, options:ClubOptions) {
+  const price = options.balanced ? 1000 : coverPrice
   const paid = owner.club?.coverWeek === week
   const blocked = canUseClub(owner,options) || (paid ? 'Cover is paid for this visit.'
     : owner.minutes <= 0 ? 'No time left to use the cover this week.'
-    : owner.cash < coverPrice ? 'You need $5.00 in cash for cover.' : undefined)
-  return {paid,price:coverPrice,blocked}
+    : owner.cash < price ? 'You need '+money(price)+' in cash for cover.' : undefined)
+  return {paid,price,blocked}
 }
 
 function relaxQuote(owner:ClubOwner, week:number, options:ClubOptions) {
+  const price = options.balanced ? 1800 : relaxPrice
   const minutes = Math.min(shiftMinutes,owner.minutes)
   const blocked = canUseClub(owner,options) || (minutes <= 0 ? 'No time left to relax this week.'
-    : owner.club?.coverWeek !== week ? 'Pay the $5.00 cover before relaxing.'
-    : owner.cash < relaxPrice ? 'You need $10.00 in cash to relax.' : undefined)
-  return {price:relaxPrice,minutes,happiness:recoverHappiness * minutes/shiftMinutes,blocked}
+    : owner.club?.coverWeek !== week ? 'Pay the '+money(options.balanced ? 1000 : coverPrice)+' cover before relaxing.'
+    : owner.cash < price ? 'You need '+money(price)+' in cash to relax.' : undefined)
+  return {price,minutes,happiness:recoverHappiness * minutes/shiftMinutes,blocked}
 }
 
 function workQuote(owner:ClubOwner, options:ClubOptions) {
-  const job = clubJob(owner.job)
+  const job = clubJob(owner.job,options.balanced)
   const minutes = Math.min(shiftMinutes,owner.minutes)
   const blocked = canUseClub(owner,options) || (!job ? 'You need a job here to work a shift.'
     : minutes <= 0 ? 'No time left this week.'
@@ -193,7 +200,7 @@ function workQuote(owner:ClubOwner, options:ClubOptions) {
 export function clubProjection(owner:ClubOwner, week:number, options:ClubOptions = {}) {
   return {
     cover:coverQuote(owner,week,options),relax:relaxQuote(owner,week,options),work:workQuote(owner,options),
-    roles:owner.location === clubVenue ? clubJobs.map(job => clubHiringQuote(owner,job.id,week)!) : [],
+    roles:owner.location === clubVenue ? clubJobs.map(job => clubHiringQuote(owner,job.id,week,options.balanced)!) : [],
     stats:owner.club?.ledger?.week === week ? {...owner.club.ledger,work:{...owner.club.ledger.work},
       dismissals:[...owner.club.ledger.dismissals]} : undefined,
   }
@@ -205,7 +212,7 @@ function ledgerFor(owner:ClubOwner, week:number) {
   return state.ledger = {week,work:{},tips:0,dismissals:[]}
 }
 
-function earnShift(owner:ClubOwner, job:ClubJob, week:number, minutes:number, random:()=>number):Shift {
+function earnShift(owner:ClubOwner, job:ClubJob, week:number, minutes:number, random:()=>number,hourly = job.hourly):Shift {
   const {role} = job
   const ledger = ledgerFor(owner,week)
   const previous = ledger.work[job.id] ?? 0
@@ -216,7 +223,7 @@ function earnShift(owner:ClubOwner, job:ClubJob, week:number, minutes:number, ra
   const tips = Math.round(tipDollars * portion * 100)
   const dismissalChance = clubDismissalChance(owner.health,job.id,minutes)
   const previousTicks = previous/halfHour
-  const base = Math.round(role.hourly * (previousTicks+ticks)/2) - Math.round(role.hourly * previousTicks/2)
+  const base = Math.round(hourly * (previousTicks+ticks)/2) - Math.round(hourly * previousTicks/2)
   const wages = base + tips
   owner.cash += wages
   owner.minutes -= minutes
@@ -262,7 +269,7 @@ export function runClubAction(owner:ClubOwner, action:ClubAction, week:number, r
   const title = quote.job.title
   const worked:Shift[] = []
   do {
-    const shift = earnShift(owner,quote.job,week,quote.minutes,random)
+    const shift = earnShift(owner,quote.job,week,quote.minutes,random,options.hourly)
     worked.push(shift)
     if (!action.allWeek || shift.dismissed) break
     quote = workQuote(owner,options)

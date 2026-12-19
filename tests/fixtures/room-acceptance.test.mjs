@@ -176,6 +176,34 @@ test('reversing simultaneous End Week order preserves joint winners and public p
   }
 });
 
+test('only non-winners can choose and simultaneous play resumes next week with those who opted in', () => {
+  const {rooms,room} = roomFixture(4,{money:1,comfort:1,education:1,career:1});
+  room.match.seats[0].education.levels['course-programming'] = 1;
+  room.match.seats[1].education.levels['course-programming'] = 1;
+  for (const seat of room.match.seats) {
+    assert(rooms.action(room,{type:'endWeek',id:'finish',seat:seat.id,week:1},510).settled);
+  }
+  const saved = rooms.get(room.code,511);
+  assert.equal(saved.match.phase,'continuation');
+  assert.deepEqual(saved.match.winners,[1,2]);
+  assert.equal(snapshot(saved,{role:'player',seat:1}).canContinue,undefined);
+  assert.equal(snapshot(saved,{role:'player',seat:4}).canContinue,true);
+  assert.equal(snapshot(saved,{role:'display'}).canContinue,undefined);
+  const keep = {type:'chooseContinuation',enabled:true,victory:2,id:'keep',seat:4,week:1};
+  assert(rooms.action(saved,keep,520).ok);
+  assert.equal(saved.match.phase,'continuation');
+  assert.equal(snapshot(saved,{role:'player',seat:4}).canContinue,undefined);
+  assert(rooms.action(saved,{...keep,id:'stop',enabled:false,seat:3},521).ok);
+  assert(rooms.action(saved,keep,522).ok);
+  assert.equal(saved.match.phase,'briefing');
+  assert.equal(saved.match.week,2);
+  rooms.tick(821);
+  const resumed = rooms.get(saved.code,821);
+  assert.equal(resumed.match.phase,'active');
+  assert.deepEqual(resumed.match.seats.map(seat=>seat.phase),['retired','retired','retired','playing']);
+  assert.deepEqual(resumed.match.winners,[1,2]);
+});
+
 test('a removal beats a pending trip and recovery without settling twice', () => {
   const {rooms,room} = roomFixture();
   const route = quoteTravel(room.match,1,'poutine','rideshare');
@@ -298,8 +326,8 @@ test('a settled offline seat receives its own next-week state once without block
   assert.equal(started.recap.week,1);
   assert.equal(started.recap.purchases,10000);
   assert.equal(started.ledger.prizes,5000);
-  assert.equal(started.ledger.weekendSpending,5741);
-  assert.equal(started.cash,opening.cash-purchase.amount+5000-5741);
+  assert.equal(started.ledger.weekendSpending,2871);
+  assert.equal(started.cash,opening.cash-purchase.amount+5000-2871);
   assert.equal(projectPlayer(current.match,2).recap.purchases,0);
   assert.equal(projectPlayer(current.match,3).recap.purchases,0);
   const explicit = rooms.rejoin(current,1,tokens[0],1370);

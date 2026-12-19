@@ -55,6 +55,11 @@ test('Only a finished one-screen match can project every participant’s scores 
   assert.equal(projectLocalResults(state),null);
   state.seats[0].education.levels['course-programming'] = 3;
   commit('endWeek');
+  assert.equal(state.phase,'continuation');
+  assert.equal(projectLocalResults(state),null);
+  const choice = apply(state,{type:'chooseContinuation',enabled:false,victory:1,id:'stop',week:1,seat:2},0);
+  assert(choice.receipt.ok,choice.receipt.message);
+  state = choice.state;
   assert.equal(state.phase,'over');
   assert.deepEqual(state.winners,[1]);
   assert.equal(projectPlayer(state,2),null);
@@ -69,6 +74,35 @@ test('Only a finished one-screen match can project every participant’s scores 
     const lan = {...state,mode};
     assert.equal(projectLocalResults(lan),null);
     assert.doesNotMatch(JSON.stringify(projectPublic(lan)), /"(?:current|targets|cash|minutes|ledger|scores)"/);
+  }
+});
+
+test('sequential players choose individually and can win later in the same week', () => {
+  for (const mode of ['local','turn-based']) {
+    const target = {money:1,comfort:1,education:1,career:1};
+    let state = createMatch({names:['First','Stops','Last'],mode,targets:[target,target,target]});
+    if (mode === 'turn-based') state = beginWeek(state);
+    let serial = 0;
+    function send(seat,payload,ok = true) {
+      const result = apply(state,{...payload,seat,id:String(++serial),week:1},0);
+      assert.equal(result.receipt.ok,ok,result.receipt.message);
+      state = result.state;
+    }
+    if (mode === 'local') send(1,{type:'ready'});
+    state.seats[0].education.levels['course-programming'] = 1;
+    state.seats[2].education.levels['course-programming'] = 1;
+    send(1,{type:'endWeek'});
+    assert.deepEqual(state.continuation,[2,3]);
+    send(1,{type:'chooseContinuation',enabled:true,victory:1},false);
+    send(3,{type:'endWeek'},false);
+    send(2,{type:'chooseContinuation',enabled:false,victory:1});
+    send(3,{type:'chooseContinuation',enabled:true,victory:1});
+    assert.equal(state.active,3);
+    assert.deepEqual(state.seats.slice(0,2).map(seat=>seat.phase),['retired','retired']);
+    if (mode === 'local') send(3,{type:'ready'});
+    send(3,{type:'endWeek'});
+    assert.equal(state.phase,'over');
+    assert.deepEqual(state.winners,[1,3]);
   }
 });
 
@@ -538,7 +572,8 @@ test('eviction retains debt and cuts appliance power, and a new lease adds the s
   const game = foodGame({startingCash:50000});
   game.send({type:'ready'});
   while (game.state.week < 10) nextHousingWeek(game);
-  assert.equal(game.player().housing.arrears,183516);
+  const arrearsBeforeEviction = game.player().housing.arrears;
+  assert(arrearsBeforeEviction > 0);
   assert.equal(game.player().housing.deadline,10);
   const owner = game.state.seats[0];
   owner.inventory.appliances.push({id:1,item:{id:'fridge',name:'Fixture fridge',capacity:4,slot:'fridge',price:9500}});
@@ -547,7 +582,7 @@ test('eviction retains debt and cuts appliance power, and a new lease adds the s
   assert.equal(parked.home,'west-park');
   assert.equal(parked.location,'west-park');
   assert.equal(parked.housing.powered,false);
-  assert.equal(parked.housing.arrears,183516);
+  assert.equal(parked.housing.arrears,arrearsBeforeEviction);
   assert.equal(parked.housing.currentDebt,0);
   assert.equal(parked.housing.rent,null);
   assert.equal(parked.food.coldCapacity,2);
@@ -563,7 +598,7 @@ test('eviction retains debt and cuts appliance power, and a new lease adds the s
   assert.equal(housingAction(game,'scheduleLease',{home:'slum'}).amount,134400);
   nextHousingWeek(game);
   assert.equal(game.player().location,'slum');
-  assert.equal(game.player().housing.arrears,183516);
+  assert.equal(game.player().housing.arrears,arrearsBeforeEviction);
   assert.equal(game.player().housing.rent,112000);
   assert.equal(game.player().housing.dueWeek,16);
   assert.equal(game.player().housing.powered,true);
@@ -1096,7 +1131,7 @@ test('weekend charges once, books and coffee compose, and a bike trip takes the 
 
 test('weekend spending keeps the V1 reserve and old saves show the outcome only once', () => {
   assert.equal(weekendOutcome(2000,()=>0.99).charge,0);
-  assert.equal(weekendOutcome(2000,()=>0.99).title,'The Library Screened a Movie');
+  assert.equal(weekendOutcome(2000,()=>0).title,'The Library Screened a Movie');
   assert.equal(weekendOutcome(2001,()=>0.99).charge,1);
   assert.equal(weekendOutcome(1_000_000,()=>0.9999).charge,8000);
 

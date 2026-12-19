@@ -17,6 +17,12 @@ test('career plans are private, versioned and saved or cleared only at their res
   assert.deepEqual(apply(state,selected,0),result)
   assert.equal(apply(state,command('hospital:aide','stale-plan',initial.version),0).receipt.ok,false)
   assert.equal(apply(state,command('unemployed','invalid-plan'),0).receipt.ok,false)
+  for (const job of ['box-factory:folder','box-factory:tape-operator']) {
+    const refused = apply(state,command(job,'no-plan-'+job),0)
+    assert.equal(refused.receipt.ok,false)
+    assert.match(refused.receipt.message,/no education requirements/)
+    assert.equal(projectPlayer(refused.state,1).career.planTarget.id,'techno:junior')
+  }
   assert.equal(apply(state,command(null,'wrong-clear-venue'),0).receipt.ok,false)
   assert.deepEqual(projectPublic(state),initialPublic)
   assert.equal(projectPlayer(state,2).career.planTarget,undefined)
@@ -41,6 +47,31 @@ test('career plans are private, versioned and saved or cleared only at their res
   assert(cleared.receipt.ok,cleared.receipt.message)
   assert.equal(projectPlayer(cleared.state,1).career.planTarget,undefined)
   assert.equal(projectPlayer(cleared.state,1).career.plan,undefined)
+})
+
+test('legacy plans without education gates are hidden while completed education plans remain available', () => {
+  let state = beginWeek(createMatch({names:['Avery','Sam'],mode:'simultaneous'}))
+  const [seat] = state.seats
+  seat.careerPlanJob = 'box-factory:tape-operator'
+  for (const location of ['uni','employment']) {
+    seat.location = location
+    const {planTarget,plan} = projectPlayer(state,1).career
+    assert.equal(planTarget,undefined)
+    assert.equal(plan,undefined)
+  }
+
+  seat.education.levels = Object.fromEntries(courseData.courses.map(course=>[course.id,course.levels]))
+  const before = projectPlayer(state,1)
+  const result = apply(state,{type:'careerPlan',id:'completed-plan',job:'techno:junior',seat:1,
+    week:state.week,quoteVersion:before.version},0)
+  assert(result.receipt.ok,result.receipt.message)
+  state = result.state
+  state.seats[0].location = 'uni'
+  const {planTarget,plan} = projectPlayer(state,1).career
+  assert.equal(planTarget.id,'techno:junior')
+  assert.equal(plan.educationMet,true)
+  assert.equal(plan.tuition,0)
+  assert.equal(projectPlayer(state,2).career.planTarget,undefined)
 })
 
 test('career course groups account for prerequisites, degree credits, tuition, progress and books', () => {
@@ -87,6 +118,9 @@ test('remote career planning reuses the listing access rules with zero fee or ti
   assert.equal(plan('no-computer','computer').receipt.ok,false)
   assert.equal(plan('no-smartphone','phone').receipt.ok,false)
   state.seats[0].location = 'library'
+  const noLibraryPlan = plan('no-library-plan','computer','box-factory:folder')
+  assert.equal(noLibraryPlan.receipt.ok,false)
+  assert.match(noLibraryPlan.receipt.message,/no education requirements/)
   const before = projectPlayer(state,1)
   const library = plan('library-plan','computer')
   assert(library.receipt.ok,library.receipt.message)
@@ -102,6 +136,9 @@ test('remote career planning reuses the listing access rules with zero fee or ti
     week:state.week,quoteVersion:projectPlayer(state,1).version},0)
   assert(purchase.receipt.ok,purchase.receipt.message)
   state = purchase.state
+  const noPhonePlan = plan('no-phone-plan','phone','box-factory:tape-operator')
+  assert.equal(noPhonePlan.receipt.ok,false)
+  assert.match(noPhonePlan.receipt.message,/no education requirements/)
   const phone = plan('phone-plan','phone','hospital:aide')
   assert(phone.receipt.ok,phone.receipt.message)
   state = phone.state
@@ -160,7 +197,7 @@ test('a local mid-match study-time change requotes both seats without altering t
   assert.equal(next.recap.tuition,6000)
 
   const lan = beginWeek(createMatch({names:['Avery','Sam'],mode:'simultaneous',studyPercent:100}))
-  assert.match(apply(lan,{...change,id:'lan-change',week:1,seat:1,quoteVersion:projectPlayer(lan,1).version},0).receipt.message,/LAN room creation/)
+  assert.match(apply(lan,{...change,id:'lan-change',week:1,seat:1,quoteVersion:projectPlayer(lan,1).version},0).receipt.message,/when the network room is created/)
 })
 
 const promotions = [

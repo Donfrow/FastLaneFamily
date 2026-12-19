@@ -2,9 +2,11 @@
 import {packageDeliveryRisk,type DeliveryAction,type DeliveryCategory,type DeliveryEvent,type deliveryProjection} from '../../packages/game-core/delivery.ts'
 import {parkHome} from '../../packages/game-core/housing.ts'
 import {asset,escape} from './ui-assets.ts'
-import {action,close,heading} from './ui-controls.ts'
+import {action,heading} from './ui-controls.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 import type {DeliveryDisplayPreferences} from './presentation-settings.ts'
 import {coffeeStudyInfo,type Caffeine} from './caffeine-view.ts'
+import {purchaseMessage} from './venue-quip.ts'
 import './delivery-catalog.css'
 
 type Delivery = ReturnType<typeof deliveryProjection> & {notices?:DeliveryEvent[]}
@@ -297,9 +299,8 @@ export function deliveryNotices(delivery:Delivery) {
         ${failures.some(event=>event.kind === 'package') ? `<h5>Sherwood Prime</h5>${rows(failures.filter(event=>event.kind === 'package'))}` : ''}
         <p>No Refunds</p></div>
     </div></section>` : ''
-  return `<aside class="housing-notices private" aria-label="Delivery and phone notices"><div role="status">
-    <h3>Delivery and phone notices</h3>${missed}${rows(other)}</div>
-    ${close('dismiss-delivery-notice','Dismiss delivery notice')}</aside>`
+  return weeklyNotice('Delivery and phone notices','dismiss-delivery-notice','Dismiss delivery notice',
+    `<div role="status">${missed}${rows(other)}</div>`)
 }
 
 export function deliveryReceipt(receipt:{message:string;amount?:number;refund?:number},command?:DeliveryAction & {quoteVersion:number}) {
@@ -308,4 +309,14 @@ export function deliveryReceipt(receipt:{message:string;amount?:number;refund?:n
   const moneyBack = refund ?? (command?.type === 'cancelFood' ? paid : undefined)
   return message+(moneyPaid && !message.includes(money(moneyPaid)) ? ' Paid '+money(moneyPaid)+'.' : '')
     +(moneyBack && !message.includes(money(moneyBack)) ? ' Refunded '+money(moneyBack)+'.' : '')
+}
+
+export function deliveryPurchaseMessage(message:string,command:DeliveryAction,player:DeliveryPlayer|undefined|null) {
+  if (command.type === 'phoneService') return purchaseMessage(message,'delivery',command.service)
+  if (command.type === 'activatePhone') return purchaseMessage(message,'delivery',command.type)
+  if (command.type !== 'orderPackage' && command.type !== 'orderFood' && command.type !== 'scheduleFood') return message
+  if (command.type === 'orderFood' && message.startsWith('No courier accepted your ')) return message
+  const offers = command.type === 'orderPackage' ? player?.delivery.prime.offers : player?.delivery.food.offers
+  const venue = offers?.find(offer=>offer.item.id === command.itemId)?.venue
+  return purchaseMessage(message,venue ?? 'delivery',command.itemId)
 }

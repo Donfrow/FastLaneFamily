@@ -199,9 +199,7 @@ async function scenario(page) {
   await details.getByText(/Tuition/).waitFor();
   assert.equal(await details.getByText(/Study time/).count(), 0);
   await btn(school, 'Study Programming Fundamentals').click();
-  const study = dlg(page, 'Review study');
-  await study.getByText(/Study time 8h/).waitFor();
-  await btn(study, 'Cancel').click();
+  await school.locator('[data-course-row="course-programming"]').getByText('1/3',{exact:true}).waitFor();
   assert(await school.isVisible());
   await closeVenue(school);
   return displayed;

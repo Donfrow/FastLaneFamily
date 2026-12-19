@@ -1,6 +1,7 @@
 import type {Receipt} from '../../packages/game-core/index.ts'
 import {action} from './ui-controls.ts'
 import {asset} from './ui-assets.ts'
+import reelSymbols from '../../assets/graphics/venues/casino-reel-symbols.png?no-inline'
 import './casino-stage.css'
 
 type Game = 'dice'|'slots'
@@ -43,7 +44,7 @@ function slotsStage(values:readonly (string|number)[],disabled:string,revealing:
        <i data-symbol="${value}"></i>${revealing ? '<b></b>' : ''}
      </span>`).join('')
   return `<div class="casino-cabinet" style="--cabinet:url('${venueArt('casino-slot-cabinet-v2')}')">
-    <div class="casino-reels" aria-hidden="true" style="--symbols:url('${venueArt('casino-reel-symbols')}')">${reels}</div>
+    <div class="casino-reels" aria-hidden="true" style="--symbols:url('${reelSymbols}')">${reels}</div>
     ${action('play-casino','<span></span>','class="casino-lever" aria-label="Pull the slot machine lever" '+disabled)}
   </div>`
 }

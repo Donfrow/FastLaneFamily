@@ -1,6 +1,6 @@
 # FastLaneFamily V2
 
-FastLaneFamily is the V2 browser edition of Fewsters in the Fast Lane. Play with one to six players on a shared screen, take turns on two separate browsers, or play simultaneously on the LAN. Simultaneous play uses one device per player and a dedicated nonplaying host who can drive the TV, so three players use four devices. The host keeps the live city map visible and can remove a connected or disconnected player so the others can advance. The LAN server runs in the `FastLaneFamily` Docker container. The weekly life-sim game stays inside the VGA map, with portrait and landscape layouts for phones.
+FastLaneFamily is the V2 browser edition of Fewsters in the Fast Lane. Play with one to six players on a shared screen, take turns on two separate browsers, or play simultaneously over the network. Simultaneous play uses one device per player and a dedicated nonplaying host who can drive the TV, so three players use four devices. The host keeps the live city map visible and can remove a connected or disconnected player so the others can advance. The network server runs in the `FastLaneFamily` Docker container. The weekly life-sim game stays inside the VGA map, with portrait and landscape layouts for phones.
 
 ## Read in this order
 
@@ -16,7 +16,7 @@ FastLaneFamily is the V2 browser edition of Fewsters in the Fast Lane. Play with
 |---|---|
 | `docs/` | V2 game design, architecture, and verification plans |
 | `apps/web/` | Browser UI for local play, the host city map, and player controllers |
-| `apps/server/` | LAN rooms, player sessions, and network persistence |
+| `apps/server/` | Network rooms, player sessions, and network persistence |
 | `packages/game-core/` | Shared rules, game state, and content registries |
 | `assets/graphics/` and `assets/audio/` | Artwork and sounds approved for the V2 browser build |
 | `deploy/docker/` | Dockerfile and Compose configuration for FastLaneFamily |
@@ -64,9 +64,9 @@ Visit **Bovine University** to study and unlock courses. Apply for jobs at the *
 
 Bovine opens on **Technology** for each player’s first visit. It remembers the track and **Show education tree** choice for that seat when they return.
 
-In one-screen play, change **Education study time** under **Phone → Game Settings**. The new rate applies to future study for every player. Completed course levels and paid tuition carry forward. Choose the rate during room setup for LAN play.
+In one-screen play, change **Education study time** under **Phone → Game Settings**. The new rate applies to future study for every player. Completed course levels and paid tuition carry forward. Choose the rate during room setup for network play.
 
-Select **Plan at Bovine University** on a job listing at the Employment Office, at a working computer, or on a Fewster Smart with service. At Bovine, **Career Plan** lists remaining prerequisites, suggested courses, tuition, estimated study time, and experience requirements. The Employment Office also offers **My Education**, a job-level filter, and employer search. In employer search, `*` matches any number of characters and `?` matches one character.
+For a job with education requirements, select **Plan at Bovine University** at the Employment Office, at a working computer, or on a Fewster Smart with service. At Bovine, **Career Plan** lists remaining prerequisites, suggested courses, tuition, estimated study time, and experience requirements. The Employment Office also offers **My Education**, a job-level filter, and employer search. In employer search, `*` matches any number of characters and `?` matches one character.
 
 Buy a **Fewster Smart** at Best Buyish for Puber Eats and phone job applications. Order gear through Sherwood Prime from a service phone or a powered home computer. Library computers provide online brokerage, rent payments and job applications. Visit the **CBC Press Desk** to file a lead, request a correction, or share a hardship story.
 
@@ -82,7 +82,7 @@ Use `npm run test:reference` to serve and test the frozen V1 VGA entry.
 
 ## Play on the network
 
-On your LAN, open [the FastLaneFamily network game](https://192.168.4.219:17442/network).
+On your local network, open [the FastLaneFamily network game](https://192.168.4.219:17442/network).
 On the device connected to the TV, choose **Play at the same time** and create the room.
 Each player opens the same address on a separate device, enters the code shown
 on the host map, then chooses **Find room** and **Join room**. Start from the host

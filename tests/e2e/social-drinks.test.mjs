@@ -6,12 +6,12 @@ import {openBrowser} from './browser.mjs';
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const button = (scope,name)=>scope.getByRole('button',{name,exact:true});
 const dialog = (page,name)=>page.getByRole('dialog',{name,exact:true});
-const sources = JSON.parse(await readFile(new URL('../../apps/web/venue-quip-data.json',import.meta.url),'utf8'));
+const sources = JSON.parse(await readFile(new URL('../../apps/web/venue-purchase-quips.json',import.meta.url),'utf8'));
 const drinks = [
-  ['Campus & Civic','High Ground Coffee','Coffees','high-ground-sixty-six','Order Sixty-Six',6,0],
-  ['Retail Park','Tom Hurtin’s','Coffee & sweets','double-trouble','Twice the Jitters Coffee',4,0],
-  ['Main Street','BJ’s Tavern','Drinks','tavern-ginger-ale','Designated Ginger Ale',6,30],
-  ['West End','Hops and Scotch','Lager','hops-lager','Bridge Troll Lager',7,0],
+  ['Campus & Civic','High Ground Coffee','Coffees','high-ground-sixty-six','Order Sixty-Six',10.5,0],
+  ['Retail Park','Tom Hurtin’s','Coffee & sweets','double-trouble','Twice the Jitters Coffee',7,0],
+  ['Main Street','BJ’s Tavern','Drinks','tavern-ginger-ale','Designated Ginger Ale',8,30],
+  ['West End','Hops and Scotch','Lager','hops-lager','Bridge Troll Lager',9,0],
 ];
 
 async function balance(page) {
@@ -26,7 +26,7 @@ test('four social venues buy original drinks with exact time, receipt and clerk 
   timeout:50_000,
 },async()=>{
   const browser = await openBrowser({showActionTimes:true});
-  try {
+  async function startMatch() {
     const page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1366,height:768},reducedMotion:'reduce'});
     page.setDefaultTimeout(8_000);
     await page.addInitScript(()=>{
@@ -37,14 +37,22 @@ test('four social venues buy original drinks with exact time, receipt and clerk 
     await button(page,'Play on one screen').click();
     await button(page,'Start game').click();
     await button(page,'Ready').click();
+    return page;
+  }
+  try {
+    let page = await startMatch();
     for (const [district,name,category,id,product,price,cost] of drinks) {
+      if (id === 'hops-lager') {
+        // The earlier drinks fill the weekly treat budget.
+        await page.close();
+        page = await startMatch();
+      }
       await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:district});
       await button(page,name).click();
       const trip = dialog(page,'Travel review');
       await trip.getByRole('radio',{name:'Walk',exact:true}).check();
       await button(trip,'Confirm trip').click();
       const venue = page.getByRole('region',{name:`${name} venue`,exact:true});
-      await button(venue,category).click();
       await venue.locator(`[data-item="${id}"]`).click();
       const start = await balance(page);
       const amount = `$${price.toFixed(2)}`;
@@ -63,7 +71,8 @@ test('four social venues buy original drinks with exact time, receipt and clerk 
       if (category==='Coffee & sweets') assert.match(copy,/Caffeine crash weakens the refreshed boost/);
       assert.deepEqual(await balance(page),{cash:start.cash-price*100,minutes:start.minutes-cost});
       const quip = await venue.locator('.greeting span').innerText();
-      assert(sources.clerkPurchaseQuips.drink.includes(quip),`${name} showed ${quip}`);
+      const venueId = await venue.getAttribute('data-venue');
+      assert.equal(quip,sources[venueId][id],`${name} showed ${quip}`);
       assert.equal(await venue.locator('.mouth:not([hidden])').count(),0);
       await button(venue,'Close venue').click();
       await venue.waitFor({state:'hidden'});

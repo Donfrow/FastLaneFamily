@@ -2,12 +2,12 @@ import {duration,jobs,locationById,money,type projectPlayer} from '../../package
 import {homeName} from './housing-view.ts'
 import type {Music,TurnNoticeSound} from './game-audio.ts'
 import {asset,escape} from './ui-assets.ts'
-import {close} from './ui-controls.ts'
 import {faces} from './venue-faces.ts'
 import {portraitImage} from './portrait-view.ts'
+import {weeklyNotice} from './weekly-notice.ts'
 
 type Player = NonNullable<ReturnType<typeof projectPlayer>>
-type Theme = 'weekend'|'rent'|'hours'|'employment'|'chauffeur'|'lottery'|'cbc-news'|'health'
+type Theme = 'weekend'|'rent'|'hours'|'employment'|'chauffeur'|'lottery'|'health'|'cbc-news'
 
 export function cbcNewsCard(player:Player,showComprehensiveInfo:boolean) {
   if (!player.cbcNotices.length) return ''
@@ -38,14 +38,7 @@ export function turnNoticeCard(theme:Theme,heading:string,dismiss:string,scene:s
 }
 
 function turnNoticePanel(theme:Theme,heading:string,dismiss:string,art:string,body:string) {
-  const id = 'turn-notice-'+theme
-  return `<aside class="turn-notice-card ${theme}-card private" aria-labelledby="${id}">
-    <header><h3 id="${id}">${heading}</h3>${close('dismiss-'+theme,dismiss)}</header>
-    <div class="turn-notice-story">
-      ${art}
-      <div>${body}</div>
-    </div>
-  </aside>`
+  return weeklyNotice(heading,'dismiss-'+theme,dismiss,`<div class="turn-notice-story">${art}<div>${body}</div></div>`,theme+'-card')
 }
 
 export function rentDueCard(player:Player) {

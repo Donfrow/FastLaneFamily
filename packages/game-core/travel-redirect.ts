@@ -1,3 +1,5 @@
+import type {RideshareTip} from './travel-modes.ts'
+
 const epsilon = 1e-8
 const halfHour = 30
 export const redirectHoldMs = 30_000
@@ -33,6 +35,8 @@ export type RedirectableTrip<Mode extends string = string> = {
   weights:number[]
   destination:string
   mode:Mode
+  factor?:number
+  rideshareTip?:RideshareTip
   walking:number
   covered:number
   minutes:number
@@ -188,6 +192,8 @@ export function resolveRedirect<Mode extends string>(trip:RedirectableTrip<Mode>
     ok:true,resolution:'confirmed',trip:{
       id:trip.id,routeRevision,startedAt:now,endsAt:now + quote.durationMs,
       nodes:[...quote.nodes],weights:[...quote.weights],destination:quote.destination,mode:trip.mode,walking:quote.ticks,
+      ...(trip.factor !== undefined ? {factor:trip.factor} : {}),
+      ...(trip.rideshareTip !== undefined ? {rideshareTip:trip.rideshareTip} : {}),
       covered:quote.covered,minutes:quote.minutes,fare:quote.fare,arrives:quote.arrives,
       accrued:quote.accrued,originFraction:quote.originFraction,lastNode:quote.lastNode,
     },

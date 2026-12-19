@@ -1,66 +1,180 @@
-[
-  {
-    "rates": [
-      4,
-      6
-    ],
-    "stories": [
-      [
-        "Community Yard Sale",
-        "You bought a fondue set. It came with a handwritten warning about cheese."
+{
+  "paidTiers": [
+    {
+      "rates": [
+        4,
+        6
       ],
-      [
-        "Sunday at the Flea Market",
-        "You haggled for an hour. The seller threw in a clock so you could see how long it took."
-      ],
-      [
-        "The Pancake Breakfast",
-        "The syrup ran out. Someone proposed a moment of silence.",
-        "high-ground-coffee-background.png"
+      "stories": [
+        [
+          "Community Yard Sale",
+          "You bought a fondue set. It came with a handwritten warning about cheese."
+        ],
+        [
+          "Sunday at the Flea Market",
+          "You haggled for an hour. The seller threw in a clock so you could see how long it took."
+        ],
+        [
+          "The Pancake Breakfast",
+          "The syrup ran out. Someone proposed a moment of silence.",
+          "high-ground-coffee-background.png"
+        ],
+        [
+          "The Riverside Bake Sale",
+          "You bought a slice of lemon loaf. The baker leaned in and whispered which end had the icing.",
+          "riverside-park.png"
+        ],
+        [
+          "Coffee Before the Parade",
+          "The barista called out your name just as the marching band went past. You answered to a tuba.",
+          "high-ground-coffee-background.png"
+        ],
+        [
+          "The Seedling Table",
+          "You bought a tomato seedling. The seller walked it to the gate and told it to write."
+        ],
+        [
+          "The Neighbourhood Book Swap",
+          "You took home the last cookbook. Someone had pencilled 'be brave' beside the custard."
+        ],
+        [
+          "Riverside Popcorn Cart",
+          "A duck followed the popcorn cart down the path. Judging by its pace, it had exact change.",
+          "riverside-park.png"
+        ],
+        [
+          "The Church Basement Rummage",
+          "You bought a mug that said World's Best Uncle. It was the only one that fit your hand."
+        ]
       ]
-    ]
-  },
-  {
-    "rates": [
-      8,
-      10,
-      12
-    ],
-    "stories": [
-      [
-        "Competitive Bingo",
-        "You bought a second card to improve your odds. It won the first card’s respect."
+    },
+    {
+      "rates": [
+        8,
+        10,
+        12
       ],
-      [
-        "Miniature Golf",
-        "Your ball took the windmill personally. The windmill declined to comment."
-      ],
-      [
-        "A Night at the Movies",
-        "You got popcorn for the trailers. The feature got the kernels.",
-        "cinemeh-background.png"
+      "stories": [
+        [
+          "Competitive Bingo",
+          "You bought a second card to improve your odds. It won the first card’s respect."
+        ],
+        [
+          "Miniature Golf",
+          "Your ball took the windmill personally. The windmill declined to comment."
+        ],
+        [
+          "A Night at the Movies",
+          "You got popcorn for the trailers. The feature got the kernels.",
+          "cinemeh-background.png"
+        ],
+        [
+          "The Jigsaw Social",
+          "Your table worked together for an hour. The missing piece was under the teamwork sign."
+        ],
+        [
+          "An Afternoon at the Lanes",
+          "Your bowling ball arrived at the pins just as the group behind you finished cheering."
+        ],
+        [
+          "The Barista's Tasting Flight",
+          "You found notes of plum in the first cup and notes of 'buy more filters' under the last one.",
+          "high-ground-coffee-background.png"
+        ],
+        [
+          "Cinemeh's Mystery Matinee",
+          "The usher wouldn't say what was playing. Halfway through, you weren't sure the cast knew.",
+          "cinemeh-background.png"
+        ],
+        [
+          "A Riverside Sketching Class",
+          "You drew a duck from life. It moved halfway through and came back to critique the legs.",
+          "riverside-park.png"
+        ],
+        [
+          "The Pub Trivia Social",
+          "Your team knew twelve kinds of pastry. The entire second round was rivers.",
+          "bjs-tavern-background.png"
+        ]
       ]
-    ]
-  },
-  {
-    "rates": [
-      14,
-      16
-    ],
-    "stories": [
-      [
-        "A Table at BJ’s Tavern",
-        "The server asked if you wanted to see the dessert menu. You said yes with the confidence of someone who hadn’t seen the bill.",
-        "bjs-tavern-background.png"
+    },
+    {
+      "rates": [
+        14,
+        16
       ],
-      [
-        "The Pottery Workshop",
-        "You paid for a two-hour lesson. The instructor called your bowl a bold new interpretation of a spoon rest."
-      ],
-      [
-        "Private Karaoke Booth",
-        "You booked a private room so nobody would hear you. The room shared a wall with a birthday party."
+      "stories": [
+        [
+          "A Table at BJ’s Tavern",
+          "The server asked if you wanted to see the dessert menu. You said yes with the confidence of someone who hadn’t seen the bill.",
+          "bjs-tavern-background.png"
+        ],
+        [
+          "The Pottery Workshop",
+          "You paid for a two-hour lesson. The instructor called your bowl a bold new interpretation of a spoon rest."
+        ],
+        [
+          "Private Karaoke Booth",
+          "You booked a private room so nobody would hear you. The room shared a wall with a birthday party."
+        ],
+        [
+          "The Tavern Tasting Supper",
+          "The chef was experimenting with potatoes. The server brought a second fork for the control group.",
+          "bjs-tavern-background.png"
+        ],
+        [
+          "Cinemeh's Double Feature",
+          "An actor died in the first film and turned up in the second. You were glad to see him doing better.",
+          "cinemeh-background.png"
+        ],
+        [
+          "The Riverside Paddle Lesson",
+          "Your instructor said to pick a landmark. You picked a duck and spent the lesson going in circles.",
+          "riverside-park.png"
+        ],
+        [
+          "The Improv Dinner Show",
+          "The cast asked for a dramatic entrance. The waiter brought the bill and got a standing ovation.",
+          "bjs-tavern-background.png"
+        ],
+        [
+          "High Ground Latte Workshop",
+          "Your instructor drew a swan. You drew what it might look like if it heard bad news.",
+          "high-ground-coffee-background.png"
+        ],
+        [
+          "The Weekend Bread Workshop",
+          "The instructor told you to punch down the dough. The person next to you asked to switch partners."
+        ]
       ]
+    }
+  ],
+  "freeStories": [
+    [
+      "The Library Screened a Movie",
+      "The projector froze during the chase. Everyone agreed the car was probably fine."
+    ],
+    [
+      "Riverside Bird Count",
+      "You counted seven geese. One walked behind a bush and came back as your eighth.",
+      "riverside-park.png"
+    ],
+    [
+      "The Library's Lost Page",
+      "A volunteer read a mystery aloud. A patron returned the missing last page during questions."
+    ],
+    [
+      "The Parade Rehearsal",
+      "You watched the marching band practise turning left. The tuba section found out last."
+    ],
+    [
+      "A Riverside Bench Tour",
+      "You tried every bench along the river. A goose followed you with the air of a building inspector.",
+      "riverside-park.png"
+    ],
+    [
+      "The Open Bandstand",
+      "You caught a free concert. The triangle player's family knew exactly when to start clapping."
     ]
-  }
-]
+  ]
+}

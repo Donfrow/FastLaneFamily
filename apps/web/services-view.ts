@@ -53,7 +53,7 @@ function chosenService(player:Player, pane:string, selected:string|null, stake:s
     command:{type:'casinoBuffet',quoteVersion:player.version} as const}
   const game = selected === 'slots' ? 'slots' : 'dice'
   const amount = parseStake(stake)
-  const blocked = casino.wagerBlocked ?? (!amount ? 'Enter a wager of at least $0.01.' :
+  const blocked = casino.wagerBlocked ?? (amount < casino.minimumWager ? `Enter a wager of at least ${money(casino.minimumWager)}.` :
     amount > Math.floor(Number.MAX_SAFE_INTEGER/47) ? 'That wager is too large.' : amount > player.cash ? 'You cannot afford that wager.' : undefined)
   return {name:casinoNames[game],caption:casinoTerms[game],blocked,minutes:casino.wagerMinutes,price:amount,
     command:{type:'casinoWager',game,amount,quoteVersion:player.version} as const}
@@ -87,7 +87,7 @@ function casinoSections(player:Player, selected:string|null, stake:string, showT
     ? 'Free buffet for the rest of this visit.' : `Buffet comp this week · ${money(casino.staked)} wagered`
   const field = buffet ? '' : `<div class="casino-wager-field"><label for="casino-stake">Wager ($)</label><div class="casino-wager-amount">
     <input id="casino-stake" name="service-stake" data-service-stake type="text" inputmode="decimal" maxlength="16" value="${escape(stake)}" ${locked ? 'disabled' : ''}>
-    ${action('casino-max','Max',`aria-label="Max wager using cash on hand"${locked || player.cash < 1 ? ' disabled' : ''}`)}</div></div>`
+    ${action('casino-max','Max',`aria-label="Max wager using cash on hand"${locked || player.cash < casino.minimumWager ? ' disabled' : ''}`)}</div></div>`
   const scene = buffet ? `<div class="casino-stage" role="group" aria-label="Buffet"><img src="${art('casino-buffet')}" alt="Lucky Strike buffet"></div>`
     : casinoStageMarkup(game,stage,Boolean(offer.blocked))
   const button = action('play-casino',`${title} · ${cost}${showTimes ? ' · '+duration(offer.minutes) : ''}`,

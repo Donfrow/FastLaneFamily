@@ -7,7 +7,29 @@ export const close = (command:string, name:string) =>
 export const heading = (title:string, command:string, label:string) =>
   `<header class="panel-header"><h2>${title}</h2>${close(command,label)}</header>`
 
+export function mobilePicker(label:string,options:readonly (readonly [string,string])[],selected?:string|null) {
+  return `<label class="mobile-venue-picker">${escape(label)}<select data-venue-picker>
+    ${selected == null ? '<option value="" selected disabled>Choose an option</option>' : ''}
+    ${options.map(([value,name])=>`<option value="${escape(value)}"${value === selected ? ' selected' : ''}>${escape(name)}</option>`).join('')}
+    </select></label>`
+}
+
+export function chooseMobileVenueOption(select:HTMLSelectElement) {
+  if (!select.hasAttribute('data-venue-picker')) return false
+  select.parentElement?.previousElementSibling?.querySelector<HTMLButtonElement>(
+    `button[data-picker-option="${CSS.escape(select.value)}"]`)?.click()
+  return true
+}
+
+export function restoreSelectFocus(select:HTMLSelectElement|null) {
+  if (select && !matchMedia('(any-pointer: coarse)').matches) select.focus({preventScroll:true})
+}
+
 export function venueScenery(src:string,alt:string,className:string,dismissLabel?:string,dismissAction = 'dismiss-result') {
   const image = `<img class="${className}" src="${src}" alt="${escape(alt)}">`
   return dismissLabel ? action(dismissAction,image,`class="venue-scenery-dismiss" aria-label="${escape(dismissLabel)}"`) : image
+}
+export function ambientVenueGreeting(greeting?:string|null) {
+  return greeting ? `<div class="greeting ambient-greeting">${close('dismiss-greeting','Dismiss greeting')}
+    <span>${escape(greeting)}</span></div>` : ''
 }

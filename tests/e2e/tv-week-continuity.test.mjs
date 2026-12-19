@@ -86,7 +86,7 @@ test('TV mode keeps the screen awake while visible and releases it on exit',{
 });
 
 test('new public issues use the newspaper, CBC music and news sound on the host or TV',{
-  timeout:35_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
+  timeout:55_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
 },async()=>{
   const browser = await openBrowser();
   try {
@@ -139,6 +139,9 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
     const hostPaper = paper(host).getByRole('article',{name:'Newspaper front page'});
     assert.match(await hostPaper.innerText(),/Main Street protest/);
     await Promise.all([plays(host,'cbcnews'),plays(host,'sfx_news')]);
+    await delay(12_100);
+    assert(await paper(host).getByRole('heading',{name:'Main Street protest',exact:true}).isVisible());
+    assert(await host.evaluate(()=>window.newsAudio.some(media=>media.src.includes('cbcnews') && media.loop && !media.paused)));
     assert.equal(await newsSoundCount(host),1);
     assert.equal(await newsSoundCount(tv),0);
     await button(paper(host),'Close newspaper').click();
@@ -151,11 +154,13 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
     await tv.getByText(/^Week 3\s/).first().waitFor();
     await delay(12_100);
     assert(await paper(tv).getByRole('heading',{name:'Main Street protest',exact:true}).isVisible());
-    const continueButton = button(paper(tv),'Continue');
-    assert(await continueButton.evaluate(element=>element === document.activeElement));
+    const closeButton = button(paper(tv),'Close newspaper');
+    assert(await closeButton.evaluate(element=>element === document.activeElement));
     await tv.keyboard.press('Enter');
     await paper(tv).getByRole('heading',{name:'New Freight Route Cuts Delivery Costs',exact:true}).waitFor();
+    assert(await closeButton.evaluate(element=>element === document.activeElement));
     await Promise.all([plays(tv,'cbcnews'),plays(tv,'sfx_news')]);
+    assert(await tv.evaluate(()=>window.newsAudio.some(media=>media.src.includes('cbcnews') && media.loop && !media.paused)));
     assert.equal(await newsSoundCount(tv),1);
     assert.equal(await newsSoundCount(host),1);
     for (const viewport of [{width:1920,height:1080},{width:640,height:360},{width:390,height:700}]) {
@@ -170,9 +175,9 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
     await tv.setViewportSize({width:1280,height:720});
     await tv.reload();
     await paper(tv).getByRole('heading',{name:'New Freight Route Cuts Delivery Costs',exact:true}).waitFor();
-    assert(await continueButton.evaluate(element=>element === document.activeElement));
+    assert(await closeButton.evaluate(element=>element === document.activeElement));
     assert.equal(await newsSoundCount(tv),0);
-    await tv.keyboard.press('Enter');
+    await tv.keyboard.press('Escape');
     await button(paper(tv),'Read newspaper').waitFor();
     assert.equal(await tv.locator('.public-newspaper').count(),0);
   } finally {
@@ -240,7 +245,7 @@ test('the host can exit TV mode and approve a rejoin directly on the TV',{
   }
 });
 
-test('only the host can end an active game from the TV, after confirmation',{
+for (const source of ['TV display','host browser']) test(`only the host can end the game from the ${source} and returns to the start screen`,{
   timeout:35_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
 },async()=>{
   const browser = await openBrowser();
@@ -270,14 +275,17 @@ test('only the host can end an active game from the TV, after confirmation',{
     assert.equal((await player.request.post('/api/host/end',{headers,data:{code}})).status(),403);
     assert.equal((await host.request.post('/api/host/end',{headers,data:{code:'WRONGX'}})).status(),400);
     assert.equal(await button(viewer,'End game').count(),0);
-    await button(tv,'End game').click();
-    const confirm = tv.getByRole('dialog',{name:'End game',exact:true});
+    const endingPage = source === 'TV display' ? tv : host;
+    await button(endingPage,'End game').click();
+    const confirm = endingPage.getByRole('dialog',{name:'End game',exact:true});
     await button(confirm,'Cancel').click();
     assert.equal((await publicDisplay(tv)).game.phase,'active');
-    await button(tv,'End game').click();
+    await button(endingPage,'End game').click();
     await button(confirm,'End game for everyone').click();
-    await Promise.all([host,player,tv,viewer].map(page=>page.getByText(/^Game ended by host/).waitFor()));
-    const ended = await publicDisplay(tv);
+    await Promise.all([host,tv].map(page=>button(page,'Play at the same time').waitFor()));
+    assert.equal(new URL(tv.url()).pathname,'/network');
+    await Promise.all([player,viewer].map(page=>page.getByText(/^Game ended by host/).waitFor()));
+    const ended = await publicDisplay(viewer);
     assert.equal(ended.game.phase,'over');
     assert.equal(ended.endedByHost,true);
     assert.deepEqual(ended.game.winners,[]);
@@ -286,15 +294,8 @@ test('only the host can end an active game from the TV, after confirmation',{
     await viewer.getByText(/^Game ended by host/).waitFor();
     const repeated = await host.request.post('/api/host/end',{headers,data:{code}});
     assert.equal((await repeated.json()).snapshot.revision,ended.revision);
-    for (const page of [host,tv]) await page.getByRole('link',{name:'New game',exact:true}).waitFor();
     assert.equal(await viewer.getByRole('link',{name:'New game',exact:true}).count(),0);
 
-    const reloaded = host.waitForResponse(reply=>new URL(reply.url()).pathname === '/api/session');
-    await host.reload();
-    await reloaded;
-    await button(host,'Play at the same time').waitFor();
-    await Promise.all([tv.waitForURL('**/network'),tv.reload()]);
-    await button(tv,'Play at the same time').waitFor();
     await button(host,'Play at the same time').click();
     const newRoom = host.waitForResponse(reply=>new URL(reply.url()).pathname === '/api/rooms');
     await button(host,'Create room').click();
@@ -411,7 +412,7 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       assert.deepEqual(joined.game.town.closed,protest.game.town.closed);
     }
     await endBoth();
-    for (const viewer of [tv,briefingViewer,activeViewer]) await button(viewer,'Continue').click();
+    for (const viewer of [tv,briefingViewer,activeViewer]) await button(viewer,'Close newspaper').click();
     await tv.getByText('New Freight Route Cuts Delivery Costs',{exact:true}).waitFor();
     const freight = await publicDisplay(tv);
     assert.equal(freight.game.week,3);
@@ -425,7 +426,12 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     }
     await Promise.all([one,two].map(page=>page.locator('.hud').getByText('Week 3',{exact:true}).waitFor()));
     const weekNotice = one.locator('.weekly-notice-window [data-action^="dismiss-"]');
-    while (await weekNotice.isVisible()) await weekNotice.click();
+    while (await weekNotice.isVisible()) {
+      const command = await weekNotice.getAttribute('data-action');
+      const closeNotice = one.locator(`.weekly-notice-window [data-action="${command}"]`);
+      await closeNotice.click();
+      await closeNotice.waitFor({state:'detached'});
+    }
 
     await one.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'Campus & Civic'});
     await button(one,'Bovine University').click();
@@ -435,9 +441,7 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     const campus = one.getByRole('region',{name:'Bovine University venue',exact:true});
     await button(campus.locator('.course-list'),'Programming Fundamentals').click();
     await button(campus,'Study Programming Fundamentals').click();
-    const study = one.getByRole('dialog',{name:'Review study',exact:true});
-    await button(study,'Confirm study').click();
-    await study.waitFor({state:'hidden'});
+    await campus.locator('[data-course-row="course-programming"]').getByText('1/3',{exact:true}).waitFor();
     await button(campus,'Close venue').click();
     await campus.waitFor({state:'hidden'});
     const finalCommands = [];
@@ -450,7 +454,11 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       assert(receipt.ok,receipt.message);
       finalCommands.push({data:response.request().postDataJSON(),receipt});
     }
-    await tv.getByText(/^TV Cedar won/).waitFor();
+    await tv.getByText(/^TV Cedar won\. Waiting/).waitFor();
+    assert.equal(await button(one,'Keep playing').count(),0);
+    await button(two,'Keep playing').waitFor();
+    await button(two,'Stop playing').click();
+    await tv.getByText(/^TV Cedar won ·/).waitFor();
     const final = await publicDisplay(tv);
     assert.equal(final.game.phase,'over');
     assert.deepEqual(final.game.winners,[1]);

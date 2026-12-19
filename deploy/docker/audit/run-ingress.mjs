@@ -36,8 +36,10 @@ function locationText(value) {
 }
 
 function record(line) {
-  const [tag, source, rawIP, country] = line.split('|', 4);
-  if (tag !== 'conn' || (source !== 'lan' && source !== 'cloudflare')) return;
+  const [tag, ingress, rawIP, country] = line.split('|', 4);
+  if (tag !== 'conn' || (ingress !== 'network' && ingress !== 'cloudflare')) return;
+  // Keep the SQLite key so new requests roll up with historical entries.
+  const source = ingress === 'network' ? 'lan' : ingress;
   const ip = normalizeIP(rawIP) ?? '?';
   const now = Date.now();
   const day = auditDay(now);

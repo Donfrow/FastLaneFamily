@@ -69,14 +69,15 @@ test('D011 Wally food checkout keeps the paid preview through Phone settings and
   const entering = await quip.innerText();
   const before = await stats(page);
   await b(market, 'Food').click();
-  await buy(page, market, 'wally-box-dinner', 'Buy Dinner In a Box for $16.00');
+  await buy(page, market, 'wally-box-dinner', 'Buy Dinner In a Box for $48.00');
   const paid = market.locator('.purchase');
-  await see(paid, /Bought Dinner In a Box for \$16\.00.*Food Capacity: 2\/2/);
-  const dialogue = JSON.parse(await readFile(new URL('../../apps/web/venue-quip-data.json', import.meta.url), 'utf8'));
-  assert(dialogue.clerkPurchaseQuips.food.includes(await quip.innerText()));
+  await see(paid, /Bought Dinner In a Box for \$48\.00.*Food Capacity: 2\/2/);
+  const dialogue = JSON.parse(await readFile(new URL('../../apps/web/venue-purchase-quips.json', import.meta.url), 'utf8'));
+  assert.equal(await quip.innerText(), dialogue.wally['wally-box-dinner']);
   assert.notEqual(await quip.innerText(), entering);
   const pinned = await frozenArt(page, preview(market), 'location-art/wallymart-products/wally-box-dinner.png');
-  assert(await paid.evaluate(el => el.previousElementSibling?.matches('nav') && el.nextElementSibling?.matches('.venue-actions') && getComputedStyle(el).backgroundColor.startsWith('rgb(')));
+  assert(await paid.evaluate(el => el.parentElement?.matches('.retail-rail-footer') &&
+    el.nextElementSibling?.matches('.venue-actions') && getComputedStyle(el).backgroundColor.startsWith('rgb(')));
 
   await b(page, 'Phone').click();
   await b(modal(page, 'Phone'), 'Game Settings').click();
@@ -89,7 +90,7 @@ test('D011 Wally food checkout keeps the paid preview through Phone settings and
   await b(market, 'Appliances').click();
   assert.equal(await b(market, 'Appliances').getAttribute('aria-pressed'), 'true');
   assert.notEqual(await preview(market).getAttribute('src'), pinned);
-  assert.deepEqual(await stats(page), { ...before, cash: before.cash - 1600 });
+  assert.deepEqual(await stats(page), { ...before, cash: before.cash - 4800 });
 }));
 
 test('D012 slots and dice in one casino visit reuse the typed stake but settle separate wagers', { timeout: 45_000 }, () => local(async page => {
@@ -250,7 +251,11 @@ test('D015 controller resumes explicitly at a paid venue with current ledger and
     await b(host, 'Start game').click();
     await b(owner, 'End Week').waitFor();
     const diner = await visit(owner, 'Main Street', 'Poutine Palace');
-    await buy(owner, diner, 'garden-poutine', 'Buy Garden Salad Poutine for $19.00');
+    await buy(owner, diner, 'garden-poutine', 'Buy Garden Salad Poutine for $35.00');
+    const dialogue = JSON.parse(await readFile(new URL('../../apps/web/venue-purchase-quips.json', import.meta.url), 'utf8'));
+    const quip = dialogue.poutine['garden-poutine'];
+    assert.equal(await diner.locator('.greeting span').innerText(), quip);
+    assert.equal(await host.getByText(quip, { exact: true }).count(), 0);
     const committed = (await session(owner)).player;
     await b(owner, 'Phone').click();
     await b(modal(owner, 'Phone'), 'Room menu').click();
@@ -272,7 +277,8 @@ test('D015 controller resumes explicitly at a paid venue with current ledger and
     await diner.waitFor();
     assert.equal(await modal(owner, 'Travel review').count(), 0);
     assert.equal(await diner.locator('.retail-item-title[aria-expanded="true"], .purchase').count(), 0);
-    assert(await b(diner, 'Work shift').isEnabled());
+    assert.notEqual(await diner.locator('.greeting span').innerText(), quip);
+    assert(await b(diner, 'Buy Garden Salad Poutine for $35.00').isEnabled());
     assert.deepEqual(commands, []);
   } finally {
     try {

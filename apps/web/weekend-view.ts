@@ -34,6 +34,6 @@ export function weekendPlayback() {
     }
     if (visibleOwner !== owner && heardOwner === owner) return
     visibleOwner = heardOwner = owner
-    return {track:'weekend',owner:owner+':weekend',volume:0.8,loop:false}
+    return {track:'weekend',owner:owner+':weekend',volume:0.8,loop:true}
   }
 }

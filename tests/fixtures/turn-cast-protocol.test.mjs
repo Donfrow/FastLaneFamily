@@ -80,7 +80,7 @@ async function withService(verify) {
 
 const casts = feed => feed.messages.filter(packet => packet.type === 'cast');
 const expectsFrame = (feed,html) => waitFor(() => casts(feed).at(-1)?.frame?.html === html,html);
-const publish = (feed,snapshot,html) => feed.send({type:'cast-frame',week:snapshot.game.week,revision:snapshot.revision,html});
+const publish = (feed,snapshot,html,audio) => feed.send({type:'cast-frame',week:snapshot.game.week,revision:snapshot.revision,html,audio});
 
 test('new room defaults match simultaneous play through Week 2',{timeout:25_000},async () => {
   await withService(async origin => {
@@ -127,18 +127,24 @@ test('TV turn casts follow authenticated seats and explicit watch subscriptions'
     const hostFeed = await connect(host);
     const firstFeed = await connect(first);
     const secondFeed = await connect(second);
+    await host.request('/api/host/start',400,{code:code+'-stale'});
     await host.request('/api/host/start',200,{});
     const one = await waitFor(async () => {
       const {snapshot} = await first.request('/api/session',200);
       return snapshot.game.phase === 'active' ? snapshot : undefined;
     },'first turn');
     const htmlOne = '<h2>Cedar playing</h2>';
-    publish(firstFeed,one,htmlOne);
+    const audio = {stream:'0001020304050607',music:{track:'poutinepalace',owner:'poutine'},
+      notices:['lottery'],effects:[{id:1,cue:'buy',time:0}]};
+    publish(firstFeed,one,htmlOne,audio);
     await expectsFrame(hostFeed,htmlOne);
+    assert.equal(casts(hostFeed).at(-1).frame.audio.music.track,'poutinepalace');
     assert.deepEqual(casts(secondFeed),[]);
     assert.deepEqual(casts(firstFeed),[]);
     const {cast:displayFrame} = await host.request('/api/display',200);
     assert.equal(displayFrame.html,htmlOne);
+    assert.deepEqual(displayFrame.audio.notices,['lottery']);
+    assert.deepEqual(displayFrame.audio.effects.map(({id,cue})=>[id,cue]),[[1,'buy']]);
     const conditionalDisplay = '/api/display?castSequence='+displayFrame.sequence;
     assert.equal(Object.hasOwn(await host.request(conditionalDisplay,200),'cast'),false);
     const outOfTurn = await second.request('/api/action',200,{command:{id:'early',type:'endWeek',seat:2,week:1}});
@@ -147,12 +153,15 @@ test('TV turn casts follow authenticated seats and explicit watch subscriptions'
 
     secondFeed.send({type:'cast-watch',enabled:true});
     await expectsFrame(secondFeed,htmlOne);
+    assert.equal(Object.hasOwn(casts(secondFeed).at(-1).frame,'audio'),false);
     secondFeed.send({type:'cast-watch',enabled:false});
     await waitFor(() => casts(secondFeed).at(-1)?.frame === null,'viewer unsubscribe');
     const optOutCount = casts(secondFeed).length;
-    publish(firstFeed,one,'<p>New move</p>');
+    publish(firstFeed,one,'<p>New move</p>',{...audio,music:{track:'unsupported',owner:'poutine'}});
     await expectsFrame(hostFeed,'<p>New move</p>');
-    assert.equal((await host.request(conditionalDisplay,200)).cast.html,'<p>New move</p>');
+    const changedFrame = (await host.request(conditionalDisplay,200)).cast;
+    assert.equal(changedFrame.html,'<p>New move</p>');
+    assert.equal(Object.hasOwn(changedFrame,'audio'),false);
     assert.equal(casts(secondFeed).length,optOutCount);
 
     const endFirst = await first.request('/api/action',200,{command:{id:'end-first',type:'endWeek',seat:1,week:1}});

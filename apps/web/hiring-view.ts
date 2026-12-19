@@ -19,8 +19,8 @@ export type HiringReview = {title:string;job:string;details:string;confirm:strin
 const venueName = (venue:string) => locationById.get(venue)?.name ?? venue
 const jobName = (job:Job) => job.title+' at '+venueName(job.venue)
 
-export function hiringLink(channel:OnlineChannel, label = 'Job Applications') {
-  return action('open-hiring',label,`data-hiring-channel="${channel}"`)
+export function hiringLink(channel:OnlineChannel, label = 'Job Applications',extra = '') {
+  return action('open-hiring',label,`data-hiring-channel="${channel}" ${extra}`)
 }
 
 function applicationDetails(hiring:Hiring,job:Job,channel:OnlineChannel,preferences:HiringDisplayPreferences,
@@ -40,7 +40,7 @@ function applicationDetails(hiring:Hiring,job:Job,channel:OnlineChannel,preferen
     ${preferences.showJobDescriptions ? jobDescriptionMarkup(job.description) : ''}
     ${workHazardMarkup(job.hazard)}
     ${preferences.showJobRequirements ? jobRequirementMarkup(job,includeEmpty) : ''}
-    ${careerPlanAction(job.id,planTarget)}
+    ${careerPlanAction(job,planTarget)}
     ${saved?.message ? `<p>${escape(saved.message)}</p>` : ''}
     ${pending ? `<p>Decision due Week ${pending.dueWeek}.</p>` : ''}
     ${offer ? action('review-job-offer','Accept offer',`class="primary"${hiring.acceptedOnline || job.hiringBlock ? ' disabled' : ''}`)

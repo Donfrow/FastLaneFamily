@@ -47,7 +47,7 @@ async function withCareer(fixture,play) {
   let browser;
   try {
     const {baseURL} = authority;
-    browser = await openBrowser();
+    browser = await openBrowser({showActionTimes:true});
     const open = async token => {
       const page = await browser.newPage({baseURL,viewport:{width:1366,height:768},reducedMotion:'reduce'});
       page.setDefaultTimeout(8000);
@@ -82,7 +82,7 @@ async function openLibrary(page) {
   return dialog(page,'Job Applications');
 }
 
-test('a LAN prerequisite review keeps its dependent details through peer settlement and applies only the quoted level', {timeout:45_000}, async()=>{
+test('a LAN prerequisite stays selected through peer settlement and Study applies one level immediately', {timeout:45_000}, async()=>{
   const fixture=savedCareer(42,100,({at,send,player})=>{
     at('uni');
     send({type:'studyCourse',course:'course-programming',quoteVersion:player().version});
@@ -95,29 +95,25 @@ test('a LAN prerequisite review keeps its dependent details through peer settlem
     await button(venue,'Data Structures').click();
     const details=venue.locator('.study-details');
     const prerequisite=button(details,'Study prerequisite Programming Fundamentals');
-    const review=dialog(page,'Review study');
+    assert(await button(venue,'Study Data Structures').isDisabled());
     const before=(await state(page)).player;
-    await prerequisite.click();
-    await review.getByText('Tuition $0.00',{exact:true}).waitFor();
     const settled=responseFor(peer,'endWeek');
     await button(peer,'End Week').click();
     assert((await (await settled).json()).receipt.settled);
     assert.equal((await state(page)).game.seats[1].phase,'finished');
-    await page.keyboard.press('Escape');
-    await review.waitFor({state:'hidden'});
-    assert(await prerequisite.evaluate(control=>control===document.activeElement));
     await details.getByRole('heading',{name:'Data Structures',exact:true}).waitFor();
-    const cancelled=(await state(page)).player;
-    assert.deepEqual([cancelled.cash,cancelled.minutes,cancelled.version],[before.cash,before.minutes,before.version]);
-    await prerequisite.press('Enter');
+    const unchanged=(await state(page)).player;
+    assert.deepEqual([unchanged.cash,unchanged.minutes,unchanged.version],[before.cash,before.minutes,before.version]);
     const committed=responseFor(page,'studyCourse');
-    await button(review,'Confirm study').click();
+    await prerequisite.press('Enter');
     const {receipt,snapshot:{player}}=await (await committed).json();
     assert.equal(receipt.amount,0);
     assert.equal(player.minutes,before.minutes-480);
     assert.equal(player.education.courses.find(course=>course.id==='course-programming').progress,2);
     assert.equal(player.education.courses.find(course=>course.id==='course-data-structures').progress,0);
     await details.getByText(/Programming Fundamentals · 2\/3 levels/).waitFor();
+    assert(await prerequisite.evaluate(control=>control===document.activeElement));
+    assert.equal(await dialog(page,'Review study').count(),0);
   });
 });
 
@@ -154,12 +150,8 @@ test('a remote Architecture plan resumes a partly paid prerequisite at Bovine', 
     const started = plan.locator('[data-course-row="course-data-structures"]');
     await started.getByText('3/4',{exact:true}).waitFor();
     const beforeStudy = (await state(page)).player;
-    await button(started,'Study Data Structures').click();
-    const review = dialog(page,'Review study');
-    await review.getByText('Tuition $0.00',{exact:true}).waitFor();
-    await review.getByText('Study time 2h 30m',{exact:true}).waitFor();
     const paid = responseFor(page,'studyCourse');
-    await button(review,'Confirm study').click();
+    await button(started,'Study Data Structures').click();
     const {receipt,snapshot:{player}} = await (await paid).json();
     assert(receipt.ok,receipt.message);
     assert.equal(receipt.amount,0);

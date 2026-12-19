@@ -58,14 +58,26 @@ function numericLine(name:string, done:number, needed:number, unit = '') {
   return {line:name + ' ' + amount + '/' + needed + (unit ? ' '+unit : ''), met:done + 1e-8 >= needed}
 }
 
-function educationChecks(requirements:Requirement, education:Education) {
+function educationRequirements(requirements:Requirement = {}):CareerStudyRequirements {
+  const {course,degree,education} = requirements
+  return {
+    subjects:[...new Set([...(course ? [course] : []),...(education?.subjects ?? [])])],
+    tracks:Object.entries(education?.tracks ?? {}),degree:Boolean(degree),
+  }
+}
+
+export function hasEducationRequirements(job:Job) {
+  const {subjects,tracks,degree} = educationRequirements(job.requires)
+  return subjects.length > 0 || tracks.length > 0 || degree
+}
+
+function educationChecks(requirements:CareerStudyRequirements, education:Education) {
   const checks: {line:string;met:boolean}[] = []
-  const subjects = new Set([...(requirements.education?.subjects ?? []), ...(requirements.course ? [requirements.course] : [])])
-  for (const subject of subjects) {
+  for (const subject of requirements.subjects) {
     const met = completedSubject(education,subject)
     checks.push({line:subject + (met ? ' completed' : ' required'),met})
   }
-  for (const [track,needed] of Object.entries(requirements.education?.tracks ?? {})) {
+  for (const [track,needed] of requirements.tracks) {
     const name = educationTracks[track as keyof typeof educationTracks] ?? track
     checks.push(numericLine(name,completedTrack(education,track),needed))
   }
@@ -108,7 +120,7 @@ export function officeOffer(job:Job, education:Education, history:readonly WorkE
     : minutes <= 0 ? 'No time left this week.' : undefined
   return {
     id:job.id,venue:job.venue,title:job.title,hourly:job.hourly,tier:job.tier,description:job.description,
-    version,available,blocked,hazard:jobHazardNote(job),education:educationChecks(job.requires ?? {},education),
+    version,available,blocked,hazard:jobHazardNote(job),education:educationChecks(educationRequirements(job.requires),education),
     experience:experienceChecks(job,history,speed,emergency),reapplyWeek,
   }
 }
@@ -118,13 +130,8 @@ const planSubjects:Readonly<Record<string,string[]>> = {'techno:junior':['Comput
 
 export function officeCareerPlan(job:Job, education:Education, offer:ReturnType<typeof officeOffer>, studyPercent:number,
   bookTime:(base:number,subject:string)=>number, priceFor:(base:number)=>number) {
-  const {course,degree,education:required} = job.requires ?? {}
-  const requirements:CareerStudyRequirements = {
-    subjects:[...new Set([...(course ? [course] : []),...(required?.subjects ?? [])])],
-    tracks:Object.entries(required?.tracks ?? {}),degree:Boolean(degree),
-  }
   return {
-    ...careerStudyPlan(education,requirements,{tracks:planTracks[job.venue] ?? [],subjects:planSubjects[job.id] ?? []},
+    ...careerStudyPlan(education,educationRequirements(job.requires),{tracks:planTracks[job.venue] ?? [],subjects:planSubjects[job.id] ?? []},
       studyPercent,bookTime,priceFor),
     educationRequired:Boolean(offer.education.length),educationMet:offer.education.every(check => check.met),
     experience:offer.experience,pooledExperience:hasPointGate(job.id),

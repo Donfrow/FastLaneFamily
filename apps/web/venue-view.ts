@@ -1,7 +1,7 @@
 import {catalog,duration,garbageProfile,hasGarbage,jobs,locationById,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {asset,escape} from './map-view.ts'
 import {workerPortraitImage} from './portrait-view.ts'
-import {action,close,heading} from './ui-controls.ts'
+import {action,ambientVenueGreeting,close,heading,mobilePicker} from './ui-controls.ts'
 import {apartmentBankView,apartmentView,belongingsView,parkView,homeComputer,onlinePaymentsView,type HomeSceneOptions} from './food-view.ts'
 import {careerSections,isCareerVenue,jobDescriptionMarkup} from './career-view.ts'
 import type {JobDisplayPreferences} from './presentation-settings.ts'
@@ -130,10 +130,10 @@ export function venueView(player:Player, view: VenueState) {
       if (category === 'payments') return onlinePaymentsView(player,pane,view.arrearsInput ?? '',view.housingResult ?? '')
       return apartmentBankView(player,pane,category,selection,view.bankDraft ?? defaultBankDraft(),result || purchase)
     }
-    return apartmentView(player,pane,location.name,purchase,result,resultArt,view.homeComputerOpen,view.showActionTimes,homeScene)
+    return apartmentView(player,pane,location.name,purchase,result,resultArt,view.homeComputerOpen,view.showActionTimes,homeScene,greeting)
   }
   if (pane === 'west-park' || pane === 'river-park') {
-    return parkView(player,pane,location.name,result,resultArt,view.showStatInfo,view.showActionTimes,homeScene)
+    return parkView(player,pane,location.name,result,resultArt,view.showStatInfo,view.showActionTimes,homeScene,greeting)
   }
   const products = player.shop
   const career = isCareerVenue(pane) ? careerSections(pane,player,view) : null
@@ -185,13 +185,20 @@ export function venueView(player:Player, view: VenueState) {
     .replace(' Education requirements unmet.','\nEducation requirements unmet.')
     .replace(' Not enough experience.','\nNot enough experience.')
     : escape(buffet && buffet.message === result ? `${result} Happiness +${buffet.happinessGain}.` : result)
-  const garbage = garbageProfile(pane)
+  const garbage = garbageProfile(pane,player.economyVersion === 2)
   const garbageHint = view.showStatInfo ? ` title="${Math.round(garbage.chance*100)}% chance of finding food. Risky finds can lower Health."` : ''
-  const libraryTools = library && !bank ? [
-    player.hiring.access.computer ? hiringLink('computer') : '',
-    player.bank.accessible ? action('open-bank','Online Payments','data-bank-tab="payments"')
-      +action('open-bank','Online Brokerage','data-bank-tab="exchange"') : '',
-  ].join('') : ''
+  const libraryServices = library && !bank ? [
+    ...(player.hiring.access.computer ? [['jobs','Job Applications',hiringLink('computer','Job Applications','data-picker-option="jobs"')]] : []),
+    ...(player.bank.accessible ? [
+      ['payments','Online Payments',action('open-bank','Online Payments','data-bank-tab="payments" data-picker-option="payments"')],
+      ['brokerage','Online Brokerage',action('open-bank','Online Brokerage','data-bank-tab="exchange" data-picker-option="brokerage"')],
+    ] : []),
+  ] : []
+  const categoryTabs = categories.map((name,index)=>[`category-${index}`,name] as const)
+  const categoryControls = categoryTabs.length ? `<nav class="desktop-venue-picker${retail ? ' retail-filters' : ''}" aria-label="Categories">
+    ${retail ? '<span class="retail-category-label">Categories</span>' : ''}${categoryTabs.map(([command,name])=>
+      action(command,escape(name),`data-picker-option="${command}" aria-pressed="${name === category}"`)).join('')}</nav>
+    ${mobilePicker('Category',categoryTabs,categoryTabs.find(([,name])=>name === category)?.[0] ?? categoryTabs[0][0])}` : ''
   const actions = [
     hasGarbage(pane) ? action('garbage','Eat From Garbage',`${player.minutes <= 0 ? 'disabled' : ''}${garbageHint}`) : '',
     hasWork ? workActions(player,pane,view.showActionTimes,warehouseClosed,retailSubview) : '',
@@ -215,8 +222,9 @@ export function venueView(player:Player, view: VenueState) {
     ${ticker}
     <div class="venue-content ${face ? '' : 'unstaffed'}">
       <aside class="rail">
-        ${libraryTools ? `<div class="venue-tools" role="group" aria-label="Library services">${libraryTools}</div>` : ''}
-        ${activity?.categories ?? service?.categories ?? (categories.length ? `<nav${retail ? ' class="retail-filters"' : ''} aria-label="Categories">${retail ? '<span class="retail-category-label">Categories</span>' : ''}${categories.map((name,index) => action('category-'+index,escape(name),`aria-pressed="${name === category}"`)).join('')}</nav>` : '')}
+        ${libraryServices.length ? `<div class="venue-tools desktop-venue-picker" role="group" aria-label="Library services">${libraryServices.map(([, ,button])=>button).join('')}</div>
+          ${mobilePicker('Library services',libraryServices.map(([value,label])=>[value,label]))}` : ''}
+        ${activity?.categories ?? service?.categories ?? categoryControls}
         ${retailSubview ? `<div class="retail-rail-footer">${receiptAndActions}</div>` : receiptAndActions}
       </aside>
       <section class="catalog${scrollServices || retail ? ' career-catalog' : ''}${retail ? ' retail-items' : ''}"${pane === 'employment' ? ' id="office-catalog"' : ''} aria-label="Catalog and services">
@@ -224,13 +232,14 @@ export function venueView(player:Player, view: VenueState) {
         ${club && category !== 'roles' ? `<div class="club-stage-composition">${clubStageMarkup({costume:view.stageCostume,
           flourishedAt:view.stageFlourishedAt,reducedMotion:view.stageReducedMotion})}${club.catalog}</div>`
           : activity?.catalog ?? service?.catalog ?? workplace?.catalog ?? ((cinema?.catalog ?? '')+(retail ? retailCatalog(group,player,selection,view.showActionTimes) : '')+(retailRole?.catalog ?? ''))}
-        ${hasWork && !workplace && !usesRetailWorkRole ? `<p class="shift">${job.title} · ${money(job.hourly)}/hour</p>
+        ${hasWork && !workplace && !usesRetailWorkRole ? `<p class="shift">${job.title} · ${money(player.career.hourly)}/hour</p>
           ${view.showJobDescriptions && isSecondaryWorkRole(job.id) ? jobDescriptionMarkup(job.description) : ''}` : ''}
         ${!activity && !service && !workplace && !library && !products.length && !hasWork ? `<p>${player.home === pane ? 'Your home' : escape(location.activity ?? 'No services are open in this demo.')}</p>` : ''}
         ${!player.minutes ? (scrollServices ? '<p>You are out of hours.</p>' : '<p>You are out of hours. You can still shop before leaving.</p>') : ''}
       </section>
       <aside class="right-rail">
         ${face ? portraitMarkup(pane,face,greeting,speaking,player.workerPortrait,view.feedback,warehouseClosed) : ''}
+        ${warehouseClosed ? ambientVenueGreeting(greeting) : ''}
         ${face ? '<div class="right-rail-details">' : ''}
         ${previewArt ? `<img class="item-art" src="${previewArt}" alt="${escape(garbageArt ? 'Garbage can' : shown?.item.name ?? '')}">` : cinema?.preview ?? activity?.preview ?? ''}
         ${actionError}

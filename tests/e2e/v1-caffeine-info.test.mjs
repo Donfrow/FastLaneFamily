@@ -119,12 +119,9 @@ test('Puber offers show the same caffeine quote and confirmed delivery discounts
     await button(dialog(page,'Phone'),'Close Phone').click();
 
     const bovine = await visit(page,'Campus & Civic','Bovine University');
-    await button(bovine,'Study Programming Fundamentals').first().click();
-    const study = dialog(page,'Review study');
-    await study.getByText(/Study time 6h 30m/).waitFor();
     const clear = await stats(page);
-    await button(study,'Confirm study').click();
-    await study.waitFor({state:'hidden'});
+    await button(bovine,'Study Programming Fundamentals').first().click();
+    await bovine.locator('[data-course-row="course-programming"]').getByText('1/3',{exact:true}).waitFor();
     assert.equal((await stats(page)).minutes,clear.minutes-390);
   } finally {
     await browser.close();

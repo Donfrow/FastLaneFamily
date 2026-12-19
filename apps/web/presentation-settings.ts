@@ -97,5 +97,5 @@ export function devicePresentation() {
 export type ReviewedTripQuote = NonNullable<ReturnType<typeof reviewedTrip>['quote']>
 
 export function shouldReviewTravel(confirmDestination:boolean, quick:boolean, {quote,fallback}:ReturnType<typeof reviewedTrip>) {
-  return Boolean(fallback && quote && quote.fare > 0) || (confirmDestination && !quick && quote?.arrives !== false)
+  return quote?.rideshareTip !== undefined || Boolean(fallback && quote && quote.fare > 0) || (confirmDestination && !quick && quote?.arrives !== false)
 }

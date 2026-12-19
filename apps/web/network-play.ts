@@ -2,20 +2,20 @@
 import {defaultTargets,portraitForSeat} from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
-import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,updatePublicTravel,type BoardView} from './map-view.ts'
+import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
 import {action,availableHomeSite,faces,heading,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player,type VenueState} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
 import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
-import {advancedFoodControl,autoEatControl,belongingsCategories,homeComputer,homeComputerNavigation,preserveDeskFocus,rotateBelongingsPreview} from './food-view.ts'
+import {advancedFoodControl,autoEatControl,belongingsCategories,homeComputer,homeComputerNavigation,playerNotices,preserveDeskFocus,rotateBelongingsPreview} from './food-view.ts'
 import {purchaseCommand,purchaseConfirmation,retailOfferImage,retailOffers,retailPurchase,reviewPurchase,updatePurchasePack,updatePurchaseQuantity,type PurchaseReview,type RetailPurchaseCommand} from './retail-view.ts'
 import {clearRetailInspection,focusRetailAction,focusRetailRow,newRetailVisit,retailCategoryChange,retailReceiptText,retailResult} from './retail-visit.ts'
 import {housingCommand,housingConfirmation,housingPhone,housingReview,type HousingReview} from './housing-view.ts'
-import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,hudAdvancement,learningCommand,learningConfirmation,learningControls,officeApplication,phoneJobAlerts,readLearning,reviewStudy,universityEntryCategory,universityPreferences,type LearningReview} from './career-view.ts'
+import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,focusStudyButton,hudAdvancement,learningControls,officeApplication,phoneJobAlerts,readLearning,studyCommand,universityEntryCategory,universityPreferences} from './career-view.ts'
 import {hudVitals,phoneScores} from './score-view.ts'
 import {compactControllerQuery,dockMapClocks,mapControls,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
 import {bankConfirmation,bankReview,defaultBankDraft,isBankActionType,setBankTickerPaused,updateBankDraft,type BankReview} from './bank-view.ts'
 import {focusPawnTitle,pawnConfirmation,pawnReview,repairReview,type PawnReview} from './pawn-view.ts'
-import {deliveryConfirmation,deliveryPanel,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
+import {deliveryConfirmation,deliveryPanel,deliveryPurchaseMessage,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
 import {caffeineReceipt} from './caffeine-view.ts'
 import {buffetReport,rememberedCasinoStake,serviceReceipt,serviceReview} from './services-view.ts'
 import {cinemaProgram} from './cinema-view.ts'
@@ -24,7 +24,7 @@ import {reviewFocus} from './review-focus.ts'
 import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus} from './venue-feedback.ts'
 import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
 import {redirectCommand,redirectReview} from './trip-view.ts'
-import {preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview} from './transport-view.ts'
+import {missedRideshare,preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,rideshareTipOptions,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview,type TravelPrompt} from './transport-view.ts'
 import {isTravelMode,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
 import {hiringConfirmation,hiringLink,hiringPanel,newHiringDraft,reviewOnlineHiring,type HiringReview,type OnlineChannel} from './hiring-view.ts'
 import {clubCommand,isClubRequest} from './club-view.ts'
@@ -32,39 +32,44 @@ import {focusNewsAction,newsResult,newsRivalResponse,newsSubmission,type NewsRes
 import {weekendPlayback} from './weekend-view.ts'
 import {privateCbcMusic,visibleTurnNoticeSounds} from './turn-notice-view.ts'
 import {weeklyRecapBody} from './recap-view.ts'
-import {noticeState} from './player-notices.ts'
+import {dismissedNoticeKind} from './player-notices.ts'
+import {chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
 import {weekStartView} from './week-start-view.ts'
-import {newspaperView} from './newspaper-view.ts'
+import {weeklyNoticePage} from './weekly-notice.ts'
+import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view.ts'
 import {publicNews} from './public-news.ts'
 import {screenAwake} from './screen-awake.ts'
 import {diagnosticsView} from './diagnostics-view.ts'
-import {venueEntryQuip} from './venue-quip.ts'
+import {purchaseMessage,venueEntryQuip,venuePurchaseLine} from './venue-quip.ts'
 import {pickClubStageCostume} from './club-stage-view.ts'
 import {devicePresentation,shouldReviewTravel,type ReviewedTripQuote} from './presentation-settings.ts'
 import {preserveSettingsSearch,updateSettingsSearch} from './settings-search.ts'
 import {tripRevision} from '../../packages/game-core/travel-redirect.ts'
 import {captureTurn,turnCastViewer,type CastFrame,type CastPacket} from './turn-cast.ts'
-import './lan.css'
+import {mapAnimationClock} from './map-animation-clock.ts'
+import {turnCastAudioOutput,turnCastAudioPublisher,turnCastAudioScreen} from './turn-cast-audio.ts'
+import {tvPanelContent,tvPanelScroll} from './tv-panel-scroll.ts'
+import './network.css'
 
-type Presence = 'connected' | 'recovering' | 'dropped'
+type Presence = 'connected' | 'recovering' | 'dropped' | 'removed'
 type RoomMode = 'simultaneous' | 'turn-based' | 'turn-cast' | 'device-turns'
 type WaitingBoard = Pick<BoardView,'week'|'phase'|'active'|'winners'>
 type Seat = {id:number;name:string;portrait:string;presence:Presence}
 type Snapshot = {
   type:'snapshot'; role:'host'|'player'; code:string; capacity:number; revision:number; serverTime:number;
   mode?:RoomMode; manager?:boolean; hidePlayerTurns?:boolean;
-  endedByHost?:boolean;
-  game:BoardView|WaitingBoard|null; seats:Seat[]; seat?:number; player?:Player|null;
+  endedByHost?:boolean; bulletin?:TurnBulletin|null;
+  canContinue?:boolean; retired?:boolean;
+  game:BoardView|WaitingBoard|null; seats:Seat[]; seat?:number; player?:Player|null; timeExhaustedWeek?:number;
   pending?:PendingRejoin[];
 }
 type Admission = {code:string;capacity:number;open:boolean;ended?:boolean;openSeats:number;mode?:RoomMode;dropped:{id:number;name:string}[];
   hidePlayerTurns?:boolean;portraits?:{taken:string[];automatic:string}}
 type Reply = {snapshot?:Snapshot;receipt?:Receipt;recoverySecret?:string;pending?:boolean}
 type Form = 'home'|'devices'|'host'|'host-turn-based'|'host-turn-cast'|'host-device-turns'|'join'|'recover'
-type Prompt = {kind:'travel';destination:string} |
+type Prompt = TravelPrompt |
   PurchaseReview |
   {kind:'housing';review:Exclude<HousingReview,{type:'scheduleLease'}>} |
-  {kind:'learning';review:LearningReview} |
   {kind:'bank';review:BankReview} |
   {kind:'pawn';review:PawnReview} |
   {kind:'delivery';review:DeliveryReview} |
@@ -74,11 +79,16 @@ type Prompt = {kind:'travel';destination:string} |
 type Payload = Command extends infer C ? C extends Command ? Omit<C,'id'|'week'|'seat'> : never : never
 
 const board = document.querySelector<HTMLElement>('#board')!
-const castViewer = turnCastViewer(board)
+const animationClock = mapAnimationClock()
+const castViewer = turnCastViewer(board,animationClock.now)
+const panelScroll = tvPanelScroll(board)
 const travelFocus = reviewFocus(board)
-const sound = gameAudio(board)
+const castAudio = turnCastAudioPublisher(scheduleCast,()=>snapshot?.mode === 'turn-cast' && canPlay(snapshot))
+const sound = gameAudio(board,castAudio.observer)
+const castOutput = turnCastAudioOutput(sound)
+const displayAudio = turnCastAudioScreen('host',syncHostAudio)
 const awake = screenAwake(board)
-const hostNews = publicNews(board,sound,render)
+const hostNews = publicNews(board,sound,render,()=>displayAudio.enabled())
 const weekendMusic = weekendPlayback()
 const presentation = devicePresentation()
 const small = matchMedia(compactControllerQuery)
@@ -107,6 +117,7 @@ let hidePlayerTurns = false
 let setupTransport:TransportProfile = 'starter'
 let learningOptions = defaultLearning
 let intro = true
+const introMusic = {track:'introtheme',owner:'network:setup'}
 let approval = false
 let rejected = false
 let notice = ''
@@ -114,6 +125,7 @@ let admissionTimer:number|undefined
 let recoverySecret = ''
 let tvRoom: string|undefined
 let hostInfoMinimized = false
+let tvControlsOpen = false
 let socket:WebSocket|undefined
 let reconnectTimer:number|undefined
 let approvalTimer:number|undefined
@@ -140,7 +152,6 @@ let housingResult = ''
 const universityView = universityPreferences(true)
 const casinoStakes = new Map<string,string>()
 let management = false
-const notices = noticeState()
 let newspaper:NonNullable<Parameters<typeof newspaperView>[0]>|undefined
 let deliveryPage: DeliveryPage | null = null
 let deliveryDraft = newDeliveryDraft()
@@ -176,20 +187,41 @@ function sendWatch() {
 function showCast() {
   const room = snapshot
   const watching = allowsTurnCast(room) && (room?.role === 'host' || (watchingTurn && !canPlay(room)))
-  castViewer.update(watching && !signal ? castFrame : null,publicGame(room),revisionTime)
+  castViewer.update(watching && !signal ? castFrame : null,publicGame(room),room?.role === 'host')
+  if (room?.role === 'host') syncHostAudio()
+}
+
+function syncHostAudio() {
+  const room = snapshot
+  if (room?.role !== 'host') return
+  if (!room.game) {
+    sound.use(intro ? introMusic : undefined)
+    return
+  }
+  const frame = !signal && room.game?.phase === 'active' && room.game.active === castFrame?.seat &&
+    room.game.week === castFrame.week ? castFrame : null
+  const outputEnabled = displayAudio.enabled()
+  if (room.bulletin) {
+    castOutput.sync(undefined,'')
+    playTurnBulletin(sound,room.bulletin,outputEnabled)
+    return
+  }
+  const enabled = outputEnabled && !hostNews.alertKey()
+  if (!castOutput.sync(frame?.audio,frame ? `${room.code}:${frame.seat}:${frame.week}` : '',revisionTime,enabled)) hostNews.syncAudio()
 }
 
 function scheduleCast() {
-  if (castTimer !== undefined || !allowsTurnCast(snapshot) || !canPlay(snapshot) || socket?.readyState !== WebSocket.OPEN || signal) return
+  if (castTimer !== undefined || snapshot?.bulletin || !allowsTurnCast(snapshot) || !canPlay(snapshot) || socket?.readyState !== WebSocket.OPEN || signal) return
   castTimer = window.setTimeout(()=>{
     castTimer = undefined
     const room = snapshot
-    if (!room?.game || !allowsTurnCast(room) || !canPlay(room) || socket?.readyState !== WebSocket.OPEN || signal) return
+    if (!room?.game || room.bulletin || !allowsTurnCast(room) || !canPlay(room) || socket?.readyState !== WebSocket.OPEN || signal) return
     if (socket.bufferedAmount > 0) {
       scheduleCast()
       return
     }
-    const packet = JSON.stringify({type:'cast-frame',week:room.game.week,revision:room.revision,...captureTurn(board)})
+    const packet = JSON.stringify({type:'cast-frame',week:room.game.week,revision:room.revision,...captureTurn(board),
+      audio:room.mode === 'turn-cast' ? castAudio.capture() : undefined})
     if (packet === lastCast) return
     socket.send(packet)
     lastCast = packet
@@ -198,7 +230,7 @@ function scheduleCast() {
 
 new MutationObserver(records=>{
   if (records.some(({target,attributeName})=>!(target instanceof Element &&
-    ((attributeName === 'style' && target.matches('.pawn')) || attributeName === 'data-still')))) scheduleCast()
+    (target.matches('.pawn') && ['style','data-facing','hidden'].includes(attributeName ?? '') || attributeName === 'data-still')))) scheduleCast()
 }).observe(board,{subtree:true,childList:true,characterData:true,attributes:true})
 for (const event of ['input','change','scroll']) board.addEventListener(event,scheduleCast,true)
 
@@ -270,18 +302,22 @@ function showVenue(id:string,recenter = true) {
     ? universityEntryCategory(player,universityView.read(seat).category) : venueCategories(id,player)[0] ?? null,
     stageCostume:id === 'bare' ? pickClubStageCostume() : undefined}
   if (id === 'casino' && seat) venue.serviceStake = casinoStakes.get(seat) ?? venue.serviceStake
-  if (faces[id] && !(id === 'warehouse' && publicGame(snapshot)?.town.warehouseClosed)) {
-    say(venueEntryQuip(id,faces[id].greeting,player?.services.casino ?? undefined))
-  }
+  const closed = id === 'warehouse' && publicGame(snapshot)?.town.warehouseClosed
+  const welcome = venueEntryQuip(closed ? 'warehouse-closed' : id,closed ? '' : faces[id]?.greeting,player?.services.casino ?? undefined)
+  if (welcome) say(welcome)
 }
 
 function startTrip(quote:ReviewedTripQuote|null) {
   if (busy || !quote?.affordable) return
   prompt = null
   void transact(async () => {
+    const receipt = await playerAction({type:'travel',destination:quote.destination,mode:quote.mode,quoteVersion:quote.version,rideshareTip:quote.rideshareTip})
+    if (receipt.rideshareMissed) {
+      prompt = {kind:'rideshare-missed',destination:quote.destination,message:receipt.message}
+      return
+    }
     clearGreeting()
-    venue = emptyVenue()
-    await playerAction({type:'travel',destination:quote.destination,mode:quote.mode,quoteVersion:quote.version})
+    if (snapshot?.player?.trip) venue = emptyVenue()
     hiringChannel = null
     phone = false
     statsPanel = false
@@ -309,7 +345,6 @@ function resetPrivate() {
   arrearsInput = ''
   housingResult = ''
   recap = false
-  notices.clear()
   deliveryPage = null
   deliveryDraft = newDeliveryDraft()
   deliveryResult = ''
@@ -329,23 +364,41 @@ function canPlay(room:Snapshot|null) {
     (game.active === null || game.active === seat)
 }
 
+function continuationChoices(room:Snapshot) {
+  if (room.game?.phase !== 'continuation') return ''
+  if (room.canContinue) {
+    const disabled = busy || signal ? 'disabled' : ''
+    return `<p>Do you want to keep playing?</p>
+      ${action('continue-after-win','Keep playing',`class="primary" ${disabled}`)}
+      ${action('stop-after-win','Stop playing',disabled)}`
+  }
+  return '<p>Waiting for the remaining players to choose.</p>'
+}
+
 function update(next:Snapshot) {
   if (snapshot?.code === next.code && snapshot.role === next.role && next.revision < snapshot.revision) return
+  if (next.role === 'host' && next.endedByHost && next.game?.phase === 'over') {
+    location.replace('/network')
+    return
+  }
   const previous = snapshot
   if (next.code !== previous?.code || next.game?.phase !== previous?.game?.phase ||
       next.game?.active !== previous?.game?.active || next.game?.week !== previous?.game?.week) {
     castFrame = null
     lastCast = ''
   }
-  if (next.code !== previous?.code) watchingTurn = false
+  if (next.code !== previous?.code) {
+    castViewer.clear()
+    watchingTurn = false
+    hostInfoMinimized = false
+    tvControlsOpen = false
+    prompt = null
+  }
   const player = next.player
   const prior = previous?.player
-  const exhaustedOnRoute = canPlay(previous) && prior?.trip && !player?.trip && player?.recap?.endedByTravel &&
-    player.recap.week === previous?.game?.week && prior.recap?.week !== player.recap.week
   revisionTime = next.serverTime - Date.now()
+  animationClock.sync(next.serverTime)
   snapshot = next
-  if (next.role === 'host' && next.mode === 'turn-cast' && next.game?.phase === 'active' &&
-      (!previous?.game || previous.game.week === 1 && previous.game.phase === 'briefing')) hostInfoMinimized = true
   if (menuRequested) {
     const normalEntry = new URL(location.href)
     normalEntry.searchParams.delete('menu')
@@ -376,7 +429,13 @@ function update(next:Snapshot) {
     }
   }
   render()
-  if (exhaustedOnRoute && !signal) sound.fx('endturn')
+  if (!signal && previous?.code === next.code && previous.role === next.role) {
+    const week = previous.game?.week
+    const exhausted = next.role === 'player'
+      ? next.timeExhaustedWeek === week && previous.timeExhaustedWeek !== week
+      : next.mode === 'turn-cast' && displayAudio.enabled() && timeExpiredOnBoard(publicGame(previous),publicGame(next))
+    if (exhausted) sound.fx('endturn')
+  }
 }
 
 function removed(reason:string) {
@@ -441,11 +500,16 @@ async function refreshSession() {
   clearTimeout(reconnectTimer)
   refreshingSession = epoch
   try {
-    const {snapshot:next} = await request<Reply>('/api/session')
-    if (epoch !== sessionEpoch || snapshot?.code !== room.code || !next) return
+    const {snapshot:next} = await readSession(room.code)
+    if (epoch !== sessionEpoch || snapshot?.code !== room.code || !next || next.code !== room.code) return
+    if (next.role === 'player' && next.seats.find(seat=>seat.id === next.seat)?.presence !== 'connected') {
+      const previous = socket
+      socket = undefined
+      previous?.close()
+    }
     if (signal || next.revision > snapshot.revision) update(next)
   } catch (error) {
-    if (epoch === sessionEpoch && error instanceof ApiError && [401,403,404,410].includes(error.status)) {
+    if (epoch === sessionEpoch && error instanceof ApiError && [400,401,403,404,410].includes(error.status)) {
       removed('This connection ended. Enter the room code to recover a dropped seat.')
     }
   } finally {
@@ -470,6 +534,15 @@ async function request<T>(path:string, body?:unknown):Promise<T> {
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) throw new ApiError(payload.error ?? 'Could not connect to the room server.',response.status)
   return payload as T
+}
+
+async function readSession(expectedCode?:string) {
+  try {
+    return await request<Reply>('/api/session')
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error
+    return request<Reply>('/api/session/resume',{code:expectedCode})
+  }
 }
 
 async function transact(task:() => Promise<void>) {
@@ -581,7 +654,7 @@ function seatForm(kind:'join'|'create-turn-based'|'create-device-turns', fallbac
       <label class="food-setting"><input type="checkbox" name="hide-player-turns"${hidePlayerTurns ? ' checked' : ''}> Hide player turns</label>
       <p>When enabled, waiting players can only see whose turn it is.</p>` : ''}
     ${kind !== 'join' ? startingRules(opening)+advancedFoodControl(advancedFood)+transportSettings(setupTransport)+learningControls(learningOptions) : ''}
-    <div class="setup-buttons"><button class="primary" type="submit">${kind === 'join' ? 'Join room' : 'Create room'}</button>${action('intro-music','Play intro music')}</div>
+    <div class="setup-buttons"><button class="primary" type="submit">${kind === 'join' ? 'Join room' : 'Create room'}</button>${kind === 'join' ? '' : action('intro-music','Play intro music')}</div>
     </form>`
 }
 
@@ -707,21 +780,45 @@ function hostView(room:Snapshot) {
     const position = publicVenueLabel(current,game?.phase)
     return `<li data-seat="${seat.id}"><div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong>Seat ${seat.id} · ${escape(seat.name)}</strong>
       ${publicSeatStatusMarkup(current,seat.presence)}${position ? `<span id="public-location-${seat.id}" data-public-location>${escape(position)}</span>` : ''}${publicTravelMarkup(current)}</div></div>
-      ${!started || ended ? '' : action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"${position ? ` aria-describedby="public-location-${seat.id}"` : ''}`)}</li>`
+      ${!started || ended || seat.presence === 'removed' ? '' : action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"${position ? ` aria-describedby="public-location-${seat.id}"` : ''}`)}</li>`
   })
   const hidden = hostInfoMinimized ? ' hidden' : ''
+  const status = room.endedByHost ? 'Game ended by host'
+    : game?.phase === 'continuation' ? `${winner} won. Waiting for the remaining players to choose.`
+    : ended ? (winner ? winner + ' won' : 'Room closed') : publicWeekLabel(game)
+  const join = started ? '' : action('start','Start game',ready ? 'class="primary"' : 'disabled')
+  const tv = ended ? '' : tvRoom === room.code
+    ? `<a class="tv-launch" href="/display"${returningFromTV ? '' : ' target="fastlane-tv" rel="noopener"'}>Open TV display</a>`
+    : action('enable-tv','Enable TV display')
+  if (room.mode === 'turn-cast') {
+    const open = tvControlsOpen
+    return `<div class="host-info cast-host-info"><section class="room-banner" aria-label="TV room status">
+      <h1>Room <strong>${escape(room.code)}</strong></h1>
+      <p>${active ? `${escape(active.name)} is playing their turn.` : `${status} · ${room.seats.length}/${room.capacity} players`}</p>
+      ${join}${!started ? tv : ''}${ended ? '<a class="tv-launch" href="/network">New game</a>' : ''}
+    </section><div class="tv-footer-actions">
+      ${action('toggle-host-info','<span aria-hidden="true">⚙</span>',`class="tv-controls-icon" aria-label="TV controls" title="TV controls" aria-expanded="${open}" aria-controls="host-info-controls"`)}
+    </div><section class="tv-room-panel" id="host-info-controls" aria-label="TV controls"${open ? '' : ' hidden'}>
+      ${tvPanelContent(`<section class="room-roster" aria-label="Room roster"><h2>Players</h2><ul>${seatCards.join('')}</ul>${rejoinControls(room.pending ?? [])}</section>
+      ${publicClosureMarkup(game)}${hostNews.summary()}
+      <div class="tv-room-controls">
+        ${action('enable-tv-audio','Enable TV audio')}${sound.musicControl()}${sound.soundControl()}${awake.markup()}${started ? tv : ''}
+        ${started && !ended ? action('end-game','End game') : ''}${recoveryDownload()}${ended ? '' : action('room-menu','Room menu')}
+      </div>`)}
+    </section></div>${newspaperView(room.bulletin,'projection')}${kickoff()}${endGameReview(room)}`
+  }
   return `<div class="host-info"><section class="room-banner" aria-label="Host room controls"><h1>Room <strong>${escape(room.code)}</strong></h1>
     ${action('toggle-host-info',hostInfoMinimized ? 'Show host info' : 'Minimize host info',`aria-expanded="${!hostInfoMinimized}" aria-controls="host-info-details host-info-controls"`)}
     ${started && !ended ? action('end-game','End game') : ''}
     ${ended ? '<a class="tv-launch" href="/network">New game</a>' : ''}
     ${active ? `<p role="status">${escape(active.name)} is playing their turn.</p>` : ''}
     <div class="tv-room-controls" id="host-info-controls"${hidden}>
-    <p>${room.endedByHost ? 'Game ended by host' : ended ? (winner ? winner + ' won' : 'Room closed') : publicWeekLabel(game)} · ${room.seats.length}/${room.capacity} players</p>
+    <p>${status} · ${room.seats.length}/${room.capacity} players</p>
     ${publicClosureMarkup(game)}
     ${sound.musicControl()}${sound.soundControl()}${awake.markup()}
-    ${started ? '' : action('start','Start game',ready ? 'class="primary"' : 'disabled')}
+    ${join}
     ${recoveryDownload()}
-    ${ended ? '' : tvRoom === room.code ? `<a class="tv-launch" href="/display"${returningFromTV ? '' : ' target="fastlane-tv" rel="noopener"'}>Open TV display</a>` : action('enable-tv','Enable TV display')}
+    ${tv}
     ${ended ? '' : action('room-menu','Room menu')}
     </div></section><div id="host-info-details"${hidden}>
     <section class="room-roster" aria-label="Room roster"><h2>Players</h2><ul>${seatCards.join('')}</ul>
@@ -735,7 +832,7 @@ function turnRoster(room:Snapshot, kick = false) {
   return `<ul class="turn-roster">${room.seats.map(seat => `<li data-seat="${seat.id}">
     <div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong>Seat ${seat.id} · ${escape(seat.name)}</strong>
     <span>${escape(seat.presence)}${room.game?.phase === 'active' && room.game.active === seat.id ? ' · Taking their turn' : ''}</span></div></div>
-    ${kick && seat.id !== room.seat ? action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"`) : ''}</li>`).join('')}</ul>`
+    ${kick && seat.id !== room.seat && seat.presence !== 'removed' ? action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"`) : ''}</li>`).join('')}</ul>`
 }
 
 function turnManagement(room:Snapshot) {
@@ -754,18 +851,18 @@ function localMapControls() {
 
 function review(player:Player) {
   if (player.trip?.hold) return redirectReview(player.trip)
+  if (prompt?.kind === 'rideshare-missed') return missedRideshare(prompt.message,'cancel',Boolean(player.minutes))
   if (prompt?.kind === 'delivery') return deliveryConfirmation(prompt.review,'cancel')
   if (prompt?.kind === 'pawn') return pawnConfirmation(prompt.review,'cancel')
   if (prompt?.kind === 'bank') return bankConfirmation(prompt.review,'cancel')
-  if (prompt?.kind === 'learning') return learningConfirmation(prompt.review,'cancel')
   if (prompt?.kind === 'housing') return housingConfirmation(prompt.review,'cancel')
   if (prompt?.kind === 'travel') {
     const destination = locationById.get(prompt.destination)!
     const travelMode = selectedTravelMode(player,transport)
-    const {quote,fallback} = reviewedTrip(player,publicGame(snapshot)!.town,prompt.destination,travelMode)
+    const {quote,fallback} = reviewedTrip(player,publicGame(snapshot)!.town,prompt.destination,travelMode,prompt.tip)
     return `<section class="overlay confirm private" role="dialog" aria-modal="true" aria-label="Travel review">
       ${heading('Travel to '+escape(destination.name),'cancel','Close travel review')}
-      <div class="review-content">${travelOptions(player,travelMode,'transport')}${localMapControls()}
+      <div class="review-content">${travelOptions(player,travelMode,'transport')}${rideshareTipOptions(quote?.rideshareTip)}${localMapControls()}
       ${fallback ? `<p>Chauffeur unavailable. This trip uses ${fallback}.</p>` : ''}
       ${quote ? `<p>Travel time <strong>${duration(quote.minutes)}</strong> · Fare <strong>${money(quote.fare)}</strong></p>` : '<p>No route is available.</p>'}
       ${quote && !quote.arrives ? '<p>The week ends before you arrive.</p>' : ''}
@@ -800,11 +897,11 @@ function displayedCash(player:Player) {
   return venue.casinoPendingCash ?? (stage && casinoStageRevealing(stage,presentation.reducedMotion) ? stage.previousCash : player.cash)
 }
 
-function controllerMapControls(player:Player,town:BoardView['town'],week:number,weeklyWindow:boolean) {
+function controllerMapControls(player:Player,town:BoardView['town'],week:number,weeklyWindow:boolean,cbcFirst:boolean) {
   const disabled = Boolean(prompt || player.trip || phone || deliveryPage || hiringChannel || busy || signal || management)
   const travelDisabled = Boolean(prompt || player.trip?.hold || phone || deliveryPage || hiringChannel || busy || signal || management || newspaper)
   const updates = !prompt && !venue.pane && !player.trip && !phone && !deliveryPage && !management
-    ? notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,weeklyWindow) : ''
+    ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,weeklyWindow,cbcFirst) : ''
   return mapControls(player,town,Date.now()+revisionTime,{map:camera,week,cash:displayedCash(player),
     showHealth:presentation.preferences.showStateValues,
     settleOnVenueExit:Boolean(venue.pane && player.settleOnVenueExit),
@@ -825,11 +922,14 @@ function controllerView(room:Snapshot,finder:string,clocks:string) {
     const canStart = room.seats.length >= 2
     const summary = !game ? creatorInLobby ? canStart ? 'Ready to start' : 'Waiting for another player' : 'Waiting for host to start'
       : game.phase === 'over' ? (room.endedByHost ? 'Game ended by host' : winner ? winner + ' won' : 'Room closed')
+      : game.phase === 'continuation' ? winner + ' won'
+      : room.retired ? 'Your game is complete'
       : game.phase === 'briefing' ? `Week ${game.week} briefing`
       : turns ? active ? 'Waiting for '+escape(active.name) : 'Waiting for your turn'
       : 'Waiting for other players'
     return `<section class="overlay gate" aria-label="Player waiting area"><p>Room ${escape(room.code)} · Seat ${room.seat}</p>
       <h2 data-waiting-summary tabindex="-1">${summary}</h2>${turns && game?.phase === 'active' ? `<p>Week ${game.week}</p>` : ''}
+      ${continuationChoices(room)}
       ${!turns && game?.phase === 'active' && player?.phase === 'finished' && seat?.presence === 'connected' && !signal
         ? '<p>You’re connected. Your week is complete.</p>' : ''}
       ${turns && !game ? turnRoster(room) : `<p>${escape(seat?.name ?? '')}</p>`}
@@ -839,7 +939,13 @@ function controllerView(room:Snapshot,finder:string,clocks:string) {
       ${player?.recap ? action('recap','Previous Week Recap') : ''}
       </section>${player ? recapView(player) : ''}${turnManagement(room)}`
   }
-  if (player.startPending) return weekStartView(game.week,notices.markup(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo))
+  if (room.bulletin) return newspaperView(room.bulletin,'player')
+  if (player.startPending) {
+    const cbcFirst = room.mode === 'turn-cast'
+    const updates = playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,false,cbcFirst)
+    const hasCbc = !player.weeklyNoticesClosed && !player.dismissedWeeklyNotices?.cbc && player.cbcNotices.length > 0
+    return weekStartView(game.week,updates,undefined,!cbcFirst || !hasCbc)
+  }
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}${sound.toggleControls()}</div>
@@ -862,7 +968,9 @@ function renderCastWaiting(room:Snapshot) {
   const game = room.game
   const active = game?.phase === 'active' ? room.seats.find(seat=>seat.id === game.active) : undefined
   const winners = room.seats.filter(seat=>game?.winners.includes(seat.id)).map(seat=>escape(seat.name)).join(' and ')
-  const summary = game?.phase === 'over' ? (winners ? winners+' won' : 'Room closed') : game?.phase === 'briefing' ? `Week ${game.week} briefing` :
+  const summary = game?.phase === 'over' ? (winners ? winners+' won' : 'Room closed')
+    : game?.phase === 'continuation' ? winners+' won' : room.retired ? 'Your game is complete'
+    : game?.phase === 'briefing' ? `Week ${game.week} briefing` :
     active ? `${escape(active.name)} is playing their turn.` : 'Waiting for your turn'
   const canWatch = allowsTurnCast(room) && game?.phase === 'active'
   const watch = canWatch ? action('watch-turn',watchingTurn ? 'Stop watching' : 'Watch turn',`aria-pressed="${watchingTurn}"`) : ''
@@ -870,7 +978,7 @@ function renderCastWaiting(room:Snapshot) {
   const content = (canWatch && watchingTurn && castFrame && !signal
     ? `<div class="cast-watch-controls"><p role="status">${summary}</p>${watch}${manage}</div>`
     : `<section class="overlay gate" aria-label="Player waiting area"><h2 data-waiting-summary tabindex="-1">${summary}</h2>
-      ${watch}${manage}${action('room-menu','Room menu')}${signal ? `<p role="status">${escape(signal)}</p>` : ''}</section>`) + turnManagement(room)
+      ${continuationChoices(room)}${watch}${manage}${action('room-menu','Room menu')}${signal || notice ? `<p role="status">${escape(signal || notice)}</p>` : ''}</section>`) + turnManagement(room)
   let overlay = board.querySelector<HTMLElement>(':scope > .cast-waiting')
   if (!overlay) {
     board.innerHTML = '<div class="cast-waiting"></div>'
@@ -895,6 +1003,8 @@ function renderCastWaiting(room:Snapshot) {
 
 function render() {
   board.classList.toggle('cast-host',snapshot?.mode === 'turn-cast' && snapshot.role === 'host')
+  sound.profile(snapshot?.mode === 'turn-cast' && snapshot.role === 'player' ? 'tv-controller' : 'default')
+  displayAudio.room(snapshot?.mode === 'turn-cast' && snapshot.role === 'host' && snapshot.game?.phase !== 'over' ? snapshot.code : undefined)
   const waitingCast = snapshot?.role === 'player' && snapshot.game && !canPlay(snapshot) &&
     ((snapshot.mode === 'device-turns' && snapshot.hidePlayerTurns) || (allowsTurnCast(snapshot) && snapshot.game.phase === 'active'))
   if (waitingCast && snapshot) {
@@ -913,8 +1023,10 @@ function render() {
   const view = publicGame(snapshot) ?? undefined
   const host = snapshot?.role === 'host'
   awake.update(host && view?.phase !== 'over')
-  hostNews.update(host ? snapshot?.code : undefined,view)
+  hostNews.update(host && snapshot?.mode !== 'turn-cast' ? snapshot?.code : undefined,view)
   const playing = canPlay(snapshot)
+  const playerBulletin = playing ? snapshot?.bulletin : undefined
+  const hadBulletin = Boolean(board.querySelector('[data-action="continue-turn-bulletin"]'))
   const map = host ? 'city' : camera
   const contentScroll = board.querySelector('.venue-content')?.scrollTop ?? 0
   const hostSetupScroll = board.querySelector('.host-setup-settings')?.scrollTop ?? 0
@@ -924,19 +1036,21 @@ function render() {
   const hadWeekStart = Boolean(board.querySelector('.week-start-panel'))
   const previousWait = board.querySelector('[data-waiting-summary]')?.textContent
   const hadTurn = Boolean(board.querySelector('.your-turn'))
-  const startScroll = board.querySelector('.week-start-notices')?.scrollTop ?? 0
+  const startScroll = board.querySelector(weeklyNoticePage)?.scrollTop ?? 0
   const reading = Boolean(board.querySelector('.newspaper-reader'))
   const recapScroll = board.querySelector('.weekly-recap .phone-content')?.scrollTop ?? 0
   const restoreSettingsSearch = preserveSettingsSearch(board)
   const oldRedirect = Boolean(board.querySelector('[aria-label="Review redirect"]'))
-  const hostInfoScroll = board.querySelector('.host-info')?.scrollTop ?? 0
+  const tvControlsShown = board.classList.contains('cast-host')
+  const hostInfoScroll = tvControlsShown ? panelScroll.top() : board.querySelector('.host-info')?.scrollTop ?? 0
   const focused = document.activeElement instanceof HTMLElement && board.contains(document.activeElement) ? document.activeElement : null
+  const focusedHostSetting = host && focused instanceof HTMLInputElement && focused.closest('.tv-room-panel') ? focused : null
   const activeAction = venueCatalogRow(focused) || focused?.dataset.mapIcon ? undefined : focused?.dataset.action
   const activeName = focused instanceof HTMLInputElement ? focused.name : ''
   const activeValue = focused instanceof HTMLInputElement ? focused.value : ''
   const privatePlayer = snapshot?.player
-  const controls = playing && view && privatePlayer && !privatePlayer.startPending
-    ? controllerMapControls(privatePlayer,view.town,view.week,snapshot?.mode !== 'turn-based' && view.week > 1) : undefined
+  const controls = playing && view && privatePlayer && !privatePlayer.startPending && !playerBulletin
+    ? controllerMapControls(privatePlayer,view.town,view.week,snapshot?.mode !== 'turn-based' && view.week > 1,snapshot?.mode === 'turn-cast') : undefined
   const clocks = dockMapClocks(controls,small.matches)
   const privatePawn = controls && privatePlayer ? {seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
   const world = mapMarkup(map,view,Boolean(controls && !newspaper),workplace(privatePlayer),host,controls,privatePawn)
@@ -966,24 +1080,28 @@ function render() {
   sizeHostSetup(hostSetupScroll)
   announcePublicTravel(board,host && !snapshot?.endedByHost ? snapshot?.code : undefined,view)
   const player = snapshot?.player
-  const owner = player ? `lan:${snapshot?.code}:${player.id}:${view?.week}` : ''
+  const owner = player ? `network:${snapshot?.code}:${player.id}:${view?.week}` : ''
   const weekendCue = weekendMusic(owner,Boolean(board.querySelector('.weekend-card')) && !signal)
-  if (host) hostNews.syncAudio()
-  else if (!snapshot && !approval && !rejected && intro && (screen === 'host' || screen === 'host-turn-based' || screen === 'host-turn-cast' ||
-      screen === 'host-device-turns' || (screen === 'join' && admission?.open && admission.openSeats))) {
-    sound.use({track:'introtheme',owner:'lan:setup'})
-  } else if (view?.phase === 'briefing' && view.town.news) {
-    sound.use({track:'cbcnews',owner:`lan:briefing:${snapshot?.code}:${view.week}`})
+  const setupMusic = !snapshot && !approval && !rejected &&
+    (screen === 'host' || screen === 'host-turn-based' || screen === 'host-turn-cast' || screen === 'host-device-turns')
+  if (host) syncHostAudio()
+  else if (playerBulletin) playTurnBulletin(sound,playerBulletin,!signal)
+  else if (intro && (setupMusic || snapshot?.manager && !snapshot.game)) sound.use(introMusic)
+  else if (view?.phase === 'briefing' && view.town.news) {
+    sound.use({track:'cbcnews',owner:`network:briefing:${snapshot?.code}:${view.week}`})
   } else if (playing && player && !signal) {
     const locationCue = playLocationMusic(venue.pane,Boolean(deliveryPage && deliveryPage !== 'services'),hiringChannel)
       ? (venue.pane && !player.trip ? venueMusic(venue.pane,owner,player.home) : travelMusic(sound.settings.jones,owner)) : undefined
     sound.use(weekendCue ?? privateCbcMusic(board,owner) ?? locationCue)
   } else sound.use()
-  if (!host) sound.turnNotices(owner,playing && !signal ? visibleTurnNoticeSounds(board) : [])
-  const startNotices = board.querySelector('.week-start-notices')
+  if (!host && !playerBulletin) sound.turnNotices(owner,playing && !signal ? visibleTurnNoticeSounds(board) : [])
+  if (playerBulletin && (!hadBulletin || activeAction === 'continue-turn-bulletin')) {
+    board.querySelector<HTMLElement>('[data-action="continue-turn-bulletin"]')?.focus({preventScroll:true})
+  }
+  const startNotices = board.querySelector(weeklyNoticePage)
   if (startNotices) startNotices.scrollTop = startScroll
   if (playing && snapshot?.player?.startPending && !hadWeekStart) {
-    board.querySelector<HTMLElement>('.week-start-notices, [data-action="acknowledge-week"]')?.focus({preventScroll:true})
+    board.querySelector<HTMLElement>(`${weeklyNoticePage}, [data-action="acknowledge-week"]`)?.focus({preventScroll:true})
   }
   if (newspaper && !reading) board.querySelector<HTMLButtonElement>('[data-action="close-newspaper"]')?.focus({preventScroll:true})
   const body = board.querySelector('.venue-content')
@@ -995,7 +1113,7 @@ function render() {
     hiringCatalog.scrollTop = hiringScroll
     if (focused?.dataset.hiringJob) hiringCatalog.querySelector<HTMLElement>(`[data-hiring-job="${CSS.escape(focused.dataset.hiringJob)}"]`)?.focus({preventScroll:true})
     else if (focused instanceof HTMLSelectElement && focused.name === 'hiring-venue') {
-      board.querySelector<HTMLElement>('[name="hiring-venue"]')?.focus({preventScroll:true})
+      restoreSelectFocus(board.querySelector('[name="hiring-venue"]'))
     }
   }
   const deliveryCatalog = board.querySelector('.delivery-catalog')
@@ -1005,12 +1123,19 @@ function render() {
   restoreSettingsSearch()
   drawCourseLinks(board)
   if (focused instanceof HTMLSelectElement && focused.name === 'news-target') {
-    board.querySelector<HTMLSelectElement>('[name="news-target"]')?.focus({preventScroll:true})
+    restoreSelectFocus(board.querySelector('[name="news-target"]'))
   }
   const hostInfo = board.querySelector('.host-info')
-  if (hostInfo) hostInfo.scrollTop = hostInfoScroll
+  if (tvControlsShown) panelScroll.sync(hostInfoScroll)
+  else if (hostInfo) hostInfo.scrollTop = hostInfoScroll
   if (activeAction) {
     Array.from(board.querySelectorAll<HTMLElement>('button[data-action]')).find(button => button.dataset.action === activeAction)?.focus({preventScroll:true})
+  } else if (focusedHostSetting) {
+    const setting = focusedHostSetting.dataset.setting
+    const selector = setting ? `[data-setting="${CSS.escape(setting)}"]` : '[data-screen-awake]'
+    board.querySelector<HTMLElement>(`.tv-room-panel ${selector}`)?.focus({preventScroll:true})
+  } else if (focused?.matches('.tv-panel-content')) {
+    board.querySelector<HTMLElement>('.tv-panel-content')?.focus({preventScroll:true})
   } else if (activeName === 'transport' || activeName === 'meal-destination') {
     board.querySelector<HTMLInputElement>(`input[name="${activeName}"][value="${activeValue}"]`)?.focus({preventScroll:true})
   } else if (activeName === 'better-job-alerts') {
@@ -1044,7 +1169,7 @@ function render() {
   const updateTime = mapTimeUpdater(board,privatePlayer)
   const animate = () => {
     const now = Date.now()+revisionTime
-    placePawns(board,map,view,now,!presentation.reducedMotion)
+    placePawns(board,map,view,animationClock.now(),!presentation.reducedMotion)
     updateTime?.(now)
     if (host) updatePublicTravel(board,view,now)
     if (view.seats.some(seat => seat.trip)) frame = requestAnimationFrame(animate)
@@ -1055,7 +1180,8 @@ function render() {
 async function playerAction(payload:Payload) {
   const epoch = sessionEpoch
   const room = snapshot
-  if (!room?.player || !room.game || room.seat === undefined || signal || !canPlay(room)) {
+  const allowed = payload.type === 'chooseContinuation' ? room?.canContinue : canPlay(room)
+  if (!room?.game || room.seat === undefined || signal || !allowed) {
     throw new Error('You cannot act until your turn is active.')
   }
   const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-')
@@ -1111,7 +1237,7 @@ function changeCamera(next:string,focusSelect = false) {
     camera = next
   }
   const restoreFocus = () => {
-    if (focusSelect) board.querySelector<HTMLSelectElement>('.camera select')?.focus({preventScroll:true})
+    if (focusSelect) restoreSelectFocus(board.querySelector('.camera select'))
   }
   if (!player.trip && venue.pane) {
     void closeVenue(showView)?.then(restoreFocus)
@@ -1133,8 +1259,10 @@ function commitPawn(review:PawnReview,player:Player) {
   return transact(async () => {
     const receipt = await playerAction(review.command)
     if (venue !== storefront || snapshot?.player?.id !== player.id) return
-    if (!receipt.ok || review.command.type === 'repairAppliance') {
+    if (review.command.type === 'repairAppliance') {
       venue.result = receipt.message
+      const quip = venuePurchaseLine('pawn',review.command.type)
+      if (quip) say(quip)
       return
     }
     pawnPreview = review.itemId
@@ -1142,7 +1270,10 @@ function commitPawn(review:PawnReview,player:Player) {
     venue.result = ''
     travelFocus.commitReceipt('.venue .purchase',receipt.message)
     if (review.command.type === 'buyPawn') {
-      say(purchaseQuip(player.pawn.listings.find(listing=>listing.item.id === review.itemId)?.item))
+      say(purchaseQuip('pawn',review.itemId,player.pawn.listings.find(listing=>listing.item.id === review.itemId)?.item))
+    } else if (review.command.type === 'redeemPawn') {
+      const quip = venuePurchaseLine('pawn',review.command.type)
+      if (quip) say(quip)
     }
     if (review.command.type === 'buyPawn' || review.command.type === 'redeemPawn') sound.fx('buy')
   })
@@ -1180,7 +1311,7 @@ function buyRetail(command:RetailPurchaseCommand,player:Player) {
     const item = player.shop.find(item=>item.id === id)
     venue.retail.receipt = command.type === 'buyPhone' ? deliveryReceipt(receipt,command) : caffeineReceipt(retailReceiptText(receipt,command,item),player.retail.caffeine,
       snapshot?.player?.retail.caffeine,presentation.preferences.showActionTimes || presentation.preferences.showComprehensiveInfo)
-    sound.actionCue(receipt,player.minutes,'buy')
+    sound.actionCue(receipt,'buy')
     if (venue.retail.revision !== revision) return
     venue.selection = id
     venue.retail.purchasedPreview = id
@@ -1188,7 +1319,7 @@ function buyRetail(command:RetailPurchaseCommand,player:Player) {
     venue.retail.error = ''
     venue.result = ''
     venue.resultArt = ''
-    say(purchaseQuip(item))
+    say(purchaseQuip(storefront.pane ?? player.location,id,item))
     if (!phone) travelFocus.commitReceipt('.venue .purchase',venue.retail.receipt)
     newspaper = receipt.newspaper
   })
@@ -1284,9 +1415,10 @@ board.addEventListener('input',event => {
 
 board.addEventListener('change',event => {
   const input = event.target
+  if (input instanceof HTMLSelectElement && chooseMobileVenueOption(input)) return
   const travelPlayer = transportPanel && canPlay(snapshot) && !prompt ? snapshot?.player : null
   const travelChange = travelPlayer && readPhoneTravelChange(input,travelPlayer.version)
-  if (travelChange) {
+  if (travelPlayer && travelChange) {
     if (busy) {
       render()
       return
@@ -1295,11 +1427,16 @@ board.addEventListener('change',event => {
     if (controls) controls.disabled = true
     void transact(async () => {
       const receipt = await playerAction(travelChange)
-      transportResult = receipt.message
+      if (snapshot?.player?.id !== travelPlayer.id || !transportPanel) return
+      transportResult = (receipt.amount ?? 0) > 0
+        ? purchaseMessage(receipt.message,'transport','hireChauffeur') : receipt.message
       transport = undefined
     }).then(() => {
       const name = travelChange.type === 'choosePhoneTravelMode' ? 'phone-travel-mode' : 'remember-transport'
-      if (document.activeElement === document.body) board.querySelector<HTMLElement>(`.phone [name="${name}"]`)?.focus({preventScroll:true})
+      if (document.activeElement !== document.body) return
+      const control = board.querySelector<HTMLElement>(`.phone [name="${name}"]`)
+      if (control instanceof HTMLSelectElement) restoreSelectFocus(control)
+      else control?.focus({preventScroll:true})
     })
     return
   }
@@ -1310,29 +1447,33 @@ board.addEventListener('change',event => {
     board.querySelector<HTMLInputElement>('[name="office-hints"]')?.focus({preventScroll:true})
     return
   }
-  if (input instanceof HTMLSelectElement && input.name === 'office-job-level' && venue.pane === 'employment' && !prompt) {
-    venue.officeLevel = input.value
+  if (input instanceof HTMLSelectElement && (input.name === 'office-job-level' || input.name === 'office-business') &&
+      venue.pane === 'employment' && !prompt && !phone) {
+    if (input.name === 'office-business') {
+      venue.officeBusiness = input.value
+      venue.officeEmployer = ''
+    } else venue.officeLevel = input.value
     clearOfficeInspection()
     render()
-    board.querySelector<HTMLSelectElement>('select[name="office-job-level"]')?.focus({preventScroll:true})
+    restoreSelectFocus(board.querySelector(`select[name="${input.name}"]`))
     return
   }
   if (input instanceof HTMLSelectElement && input.name === 'purchase-pack' && prompt?.kind === 'buy') {
     updatePurchasePack(prompt,input.value)
     render()
-    board.querySelector<HTMLSelectElement>('select[name="purchase-pack"]')?.focus({preventScroll:true})
+    restoreSelectFocus(board.querySelector('select[name="purchase-pack"]'))
     return
   }
   if (input instanceof HTMLSelectElement && input.name === 'purchase-quantity' && prompt?.kind === 'buy') {
     updatePurchaseQuantity(prompt,input.value)
     render()
-    board.querySelector<HTMLSelectElement>('select[name="purchase-quantity"]')?.focus({preventScroll:true})
+    restoreSelectFocus(board.querySelector('select[name="purchase-quantity"]'))
     return
   }
   if (input instanceof HTMLSelectElement && input.name === 'news-target' && venue.pane === 'news' && !prompt && !phone) {
     venue.newsTarget = Number(input.value) || undefined
     render()
-    board.querySelector<HTMLSelectElement>('select[name="news-target"]')?.focus({preventScroll:true})
+    restoreSelectFocus(board.querySelector('select[name="news-target"]'))
     return
   }
   if (input instanceof HTMLSelectElement && input.name === 'hiring-venue' && hiringChannel) {
@@ -1370,6 +1511,9 @@ board.addEventListener('change',event => {
   }
   if (input instanceof HTMLSelectElement && input.matches('.camera select')) {
     changeCamera(input.value,true)
+  } else if (input instanceof HTMLSelectElement && input.name === 'rideshare-tip' && prompt?.kind === 'travel') {
+    prompt.tip = input.value === '0' ? 0 : 10
+    render()
   } else if (input instanceof HTMLInputElement && input.name === 'transport' && isTravelMode(input.value)) {
     transport = input.value
     render()
@@ -1409,7 +1553,7 @@ board.addEventListener('change',event => {
     learningOptions = readLearning(fields)
     if (fields.has('transportProfile')) setupTransport = readTransport(fields)
     render()
-    board.querySelector<HTMLSelectElement>('select[name=portrait]')?.focus({preventScroll:true})
+    restoreSelectFocus(board.querySelector('select[name=portrait]'))
   } else if (input instanceof HTMLInputElement && sound.change(input)) {
     render()
   }
@@ -1427,6 +1571,17 @@ board.addEventListener('click',event => {
     if (mouth) mouth.hidden = true
   }
   if (!button || button.disabled) return
+  if (snapshot?.role === 'player' && snapshot.bulletin && canPlay(snapshot)) {
+    const {code,bulletin} = snapshot
+    if (button.dataset.action === 'continue-turn-bulletin') {
+      void transact(async()=>{
+        const reply = await request<Reply>('/api/bulletin/continue',{code,key:bulletin.key})
+        if (reply.snapshot && snapshot?.code === code) update(reply.snapshot)
+      })
+    }
+    return
+  }
+  if (panelScroll.handle(button.dataset.action)) return
   if (sound.toggle(button.dataset.audio)) {
     render()
     board.querySelector<HTMLButtonElement>(`[data-audio="${button.dataset.audio}"]`)?.focus({preventScroll:true})
@@ -1449,6 +1604,13 @@ board.addEventListener('click',event => {
   const priorReview = prompt
   const room = snapshot
   const player = room?.player
+  if (name === 'continue-after-win' || name === 'stop-after-win') {
+    if (room?.canContinue && room.game?.phase === 'continuation') {
+      const victory = room.game.winners.length
+      void transact(async()=>{ await playerAction({type:'chooseContinuation',enabled:name === 'continue-after-win',victory}) })
+    }
+    return
+  }
   if (name === 'home-computer-site' && player && canPlay(room) && !busy && !prompt && !phone && !player.trip && venue.homeComputerOpen) {
     if (button.getAttribute('aria-current') === 'page') return
     const site = availableHomeSite(player,venue.pane,button.dataset.homeSite)
@@ -1467,10 +1629,13 @@ board.addEventListener('click',event => {
   const game = publicGame(room)
   const go = quickTarget(button,player,game?.town,Date.now()+revisionTime)
   if (venue.pane === 'casino' && casinoStageRevealing(venue.casinoResult,presentation.reducedMotion)) return
-  if (canPlay(room) && notices.dismiss(name)) {
-    board.querySelector('.week-start-notices')?.scrollTo(0,0)
-    render()
-    board.querySelector<HTMLElement>('.private-notices button, .week-start-footer button')?.focus({preventScroll:true})
+  const dismissed = dismissedNoticeKind(name)
+  if (canPlay(room) && dismissed) {
+    if (busy) return
+    board.querySelector(weeklyNoticePage)?.scrollTo(0,0)
+    void transact(async () => { await playerAction({type:'dismissWeeklyNotice',notice:dismissed}) }).then(() => {
+      board.querySelector<HTMLElement>('.private-notices button, .week-start-footer button')?.focus({preventScroll:true})
+    })
     return
   }
   if (canPlay(room) && player?.startPending) {
@@ -1487,7 +1652,11 @@ board.addEventListener('click',event => {
     return
   }
   if (name === 'local') location.href = '/'
-  else if (name === 'toggle-host-info' && snapshot?.role === 'host') hostInfoMinimized = !hostInfoMinimized
+  else if (name === 'enable-tv-audio' && snapshot?.role === 'host') sound.unlock()
+  else if (name === 'toggle-host-info' && snapshot?.role === 'host') {
+    if (snapshot.mode === 'turn-cast') tvControlsOpen = !tvControlsOpen
+    else hostInfoMinimized = !hostInfoMinimized
+  }
   else if (name === 'room-menu') location.href = '/network?menu=1'
   else if (name === 'resume-room') location.href = '/network'
   else if (name === 'intro-music') intro = button.textContent === 'Play intro music'
@@ -1564,7 +1733,7 @@ board.addEventListener('click',event => {
   } else if (name === 'confirm-kick' && canManage(room) && prompt?.kind === 'kick') {
     const {seat,week} = prompt
     prompt = null
-    void transact(() => host('/api/host/kick',{seat,week}))
+    void transact(() => host('/api/host/kick',{code:room?.code,seat,week}))
     return
   } else if (name?.startsWith('approve:') && canManage(room)) {
     void transact(() => host('/api/host/approve',{requestId:name.slice(8)}))
@@ -1698,7 +1867,7 @@ board.addEventListener('click',event => {
       void transact(async () => {
         const receipt = await playerAction(review.command)
         hiringResult = receipt.message
-        sound.actionCue(receipt,player.minutes,receipt.hired ? 'gotjob' : undefined)
+        sound.actionCue(receipt,receipt.hired ? 'gotjob' : undefined)
       })
       return
     }
@@ -1706,19 +1875,20 @@ board.addEventListener('click',event => {
       transportPanel = true
       transportResult = ''
       render()
-      board.querySelector<HTMLSelectElement>('select[name="phone-travel-mode"]')?.focus({preventScroll:true})
+      restoreSelectFocus(board.querySelector('select[name="phone-travel-mode"]'))
       return
-    } else if (name === 'review-scooter' && transportPanel && !prompt) {
-      const review = reviewTransport(player)
+    } else if ((name === 'review-scooter' || name === 'review-bike') && transportPanel && !prompt) {
+      const review = reviewTransport(player,name === 'review-bike' ? 'repairBike' : 'repairScooter')
       if (review) prompt = {kind:'transport',review}
     } else if (name === 'confirm-transport' && prompt?.kind === 'transport' && !busy) {
       const {review} = prompt
       prompt = null
       void transact(async () => {
         const receipt = await playerAction(review.command)
-        transportResult = receipt.message
+        if (snapshot?.player?.id !== player.id || !transportPanel) return
+        transportResult = purchaseMessage(receipt.message,'transport',review.command.type)
         transport = undefined
-        sound.actionCue(receipt,player.minutes,'buy')
+        sound.actionCue(receipt,'buy')
       })
       return
     }
@@ -1750,6 +1920,7 @@ board.addEventListener('click',event => {
       const option = name === 'book-treatment' ? button.dataset.treatment : name === 'play-film' ? button.dataset.film : venue.selection
       const review = serviceReview(player,venue.pane,option ?? null,venue.serviceStake ?? '10.00')
       if (!review) return
+      const visit = venue
       if (name === 'play-casino') clearGreeting()
       void transact(async () => {
         if (name === 'play-casino') {
@@ -1758,7 +1929,8 @@ board.addEventListener('click',event => {
           venue.result = ''
           render()
         }
-        const receipt = await playerAction(review.command).finally(()=>{ venue.casinoPendingCash = undefined })
+        const receipt = await playerAction(review.command).finally(()=>{ visit.casinoPendingCash = undefined })
+        if (venue !== visit || snapshot?.player?.id !== player.id) return
         venue.result = serviceReceipt(receipt,review)
         venue.buffetReport = buffetReport(receipt)
         venue.resultArt = ''
@@ -1777,9 +1949,10 @@ board.addEventListener('click',event => {
         if (receipt.ok && review.command.type === 'watchFilm' && venue.pane === 'cinema') {
           clearRetailInspection(venue.retail)
           venue.selection = review.command.poster
-          say(purchaseQuip())
+          say(purchaseQuip('cinema',review.command.poster))
         }
-        sound.actionCue(receipt,player.minutes,
+        if (review.command.type === 'casinoBuffet') say(purchaseQuip('casino',review.command.type))
+        sound.actionCue(receipt,
           review.command.type === 'watchFilm' || review.command.type === 'medicalVisit' ? 'buy' : undefined)
       })
       return
@@ -1796,18 +1969,22 @@ board.addEventListener('click',event => {
     } else if (name === 'confirm-delivery' && prompt?.kind === 'delivery') {
       if (busy) return
       const {review} = prompt
+      const visit = venue
+      const page = deliveryPage
       prompt = null
       void transact(async () => {
         const receipt = await playerAction(review.command)
-        const message = caffeineReceipt(deliveryReceipt(receipt,review.command),player.retail.caffeine,
+        if (snapshot?.player?.id !== player.id || venue !== visit || deliveryPage !== page) return
+        const authoritativeMessage = caffeineReceipt(deliveryReceipt(receipt,review.command),player.retail.caffeine,
           snapshot?.player?.retail.caffeine,presentation.preferences.showActionTimes || presentation.preferences.showComprehensiveInfo)
+        const message = deliveryPurchaseMessage(authoritativeMessage,review.command,player)
         if (review.command.type === 'activatePhone') {
           venue.result = message
           venue.selection = 'phone-active'
         }
         else deliveryResult = message
         travelFocus.commitReceipt(review.command.type === 'activatePhone' ? '.venue .result' : '.delivery-panel .purchase',message)
-        if (review.command.type !== 'cancelFood') sound.actionCue(receipt,player.minutes,'buy')
+        if (review.command.type !== 'cancelFood') sound.actionCue(receipt,'buy')
       })
       return
     }
@@ -1823,43 +2000,44 @@ board.addEventListener('click',event => {
         const currentVenue = venue
         void transact(async () => {
           const receipt = await playerAction(housingCommand(review))
-          if (venue !== currentVenue) return
-          venue.purchase = receipt.message
-          travelFocus.commitReceipt('.venue .purchase',receipt.message)
+          if (venue !== currentVenue || snapshot?.player?.id !== player.id) return
+          venue.purchase = purchaseMessage(receipt.message,review.quote.home,review.type)
+          travelFocus.commitReceipt('.venue .purchase',venue.purchase)
         })
         return
       } else prompt = {kind:'housing',review}
     } else if (name === 'confirm-housing' && prompt?.kind === 'housing') {
       if (busy) return
       const {review} = prompt
+      const visit = venue
       prompt = null
       void transact(async () => {
         const receipt = await playerAction(housingCommand(review))
+        if (venue !== visit || snapshot?.player?.id !== player.id) return
+        const message = purchaseMessage(receipt.message,player.home,review.type)
         if (review.type === 'payRentArrears' || (review.type === 'prepayRent' && review.remote)) {
-          housingResult = receipt.message
+          housingResult = message
           arrearsInput = ''
-        } else venue.purchase = receipt.message
-      })
-      return
-    } else if (name === 'confirm-learning' && prompt?.kind === 'learning') {
-      if (busy) return
-      const {review} = prompt
-      prompt = null
-      void transact(async () => {
-        const receipt = await playerAction(learningCommand(review))
-        venue.result = receipt.message
-        sound.actionCue(receipt,player.minutes)
+        } else venue.purchase = message
       })
       return
     } else if (name === 'confirm-bank' && prompt?.kind === 'bank') {
       if (busy) return
       const {review} = prompt
+      const visit = venue
       prompt = null
       void transact(async () => {
         const receipt = await playerAction(review.command)
+        if (venue !== visit || snapshot?.player?.id !== player.id) return
         venue.purchase = receipt.message
         venue.result = ''
         travelFocus.commitReceipt('.venue .purchase',receipt.message)
+        if (review.command.type === 'buyShares') {
+          if (venue.pane === 'bank' || venue.pane === 'library') {
+            const quip = venuePurchaseLine(venue.pane,review.command.type)
+            if (quip) say(quip)
+          } else venue.purchase = purchaseMessage(receipt.message,'bank',review.command.type)
+        }
         if (review.command.type === 'depositSavings' || review.command.type === 'withdrawSavings') bankDraft.amount = ''
       })
       return
@@ -1981,7 +2159,6 @@ board.addEventListener('click',event => {
           const current = snapshot?.player
           if (venue !== desk || !canPlay(snapshot) || current?.id !== player.id) return
           showNewsOutcome(newsResult(command.type,receipt,player.minutes - current.minutes))
-          sound.actionCue(receipt,player.minutes)
         })
         return
       }
@@ -2001,7 +2178,11 @@ board.addEventListener('click',event => {
         if (venue !== currentVenue) return
         venue.result = receipt.message
         if (receipt.ok && command.type === 'relaxAtClub') venue.stageFlourishedAt = Date.now()
-        sound.actionCue(receipt,player.minutes,command.type === 'workClub' ? 'work' : command.type === 'relaxAtClub' ? 'relax' : undefined)
+        if (receipt.ok && (receipt.amount ?? 0) > 0 && (command.type === 'payClubCover' || command.type === 'relaxAtClub')) {
+          const quip = venuePurchaseLine('bare',command.type)
+          if (quip) say(quip)
+        }
+        sound.actionCue(receipt,command.type === 'workClub' ? 'work' : command.type === 'relaxAtClub' ? 'relax' : undefined)
       })
       return
     } else if ((name === 'save-career-plan' || name === 'clear-career-plan') && !prompt && !phone && !busy) {
@@ -2068,13 +2249,25 @@ board.addEventListener('click',event => {
           venue.result = receipt.message
           venue.feedback = applicationFeedback(application,receipt)
         }
-        sound.actionCue(receipt,player.minutes,receipt.hired ? 'gotjob' : 'nojob')
+        sound.actionCue(receipt,receipt.hired ? 'gotjob' : 'nojob')
       })
       return
-    } else if (study && !prompt && !phone) {
-      if (!button.hasAttribute('data-study-prerequisite')) venue.selection = study
-      const review = reviewStudy(player,study)
-      if (review) prompt = {kind:'learning',review}
+    } else if (study && venue.pane === 'uni' && !prompt && !phone && !busy) {
+      const command = studyCommand(player,study)
+      if (!command) return
+      const visit = venue
+      const prerequisite = button.hasAttribute('data-study-prerequisite')
+      if (!prerequisite) visit.selection = study
+      const selected = visit.selection ?? study
+      void transact(async () => {
+        const receipt = await playerAction(command)
+        if (venue !== visit || snapshot?.player?.id !== player.id) return
+        visit.result = receipt.message
+        if ((receipt.amount ?? 0) > 0) say(purchaseQuip('uni',command.course))
+      }).then(()=>{
+        if (venue === visit) focusStudyButton(board,study,prerequisite,selected)
+      })
+      return
     }
     else if (name === 'dismiss-greeting') dismissVenueFeedback()
     else if (name === 'dismiss-news-inspector' && venue.pane === 'news' && !prompt && !phone) {
@@ -2134,7 +2327,6 @@ board.addEventListener('click',event => {
       void transact(async () => {
         const receipt = await playerAction({type:name === 'use-gear' ? 'useGear' : 'chooseCostume',item,quoteVersion:player.version})
         venue.result = receipt.message
-        if (name === 'use-gear') sound.actionCue(receipt,player.minutes)
       })
       return
     } else if (name?.startsWith('category-') && venue.pane && !prompt && !phone) {
@@ -2163,8 +2355,11 @@ board.addEventListener('click',event => {
       prompt = null
       buyRetail(command,player)
       return
+    } else if ((name === 'rideshare-retry' || name === 'rideshare-alternate') && prompt?.kind === 'rideshare-missed' && player.minutes) {
+      transport = name === 'rideshare-retry' ? 'rideshare' : 'walk'
+      prompt = {kind:'travel',destination:prompt.destination,tip:10}
     } else if (name === 'confirm-travel' && prompt?.kind === 'travel') {
-      const {quote} = reviewedTrip(player,game.town,prompt.destination,selectedTravelMode(player,transport))
+      const {quote} = reviewedTrip(player,game.town,prompt.destination,selectedTravelMode(player,transport),prompt.tip)
       startTrip(quote)
       return
     } else if (name === 'interrupt' && player.trip) {
@@ -2197,7 +2392,7 @@ board.addEventListener('click',event => {
         } else {
           const cue = type === 'work' || type === 'workForWeek' ? 'work'
             : type === 'relax' || type === 'relaxForWeek' ? 'relax' : 'eatgarbage'
-          sound.actionCue(receipt,player.minutes,cue)
+          sound.actionCue(receipt,cue)
           if (retailAction && venue.retail.revision === revision) {
             venue.retail.revision++
             venue.selection = null
@@ -2234,8 +2429,22 @@ function backFromStats() {
 }
 
 document.addEventListener('keydown',event => {
-  if (event.key !== 'Escape' || event.repeat || snapshot?.player?.startPending) return
+  if (event.key !== 'Escape' || event.repeat) return
   if (event.target instanceof Element && event.target !== document.body && !board.contains(event.target)) return
+  const bulletinClose = board.querySelector<HTMLButtonElement>('[data-action="continue-turn-bulletin"]')
+  if (bulletinClose) {
+    event.preventDefault()
+    bulletinClose.click()
+    return
+  }
+  if (snapshot?.player?.startPending) return
+  if (snapshot?.role === 'host' && tvControlsOpen && !prompt) {
+    tvControlsOpen = false
+    render()
+    board.querySelector<HTMLElement>('.tv-controls-icon')?.focus({preventScroll:true})
+    event.preventDefault()
+    return
+  }
   if (snapshot?.role === 'host' && !prompt && hostNews.handle('close-public-news')) {
     event.preventDefault()
     return
@@ -2335,7 +2544,7 @@ small.addEventListener('change',()=>{ if (snapshot?.role === 'player') render() 
 window.addEventListener('resize',()=>sizeHostSetup())
 render()
 if (!menuRequested) {
-  void request<Reply>('/api/session').then(reply => {
+  void readSession().then(reply => {
     if (reply.snapshot) {
       const room = reply.snapshot
       if (room.role === 'host' && room.game?.phase === 'over') return

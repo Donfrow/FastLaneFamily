@@ -25,9 +25,9 @@ const empty = ['You found nothing to eat.','You found only empty wrappers.','A s
   'You found nothing edible. You smell worse than when you started.']
 const garbageHealth:Readonly<Record<string,number>> = ratings
 
-export function garbageProfile(venue:string) {
+export function garbageProfile(venue:string, balanced = false) {
   const profile = profiles[venue] ?? {chance:0.20}
-  return {...profile,exposure:profile.exposure ?? 0.25}
+  return {...profile,chance:balanced ? Math.min(0.65,profile.chance) : profile.chance,exposure:profile.exposure ?? 0.25}
 }
 
 function foodOptions(venue:string, profile:Profile):Find[] {
@@ -39,9 +39,9 @@ function foodOptions(venue:string, profile:Profile):Find[] {
     [{name:'a packet of crackers',health:0}]
 }
 
-export function resolveGarbage(owner:RetailOwner, random:()=>number) {
+export function resolveGarbage(owner:RetailOwner, random:()=>number, balanced = false) {
   const venue = owner.location
-  const profile = garbageProfile(venue)
+  const profile = garbageProfile(venue,balanced)
   const search = random()
   if (search >= profile.chance) {
     const index = Math.floor((search-profile.chance)/(1-profile.chance)*empty.length)
@@ -51,7 +51,7 @@ export function resolveGarbage(owner:RetailOwner, random:()=>number) {
   if (outcome < 0.05) {
     owner.lastingDamage = Math.min(100,(owner.lastingDamage ?? 0)+25)
     owner.health = Math.max(0,Math.min(100-owner.lastingDamage,owner.health-25))
-    return {found:true,message:`You scavenged a used prophylactic and feel queasy. Health recovery is limited to ${100-owner.lastingDamage}% until you see a doctor.`}
+    return {found:!balanced,message:`You scavenged a used prophylactic and feel queasy. Health recovery is limited to ${100-owner.lastingDamage}% until you see a doctor.`}
   }
   const options = foodOptions(venue,profile)
   const roll = (outcome-0.05)/0.95

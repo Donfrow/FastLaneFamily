@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {weekendOutcome,weekendRandom} from '../../packages/game-core/weekend.ts'
 import { localTurnNotice, openBrowser } from './browser.mjs'
 
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/'
@@ -9,7 +10,8 @@ const buttons = (scope,name)=>scope.getByRole('button',{name,exact:true})
 const dialog = (page,name)=>page.getByRole('dialog',{name,exact:true})
 const noticeDeck = page=>page.locator('.private-notices')
 const hud = page=>page.locator('.hud')
-const privateResult = /Sunday at the Flea Market|\$130\.08|\$49\.20|\$7\.87|\$11\.25|Lottery prize|WallyCool Barely Cool Mini Fridge|Almost Instant Noodle Cup|Fridge Door Fusilli/
+const weekendStory = weekendOutcome(14920,weekendRandom(29,2,1))
+const privateResult = new RegExp(RegExp.escape(weekendStory.title)+String.raw`|\$130\.08|\$49\.20|\$7\.87|\$11\.25|Lottery prize|WallyCool Barely Cool Mini Fridge|Almost Instant Noodle Cup|Fridge Door Fusilli`)
 
 async function see(scope,text) {
   await scope.getByText(text,{exact:typeof text === 'string'}).first().waitFor()
@@ -154,7 +156,7 @@ test('one private Ready settles the compound weekly start exactly once', {timeou
     await see(hud(page),'53h')
     assert.equal(await noticeDeck(page).count(),1)
     const weekend = notice(page,'What You Did This Weekend')
-    await see(weekend,'Sunday at the Flea Market')
+    await see(weekend,weekendStory.title)
     await see(weekend,'$7.87')
     assert.equal(await noticeDeck(page).locator('aside').count(),1)
     await buttons(weekend,'Dismiss weekend').click()
