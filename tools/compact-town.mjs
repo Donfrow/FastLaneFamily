@@ -1,6 +1,7 @@
 // Run from the project root with node tools/compact-town.mjs.
 // Coordinates are road centres in percent. The optional third number is the
-// storefront width, independent of travel time and graph distance.
+// storefront width. A separate frontage [x,baseY,...walk bends] places
+// shops on the opposite sidewalk without changing route nodes or costs.
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {roads} from '../packages/game-core/index.ts'
@@ -14,42 +15,45 @@ const plans = {
       'west-park':[49,89,26],
     },
     bends:[['west-se','west-park',[83,89]]],
+    parkEdge:'west-park:west-se',
   },
   main: {
     nodes:{
       'west-ne':[0,31],'ring-west':[7,31],corner:[22,31,20],'main-campus':[36,31],
       'campus-link':[36,0],poutine:[49,31,20],tavern:[71,31,19],'main-ne':[83,31],
       'ring-east':[83,34],'retail-nw':[100,34],
-      'main-sw':[7,90],threads:[20,90,19],cinema:[34,60,23],bank:[58,60,23],
-      news:[71,90,17],'main-se':[83,90],'south-sw':[7,100],'south-se':[83,100],
+      'main-sw':[7,62],threads:[14,62,23],cinema:[30,62,24],bank:[60,62,25],
+      news:[76,62,19],'main-se':[83,62],'south-sw':[7,100],'south-se':[83,100],
     },
-    bends:[['threads','cinema',[32,90],[32,60]],['bank','news',[60,60],[60,90]]],
+    frontage:{threads:[30,87,[14,89]],news:[60,87,[76,89]]},
   },
   night: {
     nodes:{
-      'main-sw':[10,0],'main-se':[82,0],'south-sw':[10,33],'south-market':[43,33,29],
-      employment:[41,62,28],casino:[29,91,27],bare:[63,91,26],
-      'south-se':[82,91],'industry-corner':[100,91],
+      'main-sw':[9,0],'main-se':[83,0],'south-sw':[9,55],'south-market':[27,55,30],
+      employment:[44,55,29],casino:[61,55,31],bare:[81,55,27],
+      'south-se':[83,55],'industry-corner':[100,55],
     },
-    bends:[['south-market','employment',[66,33],[66,62]],['employment','casino',[10,62],[10,91]]],
+    frontage:{employment:[26,87,[44,89]],bare:[61,87,[81,89]]},
   },
   campus: {
     nodes:{
       'campus-nw':[5,32],gated:[17,32,18],uni:[37,32,18],techno:[58,32,19],
       hospital:[78,32,17],'campus-ne':[90,32],
-      'campus-park-junction':[90,61],'river-park':[49,61,23],
-      'campus-sw':[5,90],library:[25,90,30],'campus-link':[47,90],
-      pizza:[68,90,29],'campus-se':[90,90],'main-campus':[47,100],
+      'campus-park-junction':[90,63],'river-park':[71,91,21],
+      'campus-sw':[5,64],library:[25,64,30],'campus-link':[47,64],
+      pizza:[68,64,29],'campus-se':[90,64],'main-campus':[47,100],
     },
+    bends:[['campus-park-junction','river-park',[92,63],[92,91]]],
+    parkEdge:'campus-park-junction:river-park',
   },
   retail: {
     nodes:{
       'ring-east':[0,34],'retail-nw':[17,34],wally:[31,34,23],best:[56,34,22],
       dave:[81,34,23],'retail-ne':[95,34],
-      'retail-sw':[17,90],tom:[30,90,21],'retail-freight':[44,90],
-      'industry-upper-west':[44,100],bulk:[55,62,35],bud:[81,90,23],'retail-se':[95,90],
+      'retail-sw':[17,64],tom:[33,64,26],'retail-freight':[47,64],
+      'industry-upper-west':[47,100],bulk:[69,64,35],bud:[90,64,29],'retail-se':[95,64],
     },
-    bends:[['retail-freight','bulk',[44,62]],['bulk','bud',[67,62],[67,90]]],
+    frontage:{bud:[69,87,[90,89]]},
   },
   industry: {
     nodes:{
@@ -57,25 +61,31 @@ const plans = {
       'industry-upper-east':[68,32],'industry-middle-west':[17,61],
       'cracker-factory':[45,61,28],'industry-middle-east':[68,61],
       'south-se':[0,91],'industry-corner':[17,91],leaky:[31,91,21],
-      'box-factory':[55,91,20],'industry-lower-east':[68,91],warehouse:[83,91,25],
+      'box-factory':[55,91,20],'industry-lower-east':[68,91],warehouse:[83,91,24],
     },
+    frontage:{warehouse:[83,59]},
   },
 }
 
 const atlas={}
 const render=process.argv.includes('--geometry-only') ? null : (await import('./draw-districts.mjs')).drawDistrict
-for(const [id,{nodes,bends=[]}] of Object.entries(plans)) {
+for(const [id,{nodes,bends=[],frontage={},parkEdge}] of Object.entries(plans)) {
   const old=original[id]
   const points=Object.fromEntries(Object.entries(nodes).map(([key,[x,y]])=>[key,[x,y]]))
   assert.deepEqual(Object.keys(points).sort(),Object.keys(old.points).sort(),id)
   const paths=Object.fromEntries(bends.map(([a,b,...via])=>a<b ? [a+':'+b,via] : [b+':'+a,via.reverse()]))
   const lots={}
+  const walks=[]
   const pieces=Object.keys(old.lots).map(key=>{
-    const [x,y,width]=nodes[key]
+    const [stop,y,width]=nodes[key]
+    const [x,base,...via]=frontage[key] ?? [stop,y-2.1]
     const sprite=old.pieces.find(p=>p.sprite.endsWith('/'+id+'-'+key+'.png') || p.sprite.endsWith('/'+key+'.png')).sprite
     const png=readFileSync('assets/graphics/map/'+sprite)
     const height=+(width*png.readUInt32BE(20)/png.readUInt32BE(16)).toFixed(4)
-    const base=y-2.1
+    if(frontage[key]) walks.push({
+      kind:key==='warehouse'?'depot':'shop',
+      points:[points[key],...via,[x,base+2]],
+    })
     assert(width>0 && base>height && x-width/2>0 && x+width/2<100,key)
     lots[key]=[x,base-height/2,width,height]
     return {sprite,box:[x-width/2,base-height,width,height]}
@@ -85,6 +95,11 @@ for(const [id,{nodes,bends=[]}] of Object.entries(plans)) {
     if(!points[a] || !points[b]) continue
     const via=paths[edge] ?? []
     const chain=[points[a],...(a<b?via:via.toReversed()),points[b]]
+    if(edge===parkEdge) {
+      walks.push({kind:'park',points:chain})
+      continue
+    }
+    assert(!via.length,edge+" must remain straight")
     for(let i=1;i<chain.length;i++){
       const from=chain[i-1],to=chain[i]
       assert((from[0]===to[0]) !== (from[1]===to[1]),edge)
@@ -98,6 +113,6 @@ for(const [id,{nodes,bends=[]}] of Object.entries(plans)) {
   }
   const frame={size:[720,720],background:'v23/'+id+'.png',points,paths,lots,pieces}
   atlas[id]=frame
-  if(render) await render(id,frame,segments)
+  if(render) await render(id,frame,segments,walks)
 }
 writeFileSync('apps/web/districts-v23.json',JSON.stringify(atlas,null,2)+'\n')

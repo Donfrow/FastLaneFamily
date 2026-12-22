@@ -43,7 +43,8 @@ const mirror=(n,size)=>Math.min(n%(2*size),2*size-1-n%(2*size))
 // A shared indexed palette keeps all six districts visually consistent.
 const asphalt=[0x353648,0x3f4054,0x414258,0x434459,0x45465a,0x4a4959,0x434259,0xb5a399]
 const curb=[0x765051,0xffdfa6,0xeab88c,0xf7ce9f,0xb08065,0xd79f7d,0xffebbd]
-const palette=[...asphalt,...curb]
+const paving=[0x72666a,0x8c8180,0x938988,0x9b9290,0xb8aaa0,0xf5bf42,0xffdf77]
+const palette=[...asphalt,...curb,...paving]
 const rgb=c=>[c>>16,c>>8&255,c&255]
 const samples=[]
 for(const source of [main,park,south]) {
@@ -104,7 +105,7 @@ const shrubs=[
   [south,689,130,36,28],[main,210,10,33,25],[park,740,328,27,30],
 ]
 
-export function drawDistrict(id,frame,segments) {
+export function drawDistrict(id,frame,segments,walks=[]) {
   const [size,height]=frame.size
   if(size!==height) throw Error('District must be square')
   const px=n=>Math.round(n*size/100)
@@ -114,7 +115,6 @@ export function drawDistrict(id,frame,segments) {
   const left=id==='retail'||id==='industry'
   const water=id!=='west'
   const depth=px(id==='campus'?5:12)
-  const bridge=id==='night'||id==='industry'?91:34
   const dy=rnd(340),dx=rnd(500)
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
     const shore=left?x:size-1-x
@@ -124,12 +124,20 @@ export function drawDistrict(id,frame,segments) {
   }
   const reserved=Object.values(frame.lots).map(([x,y,w,h])=>
     [px(x-w/2)-6,px(y-h/2)-6,px(x+w/2)+6,px(y+h/2)+12])
-  // Paint the union of the roads in layers so intersections have open asphalt.
-  const streets=segments.map(([[a,b],[c,d]])=>{
+  function bounds([[a,b],[c,d]]) {
     if(Math.abs(a-c)>.001 && Math.abs(b-d)>.001) throw Error('Diagonal '+[a,b,c,d])
     return [px(Math.min(a,c)),px(Math.min(b,d)),px(Math.max(a,c)),px(Math.max(b,d))]
-  })
+  }
+  const streets=segments.map(bounds)
   for(const [x,y,u,v] of streets) reserved.push([x-18,y-18,u+18,v+18])
+  const paths=walks.flatMap(({points,kind})=>points.slice(1).map((end,i)=>{
+    const [a,b,c,d]=bounds([points[i],end])
+    const depot=kind==='depot'
+    const radius=px(depot?4.5:1.2)
+    const pad=radius+3
+    reserved.push([a-pad,b-pad,c+pad,d+pad])
+    return {a,b,c,d,radius,depot}
+  }))
   // Prioritize canopies in large clearings. Leave room for store fronts, labels and roads.
   for(const [tiles,max,tries] of [[groves,22,300],[shrubs,62,450]]) {
     let placed=0
@@ -145,6 +153,31 @@ export function drawDistrict(id,frame,segments) {
       }
     }
   }
+  // Paint edging first, then a continuous running bond through path bends.
+  for(const edge of [true,false]) for(const {a,b,c,d,radius,depot} of paths) {
+    const r=edge?radius:radius-2
+    for(let y=Math.max(0,b-r);y<=Math.min(size-1,d+r);y++)
+      for(let x=Math.max(0,a-r);x<=Math.min(size-1,c+r);x++){
+        let color
+        if(edge) {
+          color=x===a-r || y===b-r ? curb[6] : curb[0]
+        } else if(depot) {
+          const side=Math.abs(a===c?x-a:y-b)
+          const along=a===c?y:x
+          const marking=side>=r-5 && side<=r-2 && (along+side)%16<9
+          color=marking ? paving[side===r-5?6:5] :
+            x%24===0 || y%24===0 ? paving[0] :
+            x%24===1 || y%24===1 ? paving[4] : paving[1+rnd(3)]
+        } else {
+          const row=Math.floor(y/5)
+          const offset=(x+row%2*5)%10
+          color=y%5===4 || offset===9 ? curb[4] :
+            y%5===0 || offset===0 ? curb[6] : curb[1+(row+Math.floor((x+row%2*5)/10))%3]
+        }
+        data[y*size+x]=color
+      }
+  }
+  // Paint the union of the roads in layers so intersections have open asphalt.
   for(const radius of [15,10,0]) for(const [a,b,c,d] of streets) {
     for(let y=Math.max(0,b-radius);y<=Math.min(size-1,d+radius);y++)
       for(let x=Math.max(0,a-radius);x<=Math.min(size-1,c+radius);x++){
@@ -156,6 +189,8 @@ export function drawDistrict(id,frame,segments) {
       }
   }
   if(water && id!=='campus') {
+    const bridge=segments.flat().find(([x])=>x===(left?0:100))?.[1]
+    if(bridge===undefined) throw Error('Missing waterfront exit for '+id)
     for(let j=-15;j<=19;j++) for(let i=0;i<=depth+9;i++) {
       const x=left?i:size-i-1
       data[(px(bridge)+j)*size+x]=main(943+depth+9-i,218+j)

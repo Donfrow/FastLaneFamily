@@ -11,6 +11,24 @@ const counts = {west:5,main:7,campus:7,night:4,retail:6,industry:5};
 const circuit = ['west','main','campus','main','night','main','retail','industry',
   'night','industry','retail','main','night','main','west'];
 
+test('The main shopping streets connect consecutive destinations without doglegs',()=>{
+  for (const [district,nodes] of [
+    ['main',['threads','cinema','bank','news']],
+    ['retail',['tom','retail-freight','bulk','bud']],
+    ['night',['south-market','employment','casino','bare']],
+  ]) {
+    const {points,paths} = atlas[district];
+    const xs = nodes.map(id=>points[id][0]);
+    assert.equal(new Set(nodes.map(id=>points[id][1])).size,1,district);
+    assert.equal(new Set(xs).size,nodes.length,district);
+    assert.deepEqual(xs,xs.toSorted((a,b)=>a-b),district);
+    for (const [i,to] of nodes.slice(1).entries()) {
+      const edge = [nodes[i],to].sort().join(':');
+      assert.equal(paths?.[edge]?.length ?? 0,0,edge);
+    }
+  }
+});
+
 async function start(browser,width,height,picket=false) {
   const page = await browser.newPage({viewport:{width,height},hasTouch:width<height,
     isMobile:width<height,reducedMotion:'reduce'});
@@ -68,7 +86,12 @@ async function layout(frame) {
       return {ratio:r.width/r.height,x:(r.left+r.width/2-map.left)/map.width,
         y:(r.top+r.height/2-map.top)/map.height};
     });
-    return {missed,art,exits:[...el.querySelectorAll('.district-sign')].map(sign=>sign.dataset.camera)};
+    const middle = [...el.querySelectorAll('.destination')].filter(lot=>{
+      const r = lot.getBoundingClientRect();
+      const y = (r.top+r.height/2-map.top)/map.height;
+      return y>=.35 && y<=.65;
+    }).map(lot=>lot.dataset.go);
+    return {missed,art,middle,exits:[...el.querySelectorAll('.district-sign')].map(sign=>sign.dataset.camera)};
   });
 }
 
@@ -86,9 +109,9 @@ test('V2.3 storefronts and reciprocal road signs are reachable at Fit', {timeout
         await frame.waitFor();
         if (!visited.has(map)) {
           const label = width+'x'+height+'-'+map;
-          const {missed,art,exits} = await layout(frame);
+          const {missed,art,middle,exits} = await layout(frame);
           assert.equal(art.length,counts[map],label);
-          if (!art.some(({x,y})=>x>=.29 && x<=.71 && y>=.36 && y<=.65)) failures.push([label,'empty centre',art]);
+          if (middle.length<2) failures.push([label,'too few middle row destinations',middle]);
           for (const [k,{ratio}] of art.entries()) {
             const {sprite,box} = atlas[map].pieces[k];
             if (Math.abs(ratio*box[3]/box[2]-1)>.02) failures.push([label,sprite,ratio,box[2]/box[3]]);
@@ -113,7 +136,7 @@ test('V2.3 storefronts and reciprocal road signs are reachable at Fit', {timeout
   } finally {await browser.close();}
 });
 
-test('West End Park preview follows the extra bend after the last road junction',async()=>{
+test('West End Park preview follows the walking path bend after the last road junction',async()=>{
   const browser = await openBrowser();
   try {
     const {page,errors} = await start(browser,390,844);
@@ -122,6 +145,7 @@ test('West End Park preview follows the extra bend after the last road junction'
     const path = page.locator('.portrait-route path');
     const d = await path.getAttribute('d');
     const nodes = ['slum','dollar','west-ne','west-se','west-park'];
+    assert(atlas.west.paths['west-park:west-se']?.length);
     const expected = [atlas.west.points.slum];
     for (const [i,b] of nodes.slice(1).entries()) {
       const a = nodes[i];
@@ -136,6 +160,39 @@ test('West End Park preview follows the extra bend after the last road junction'
     }
     assert.equal(await page.getByRole('dialog',{name:'Travel review'}).count(),0);
     await screenshot(page,'compact-park-preview.png');
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+});
+
+test('Arriving at Threads moves the highlight to the opposite storefront and leaves all exits usable',async()=>{
+  const browser = await openBrowser();
+  try {
+    const {page,errors} = await start(browser,390,844);
+    await button(page,'Show Main Street').tap();
+    const main = page.locator('.map-frame[data-map=main]');
+    const store = main.locator('.destination[data-go=threads]');
+    assert.equal(await main.locator('[data-here]').count(),0);
+    await hitCenter(page,store,true);
+    await button(page,'Confirm trip').tap();
+    const arriving = page.locator('.destination[data-go=threads][data-arriving]');
+    await arriving.waitFor();
+    assert(await arriving.evaluate(lot=>parseFloat(getComputedStyle(lot).outlineWidth)>0));
+    const shop = page.locator('.venue[data-venue=threads]');
+    await shop.waitFor({timeout:20000});
+    if (await button(page,'Dismiss greeting').isVisible()) await button(page,'Dismiss greeting').tap();
+    await button(shop,'Close venue').tap();
+    await main.locator('.destination[data-go=threads][data-here]').waitFor();
+    assert.equal(await main.locator('.destination[data-here]').count(),1);
+    assert.equal(await arriving.count(),0);
+    assert(await store.evaluate(lot=>parseFloat(getComputedStyle(lot).outlineWidth)>0));
+    const {missed,exits} = await layout(main);
+    assert.deepEqual(missed,[]);
+    assert.deepEqual(exits.sort(),['campus','night','night','retail','west']);
+    await screenshot(page,'compact-threads-arrival.png');
+    await button(page,'Show West End').tap();
+    assert.equal(await page.locator('.destination[data-here]').count(),0);
+    await button(page,'Recenter').tap();
+    await main.locator('.destination[data-go=threads][data-here]').waitFor();
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 });
