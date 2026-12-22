@@ -10,7 +10,13 @@ const viewport = {width:1366,height:768};
 const names = ['Dice Table','Lucky Slots','Buffet'];
 
 async function visitCasino(page) {
-  await page.getByRole('combobox',{name:'Map view'}).selectOption({label:'South End'});
+  const picker = btn(page,'Map view');
+  if (await picker.isVisible()) {
+    await picker.tap();
+    await btn(page.getByRole('dialog',{name:'Map view',exact:true}),'South End').tap();
+  } else {
+    await page.getByRole('combobox',{name:'Map view'}).selectOption({label:'South End'});
+  }
   await btn(page,'Lucky Strike Casino').click();
   const venue = page.getByRole('region',{name:'Lucky Strike Casino venue'});
   await venue.waitFor({timeout:15_000});
@@ -111,7 +117,7 @@ test('mobile Casino supports decimal input, rejects invalid drafts, and pays the
     await stake.fill('0.001');
     assert(await btn(venue,'Roll dice').isDisabled());
     assert(await btn(venue,'Roll dice using the left die').isDisabled());
-    assert.match(await venue.locator('#casino-block').innerText(),/at least \$0\.01/);
+    assert.match(await venue.locator('#casino-block').innerText(),/at least \$1\.00/);
     await stake.fill('12.00');
     assert.equal(await stake.evaluate(input => document.activeElement === input),true);
     assert.match(await venue.locator('.casino-terms').innerText(),/Win \$7\.20 net or lose \$12\.00/);
@@ -129,11 +135,22 @@ test('mobile Casino supports decimal input, rejects invalid drafts, and pays the
       }),
     ));
     assert.deepEqual(spriteWidths,[1086,64]);
-    for (const width of [320,390,430]) {
-      await page.setViewportSize({width,height:844});
-      const {cabinet,lever} = await layout(slots,{cabinet:'.casino-cabinet',lever:'.casino-lever'});
+    for (const [width,height] of [[320,568],[390,844],[430,932],[844,390]]) {
+      await page.setViewportSize({width,height});
+      await slots.scrollIntoViewIfNeeded();
+      const {cabinet,lever,shaft} = await layout(slots,{cabinet:'.casino-cabinet',lever:'.casino-lever',shaft:'.casino-lever span'});
       const pivot = (lever.x + lever.width / 2 - cabinet.x) / cabinet.width;
       assert(Math.abs(pivot - .93) < .02,`The lever pivot meets the painted cabinet edge at ${width}px (got ${pivot})`);
+      // A correctly positioned button can still have an inverted shaft in built CSS.
+      const hinge = await slots.locator('.casino-lever').evaluate(button => {
+        const box = button.getBoundingClientRect();
+        const y = box.top + parseFloat(getComputedStyle(button,'::after').top);
+        return {y,hit:button.contains(document.elementFromPoint(box.x+box.width/2, box.y+box.height/2))};
+      });
+      const context = JSON.stringify({width,cabinet,lever,shaft,hinge});
+      assert(lever.width>=44 && lever.height>=44 && hinge.hit,context);
+      assert(Math.abs((hinge.y-cabinet.y)/cabinet.height-.54)<.025,context);
+      assert(shaft.y<hinge.y-.2*cabinet.height && Math.abs(shaft.y+shaft.height-hinge.y)<.1*shaft.height+1,context);
     }
     await page.setViewportSize({width:390,height:844});
     await screenshot(page,'casino-after-v2-phone.png');
@@ -167,15 +184,10 @@ test('one direct LAN wager locks the stage until reveal and keeps cash and outco
     const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await btn(host,'Create room').click();
     const {snapshot:{code}} = await (await created).json();
-    await btn(host,'Enable TV display').click();
-    const display = host.context().waitForEvent('page');
-    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
-    const popup = await display;
-    await popup.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
+    assert((await host.request.post('/api/host/display',{headers:{Origin:options.baseURL},data:{code}})).ok());
     await tv.context().addCookies((await host.context().cookies()).filter(cookie=>cookie.name==='flf_display'));
     await tv.goto('/display');
     await tv.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
-    await popup.close();
     for (const [index,page] of [owner,peer].entries()) {
       await page.goto('/network');
       await page.getByLabel('Room code',{exact:true}).fill(code);

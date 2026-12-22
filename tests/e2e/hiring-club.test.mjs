@@ -12,6 +12,48 @@ const clubName = 'Bare Necessities Strip Club';
 const btn = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
 const dialog = (page, name) => page.getByRole('dialog', { name, exact: true });
 
+test('Mobile club actions stay in view on both tabs before and after paying cover', {timeout:45000}, async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await page.goto(localEntry);
+    for (const name of ['Play on one screen','Start game','Ready','Map view']) await btn(page,name).tap();
+    await btn(dialog(page,'Map view'),'South End').tap();
+    await btn(page,clubName).tap();
+    const club = page.locator('.venue[data-venue=bare]');
+    await club.waitFor();
+    async function checkControls() {
+      const dismiss = btn(club,'Dismiss greeting');
+      if (await dismiss.isVisible()) await dismiss.tap();
+      const state = await club.locator('.rail').evaluate(rail=>{
+        const bounds = rail.getBoundingClientRect();
+        const controls = [...rail.querySelectorAll('button')];
+        const clipped = controls.filter(button=>{
+          const r = button.getBoundingClientRect();
+          return r.top < bounds.top-1 || r.bottom > bounds.bottom+1 ||
+            !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        });
+        return {scroll:rail.scrollTop, count:controls.length, clipped:clipped.map(b=>b.textContent)};
+      });
+      assert(state.count>=5 && state.scroll===0 && !state.clipped.length,JSON.stringify(state));
+    }
+    for (const [width,height] of [[320,568],[390,695],[430,932],[568,320],[844,390]]) {
+      await page.setViewportSize({width,height});
+      await checkControls();
+      await btn(club,'Club roles').tap();
+      await checkControls();
+      await btn(club,'Services').tap();
+    }
+    await page.setViewportSize({width:320,height:568});
+    await btn(club,/^Pay cover/).tap();
+    await btn(club,'Cover paid').waitFor();
+    await checkControls();
+    await btn(club,/^Relax/).tap();
+    await club.getByText(/Paid to watch the show/).waitFor();
+    await checkControls();
+  } finally { await browser.close(); }
+});
+
 async function see(scope, text) {
   await scope.getByText(text, { exact: typeof text === 'string' }).first().waitFor();
 }

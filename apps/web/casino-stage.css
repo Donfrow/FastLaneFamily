@@ -337,6 +337,34 @@
   100% { transform: rotate(calc(360deg + var(--tilt))); }
 }
 @keyframes casino-stage-pull { 38%, 63% { transform: rotate(96deg); } }
+
+/* Pin the hinge to the cabinet's painted right rail. Growing the touch
+   target must not move the hinge or the shaft's rotation origin. */
+html[data-release="2.3"] #board:not([inert]) .venue[data-venue=casino] .casino-stage .casino-lever {
+  top: 54%;
+  left: 91.5%;
+  width: max(44px, 30%);
+  height: max(44px, 43%);
+  translate: -50% calc(-1 * var(--pivot-y));
+  /* Scale the painted hardware independently of the minimum tap area. */
+  &::after { width: clamp(8px, 4cqw, 32%); }
+  span { width: clamp(6px, 2.8cqw, 23%); }
+}
+
+/* Keep translation and rotation together through production minification.
+   The translation places the shaft's 50% 95% origin on the hinge. */
+html[data-release="2.3"] #board:not([inert]) .casino-lever span {
+  translate: none;
+  transform: translate(-50%, -95%) rotate(12deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-release="2.3"] #board:not([inert]) .casino-stage[data-revealing] .casino-lever span {
+    animation-name: casino-stage-hinged-pull;
+  }
+}
+@keyframes casino-stage-hinged-pull {
+  38%, 63% { transform: translate(-50%, -95%) rotate(96deg); }
+}
 @keyframes casino-stage-symbols { to { background-position-x: 100%; } }
 @keyframes casino-stage-face {
   0%,100% { opacity: 0; }
