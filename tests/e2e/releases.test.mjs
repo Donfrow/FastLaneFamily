@@ -103,6 +103,25 @@ test('Portrait shopping and private handoff on a small phone',async()=>{
     const receipt = shop.locator('.purchase');
     await receipt.waitFor();
     assert.match(await receipt.innerText(),/Beans and Rocks/);
+    const speech = shop.locator('.portrait > .greeting');
+    const metrics = await speech.evaluate(node=>{
+      const box = node.getBoundingClientRect();
+      const venue = node.closest('.venue').getBoundingClientRect();
+      const face = node.parentElement.getBoundingClientRect();
+      const tail = getComputedStyle(node,'::before');
+      const pointer = box.top + node.clientTop + parseFloat(tail.top) + parseFloat(tail.height)/2;
+      const close = node.querySelector('.close');
+      const r = close.getBoundingClientRect();
+      return {
+        font:parseFloat(getComputedStyle(node.querySelector('span')).fontSize),
+        aligned:tail.content !== 'none' && Math.abs(pointer-face.top-face.height/2)<=5,
+        fits:box.left>=venue.left && box.right<=face.left && box.top>=venue.top && box.bottom<=venue.bottom,
+        dismiss:r.width>=44 && r.height>=44 && close.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+      };
+    });
+    assert(metrics.font>=15 && metrics.aligned && metrics.fits && metrics.dismiss,JSON.stringify(metrics));
+    await button(shop,'Dismiss greeting').tap();
+    await speech.waitFor({state:'hidden'});
     await button(shop,'Close venue').tap();
     await button(page,'End Week').tap();
     await button(page,'Ready').waitFor();
