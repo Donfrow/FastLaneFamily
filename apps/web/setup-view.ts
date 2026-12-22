@@ -16,7 +16,8 @@ const scenes:Record<Opening['initialScene'],string> = {clear:'Clear',protest:'Pr
 
 export function versionPicker(options:Opening) {
   return `<label>Game version <select name="gameVersion" aria-label="Game version">
-    <option value="2.1"${options.gameVersion === '2.1' ? ' selected' : ''}>V2.1 (default)</option>
+    <option value="2.2"${options.gameVersion === '2.2' ? ' selected' : ''}>V2.2 (default)</option>
+    <option value="2.1"${options.gameVersion === '2.1' ? ' selected' : ''}>V2.1</option>
     <option value="2"${options.gameVersion === '2' ? ' selected' : ''}>V2 (original)</option>
     </select></label>`
 }
@@ -47,7 +48,7 @@ export function readStartingRules(fields:FormData):Opening {
   const penalty = fields.get('cbcPenalty')
   const openingProfile = fields.get('openingProfile')
   return {startingCash:Number.isSafeInteger(dollars*100) && dollars >= 0 ? dollars*100 : defaultOpening.startingCash,
-    gameVersion:fields.get('gameVersion') === '2' ? '2' : defaultRelease,
+    gameVersion:fields.get('gameVersion') === '2' ? '2' : fields.get('gameVersion') === '2.1' ? '2.1' : defaultRelease,
     home:fields.get('home') === 'gated' ? 'gated' : 'slum',
     seed:Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295 ? seed : defaultOpening.seed,
     openingProfile:isOpeningProfile(openingProfile) ? openingProfile : defaultOpening.openingProfile,

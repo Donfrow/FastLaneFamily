@@ -168,9 +168,9 @@ export function openRooms(path, { grace, briefing, changed }) {
     };
   }
 
-  function create({ gameVersion = '2.1', capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
+  function create({ gameVersion = '2.2', capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
     openingProfile, initialScene, cbcPenalty, targets }, now) {
-    requireRoom(gameVersion === '2.1' || gameVersion === '2', 400, 'Choose V2.1 or V2.');
+    requireRoom(gameVersion === '2.2' || gameVersion === '2.1' || gameVersion === '2', 400, 'Choose V2.2, V2.1 or V2.');
     let code;
     do {
       code = Array.from({ length: 6 }, () => roomAlphabet[randomInt(roomAlphabet.length)]).join('');

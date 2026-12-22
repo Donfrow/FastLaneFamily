@@ -4,7 +4,8 @@
 } from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls,versionPicker} from './setup-view.ts'
 import {defaultRelease,isV21,setRelease} from './release.ts'
-import {escape, mapMarkup, needsCityRoute, placePawns} from './map-view.ts'
+import {clearPortraitPreferences,mountPortrait,resetPortrait} from './portrait-map.ts'
+import {escape, mapMarkup, previewPortraitRoute,needsCityRoute, placePawns} from './map-view.ts'
 import {action,availableHomeSite,close,heading,faces,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
 import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
@@ -498,7 +499,7 @@ function render() {
   const travelModeFocused = current?.name === 'travel-mode' ? current.value : ''
   const controls = player && state?.phase === 'active' && !startPending && !bulletin && !setup ? playerMapControls(player) : undefined
   const clocks = dockMapClocks(controls,narrow.matches)
-  const privatePawn = controls && player ? {seatId:player.id,clubOutfit:player.clubOutfit} : undefined
+  const privatePawn = controls && player ? {home:player.home,seatId:player.id,clubOutfit:player.clubOutfit} : undefined
   renderPlayerMarkup(board,mapMarkup(pan,view,Boolean(controls && !newspaper),workplace(player),false,controls,privatePawn) + (
     !state ? setupView() : state.phase === 'handoff' ? turnNoticeView(state) : state.phase === 'continuation'
       ? continuationView(state) : state.phase === 'over'
@@ -574,6 +575,8 @@ function render() {
     if (suggested) board.querySelector<HTMLButtonElement>(`[aria-label="Review redirect"] [data-action="${suggested}"]`)?.focus({preventScroll:true})
   }
   restoreMapShortcutFocus()
+  mountPortrait(board,privatePawn && !newspaper ? 'local:' + privatePawn.seatId : '', Boolean(player?.trip))
+  if (privatePawn && player && view) previewPortraitRoute(board,player,view.town)
   restoreDeskFocus()
   if (!previousPhoneMenu && phone === 'menu') {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
@@ -833,6 +836,7 @@ board.addEventListener('click',event => {
     return
   }
   if (button.dataset.camera && player && !phone) {
+    if (button.dataset.camera === 'city') resetPortrait()
     changeCamera(button.dataset.camera)
     return
   }
@@ -893,6 +897,7 @@ board.addEventListener('click',event => {
     send({type:'ready'})
     pan = presentation.startMap(activePlayer()?.location)
   } else if (name === 'recenter' && player) {
+    resetPortrait()
     changeCamera(locationById.get(player.location)?.district ?? 'city')
     return
   }
@@ -1608,6 +1613,7 @@ board.addEventListener('submit',event => {
   state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,...rules,targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
     advancedFood:form.get('advanced-food') === 'on',transportProfile:readTransport(form),...readLearning(form)})
   setRelease(gameVersion)
+  clearPortraitPreferences()
   newsSeenWeek = 0
   committedSetup = form
   readSetupDraft(form,setupCount)

@@ -18,9 +18,9 @@ function roomFixture(count = 3, targets) {
 
 test('game versions belong to rooms, including legacy rooms without a version',()=>{
   const rooms = openRooms(':memory:',{grace:500,briefing:300,changed:()=>{}});
-  for (const version of [undefined,'2','2.1','legacy']) {
+  for (const version of [undefined,'2','2.1','2.2','legacy']) {
     const gameVersion = version === 'legacy' ? undefined : version;
-    const expected = version === 'legacy' ? '2' : version ?? '2.1';
+    const expected = version === 'legacy' ? '2' : version ?? '2.2';
     const {room,token} = rooms.create({gameVersion,capacity:2,mode:'simultaneous',seed:42},100);
     if (version === 'legacy') delete room.gameVersion;
     const display = rooms.displayCredential(room);

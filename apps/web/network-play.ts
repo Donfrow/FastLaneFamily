@@ -3,7 +3,8 @@ import {defaultTargets,hardshipUpdatePending,portraitForSeat} from '../../packag
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
 import {defaultRelease,isV21,setRelease,type GameVersion} from './release.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
-import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,seatColor,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
+import {mountPortrait,resetPortrait} from './portrait-map.ts'
+import {announcePublicTravel,escape,mapMarkup,previewPortraitRoute,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,seatColor,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
 import {action,availableHomeSite,faces,heading,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player,type VenueState} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
 import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
@@ -1067,7 +1068,7 @@ function render() {
   const controls = playing && view && privatePlayer && !openingUpdates(snapshot) && !playerBulletin
     ? controllerMapControls(privatePlayer,view.town,view.week,snapshot?.mode !== 'turn-based' && view.week > 1,snapshot?.mode === 'turn-cast') : undefined
   const clocks = dockMapClocks(controls,small.matches)
-  const privatePawn = controls && privatePlayer ? {seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
+  const privatePawn = controls && privatePlayer ? {home:privatePlayer.home,seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
   const world = mapMarkup(map,view,Boolean(controls && !newspaper),workplace(privatePlayer),host,controls,privatePawn)
   const content = !snapshot ? entryView() :
     (host ? hostView(snapshot) : controllerView(snapshot,clocks,controls?.phone)) +
@@ -1164,6 +1165,8 @@ function render() {
     if (yourTurn && (!hadTurn || focused?.matches('.your-turn'))) yourTurn.focus({preventScroll:true})
   }
   restoreMapShortcutFocus()
+  mountPortrait(board,privatePawn && !newspaper ? snapshot?.code + ':' + privatePawn.seatId : '', Boolean(privatePlayer?.trip))
+  if (privatePawn && privatePlayer && view) previewPortraitRoute(board,privatePlayer,view.town)
   restoreDeskFocus()
   if (!previousPhoneMenu && phone && !deliveryPage && !hiringChannel) {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
@@ -1798,6 +1801,7 @@ board.addEventListener('click',event => {
     else phone = false
   } else if (player && game && canPlay(room) && !management) {
     if (button.dataset.camera && !phone) {
+      if (button.dataset.camera === 'city') resetPortrait()
       changeCamera(button.dataset.camera)
       return
     }
@@ -1924,6 +1928,7 @@ board.addEventListener('click',event => {
       return
     }
     else if (name === 'recenter') {
+      resetPortrait()
       changeCamera(locationById.get(player.location)?.district ?? 'city')
       return
     }

@@ -612,7 +612,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   flex-direction: column;
   min-height: 0;
 }
-.map-frame > .private-notices {
+.map-shell > .private-notices, .map-frame > .private-notices {
   position: absolute;
   z-index: 6;
   inset: 50% auto auto 50%;

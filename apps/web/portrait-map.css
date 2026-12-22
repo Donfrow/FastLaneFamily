@@ -1,0 +1,188 @@
+.portrait-camera { display: contents; }
+.portrait-tools, .destination .portrait-name, .portrait-route { display: none; }
+
+@keyframes road-guide { to { stroke-dashoffset: -24; } }
+
+@keyframes here-glow {
+  to { box-shadow: 0 0 0 2px #44311b, 0 0 9px 4px #ffcf54; }
+}
+
+@media (orientation: portrait) and (max-width: 720px) {
+  html[data-release="2.2"] #board:has(> .map-viewport > .map-shell > .portrait-camera) {
+    .map-viewport:has(.portrait-camera) {
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: 5px;
+    }
+    .map-shell:has(.portrait-camera) {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .portrait-camera {
+      display: block;
+      flex: 1 1 0;
+      min-height: 0;
+      position: relative;
+      overflow: clip;
+      isolation: isolate;
+      background: var(--vga-ink);
+      touch-action: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      cursor: grab;
+    }
+    .portrait-camera:active { cursor: grabbing; }
+    .portrait-route {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      fill: none;
+      stroke: #91f4ff;
+      stroke-width: 3px;
+      stroke-dasharray: 8 4;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: road-guide 1.2s linear infinite;
+      }
+    }
+    .district-overflow .district-signs { display: none; }
+    .city-jumps .city-district-links {
+      display: grid;
+      inset: -50px 0;
+      grid-template: 44px 44px / repeat(3, 1fr);
+      align-content: space-between;
+      gap: 4px;
+    }
+    .city-jumps .city-district-links button {
+      position: static;
+      transform: none;
+      min-height: 44px;
+      max-width: none;
+      text-transform: none;
+      font: 700 13px/1.1 system-ui, sans-serif;
+    }
+    .city-jumps [data-camera=campus] { grid-area: 1 / 2; }
+    .city-jumps [data-camera=retail] { grid-area: 1 / 3; }
+    .portrait-camera > .map-frame {
+      position: absolute;
+      left: var(--camera-x, 0px);
+      top: var(--camera-y, 0px);
+      width: var(--camera-width, 100%);
+      height: var(--camera-height, auto);
+      margin: 0;
+    }
+    .portrait-tools {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr 1.6fr 1fr;
+      gap: 4px;
+    }
+    .portrait-tools button, .map-end-actions button {
+      min-height: 44px;
+      padding: 2px 4px;
+      font: 700 14px/1.1 system-ui, sans-serif;
+    }
+    .portrait-tools :is([data-zoom=in], [data-zoom=out]) { font-size: 22px; }
+    .portrait-tools button[aria-pressed=true] {
+      color: var(--vga-ink);
+      background: var(--vga-amber);
+      border-style: inset;
+    }
+    .map-header:has(.map-week-controls) { padding: 0; }
+    .map-week-controls .map-shortcuts { gap: 4px; }
+    .map-week-controls button.map-shortcut { height: 44px; padding: 0 2px; }
+    .map-week-controls .map-shortcut-label { font-size: 13px; }
+
+    /* Share the first row between the district and the current venue. */
+    .map-action-panel {
+      padding: 4px;
+      gap: 4px;
+      max-height: max(110px, 40cqh);
+      font-size: 14px;
+    }
+    .map-action-content {
+      grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) auto;
+      gap: 4px;
+    }
+    .map-action-content .camera { gap: 0; font-size: 0; }
+    .map-action-content .camera :is(button,select) { font-size: 14px; }
+    .map-destination-finder { display: contents; }
+    .map-destination-finder [data-map-icon=current-location] {
+      grid-column: 2 / -1;
+      position: static;
+      width: 100%;
+      min-width: 0;
+      height: auto;
+      padding: 2px 4px;
+      display: grid;
+      place-items: center;
+      gap: 0;
+      font-size: 13px;
+    }
+    .current-venue {
+      display: block;
+      color: var(--vga-amber);
+      font: 700 13px/1.1 system-ui, sans-serif;
+      text-align: center;
+    }
+    .current-venue .venue-symbol { display: none; }
+    .map-destination-finder :is([data-touch-select-trigger],select) { grid-column: 1 / 3; }
+    .map-action-panel :is(button, select) { min-height: 44px; }
+    .map-end-actions { gap: 4px; padding-top: 0; border: 0; }
+    .map-end-actions button { display: block; flex: 1; }
+    .map-end-actions [data-action=end] { min-height: 44px; }
+    .map-action-panel[data-collapsed] .map-action-content { display: none; }
+
+    .portrait-camera .destination { touch-action: none; }
+    .destination[data-closed] { background: #10132380; }
+    .destination[data-here]:not(:focus-visible,[data-selected]) {
+      outline: 2px solid #ffda56;
+      outline-offset: -1px;
+      box-shadow: 0 0 0 2px #44311b;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: here-glow 1.25s ease-in-out alternate infinite;
+      }
+    }
+    .destination:is([data-selected],[data-arriving]) {
+      outline: 3px solid #91f4ff;
+      background: #36bbee40;
+    }
+    .portrait-camera .destination > .workplace-marker { display: none; }
+    .camera-detail .destination:is([data-home],[data-workplace])::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      bottom: 0;
+      left: 0;
+      background: #ffe49a;
+      clip-path: polygon(0 45%,50% 0,100% 45%,85% 45%,85% 100%,60% 100%,60% 65%,40% 65%,40% 100%,15% 100%,15% 45%);
+    }
+    .camera-detail .destination[data-workplace]::after {
+      clip-path: polygon(0 25%,28% 25%,28% 8%,72% 8%,72% 25%,100% 25%,100% 50%,0 50%,0 58%,100% 58%,100% 94%,0 94%);
+      background: #91f4ff;
+    }
+    .camera-detail[data-names] .destination > span:first-child:not(.portrait-name) { display: none; }
+    .camera-detail[data-names] .destination > .portrait-name {
+      display: block;
+      visibility: visible;
+      position: absolute;
+      top: 100%;
+      max-width: calc(100% + 4px);
+      width: max-content;
+      max-height: none;
+      padding: 1px 3px;
+      border: 1px solid #ad9464;
+      background: var(--vga-ink);
+      color: var(--vga-text);
+      white-space: nowrap;
+      font: 700 12px/1.15 system-ui, sans-serif;
+      pointer-events: none;
+    }
+  }
+}

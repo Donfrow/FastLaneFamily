@@ -31,7 +31,7 @@
   overflow-wrap: anywhere;
 }
 
-html[data-release="2.1"] .public-group-anchor {
+html:is([data-release="2.1"],[data-release="2.2"]) .public-group-anchor {
   position: absolute;
   transform: translate(-50%, -50%) rotate(45deg);
   width: 11px;
@@ -41,7 +41,7 @@ html[data-release="2.1"] .public-group-anchor {
   box-shadow: 0 0 0 1px #fff5cf;
 }
 
-html[data-release="2.1"] #board[data-tv-display] {
+html:is([data-release="2.1"],[data-release="2.2"]) #board[data-tv-display] {
   & .tv-view-options {
     display: grid;
     gap: 6px;

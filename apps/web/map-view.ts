@@ -1,11 +1,13 @@
 ﻿import maps from './map-data.json'
-import {locationById, locations, roads, projectPublic, travelDestinationBlock} from '../../packages/game-core/index.ts'
+import {locationById, locations, roads, projectPublic, travelDestinationBlock, travelQuote} from '../../packages/game-core/index.ts'
 import {tripProgress} from '../../packages/game-core/travel-redirect.ts'
 import {portraitImage} from './portrait-view.ts'
 import {asset,escape} from './ui-assets.ts'
 import {districtLinks} from './district-links.ts'
 import './public-badges.css'
-import {isV21} from './release.ts'
+import {followPortrait} from './portrait-map.ts'
+import './portrait-map.css'
+import {isV21,isV22} from './release.ts'
 
 export {asset,escape} from './ui-assets.ts'
 export type BoardView = ReturnType<typeof projectPublic>
@@ -238,9 +240,47 @@ function protestMarkup(map:string, frame:Frame, view?:BoardView) {
   return `<span class="road-protesters" aria-hidden="true"${below ? ' data-below-marker' : ''} style="left:${x}%;top:${y}%"><img src="${asset('graphics/map/protester-frames.png')}" alt=""></span>`
 }
 
+// Use the same road geometry and closures as the fare review. This is a
+// visual preview only. The actual trip still requires confirmation.
+export function previewPortraitRoute(board:HTMLElement,player:Parameters<typeof travelQuote>[0],town:BoardView['town']) {
+  if (!isV22() || player.trip) return
+  const choices = board.querySelector<HTMLSelectElement>('select[data-map-icon="destination-list"]')
+  const frame = board.querySelector<HTMLElement>('.map-frame')
+  if (!choices || !frame) return
+  const draw = () => {
+    frame.querySelector('.portrait-route')?.remove()
+    if (!choices.value || !frame.querySelector('.destination[data-selected]')) return
+    const map = frame.dataset.map!
+    const quote = travelQuote(player,town,choices.value,'walk')
+    if (!quote || needsCityRoute(map,quote.nodes)) return
+    const segments = quote.nodes.slice(1).flatMap((to,i)=>roadSegments(atlas[map],quote.nodes[i],to,0,1))
+    const path = segments.map(({start,end})=>'M'+start.join(',')+' L'+end.join(',')).join(' ')
+    if (path) frame.insertAdjacentHTML('beforeend','<svg class="portrait-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="'+path+'"/></svg>')
+  }
+  choices.addEventListener('change',draw)
+  draw()
+}
+
+const streetNames:Record<string,string> = {
+  slum:'Slum Lord',pawn:'Pawn Again',liquor:'Hops', 'west-park':'Park',corner:'Corner Stop',
+  poutine:'Poutine',tavern:'BJ\u2019s',bank:'Bank',news:'CBC', 'south-market':'Knechtel\u2019s',
+  employment:'Jobs',casino:'Casino',bare:'Bare',gated:'Gated',uni:'University',techno:'Techno',
+  hospital:'Hospital',library:'Library',pizza:'Coffee','river-park':'Park',best:'Best Buyish',
+  dave:'Dave\u2019s',tom:'Tom\u2019s',leaky:'Leaky Valve','box-factory':'Box Plant','cracker-factory':'Crackers',
+  'hernias-lumber':'Lumber',warehouse:'Warehouse'
+}
+const cameraTools = `<div class="portrait-tools" role="group" aria-label="Map controls">
+  <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+  <button type="button" data-zoom="fit" aria-label="Fit map">Fit</button>
+  <button type="button" data-zoom="names" aria-pressed="true">Names</button>
+  <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+</div>`
+
 export function mapMarkup(map: string, view?: BoardView, interactive = false, workplace?:string, showPublicRoutes = false,
     controls?:{shortcuts:string;shortcutsOnMap:boolean;endWeek:string;status:string;clocks:string;finder:string;camera?:string;notices?:string},
-    privatePawn?:{seatId:number;clubOutfit?:string}) {
+    privatePawn?:{seatId:number;clubOutfit?:string;home?:string}) {
+  const detail = interactive && privatePawn && isV22()
+  const active = detail ? view?.seats.find(s=>s.id===privatePawn.seatId) : undefined
   const frame = atlas[map] ?? atlas.city
   const [width,height] = frame.size
   const pieces = frame.pieces.map(({sprite,box:[x,y,w,h]}) => (
@@ -252,10 +292,16 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const [x,y,w,h] = lot
     const workingHere = location.id === workplace
     const blocked = view && travelDestinationBlock(view.town,location.id)
+    const markers = detail ? [
+      active && !active.trip && active.location === location.id ? 'data-here' : '',
+      active?.trip?.nodes.at(-1) === location.id ? 'data-arriving' : '',
+      privatePawn.home === location.id ? 'data-home' : '', blocked ? 'data-closed' : ''
+    ].join(' ') : ''
+    const sign = detail ? '<span class="portrait-name" aria-hidden="true">'+escape(streetNames[location.id] ?? location.label)+'</span>' : ''
     const description = [blocked,workingHere ? 'Your workplace' : ''].filter(Boolean).join(' ')
     return `<button type="button" class="destination" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"
-      data-go="${location.id}" aria-label="${escape(location.name)}" title="${escape(location.name)}"${workingHere ? ' data-workplace' : ''}${description ? ` aria-description="${escape(description)}"` : ''}>
-      <span>${escape(location.label)}</span>${workingHere ? '<span class="workplace-marker" aria-hidden="true">Work</span>' : ''}</button>`
+      data-go="${location.id}" ${markers} aria-label="${escape(location.name)}" title="${escape(location.name)}"${workingHere ? ' data-workplace' : ''}${description ? ` aria-description="${escape(description)}"` : ''}>
+      <span>${escape(location.label)}</span>${sign}${workingHere ? '<span class="workplace-marker" aria-hidden="true">Work</span>' : ''}</button>`
   }) : []
   const closures = roads.filter(road => view?.town.closed.includes(road.id)).flatMap(road => {
     // Clear the open streets at each junction, as on the VGA map.
@@ -297,7 +343,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     <div class="map-frame" data-map="${map}" style="background-image:var(--map-art-image)">
     <div class="map-art" aria-hidden="true">${pieces.join('')}</div>${closures.join('')}${protestMarkup(map,frame,view)}${targets.join('')}${interactive ? districtLinks(map,frame.points) : ''}<div class="pawns" aria-hidden="true"${showPublicRoutes ? ' data-public-pawns' : ''}>
       ${routeMarkup(routeSeats,frame)}${paws.join('')}</div>
-    ${controls?.notices ?? ''}</div>${controls?.clocks ?? ''}
+    ${detail ? '' : controls?.notices ?? ''}</div>${detail ? cameraTools + (controls?.notices ?? '') : ''}${controls?.clocks ?? ''}
   </div>${controls ? `<aside class="map-action-panel private" aria-label="Map actions">
     <div class="map-action-content">${controls.camera ?? ''}${controls.finder}${controls.shortcutsOnMap ? '' : controls.shortcuts}</div>
     <div class="map-end-actions">${controls.endWeek}</div>
@@ -326,6 +372,7 @@ export function placePawns(container: HTMLElement, map: string, view: BoardView,
       const traveled = to ? roadSegments(frame,from,to,0,fraction) : []
       const progressed = traveled.at(-1)?.end
       point = progressed || start || finish || point
+      if (!publicMap && point) followPortrait(container,seat.id,point)
       facing = tripFacing(frame,trip.nodes,from,to,fraction,traveled)
     }
     if (pawn.dataset.facing !== facing) pawn.dataset.facing = facing

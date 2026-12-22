@@ -2,11 +2,21 @@
 
 ## Choosing a version
 
-New local games and new network rooms default to **V2.1**. Choose **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.1 again. Cancelling leaves the current game intact.
+New local games and new network rooms default to **V2.2**. Choose **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.2 again. Cancelling leaves the current game intact.
 
 The creator's choice applies to the room, including the host, joining players, recovered seats and the TV. Refresh open browsers after updating the server so they load the current client. A game cannot switch interfaces midway through play.
 
-V2.1 changes the interface only. Both versions use the same original VGA artwork, prices, travel routes, time costs and turn rules. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+All three versions use the same original VGA artwork, prices, travel routes, time costs and turn rules. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+
+## What changed in V2.2
+
+Portrait phone maps up to 720 CSS pixels wide open with closer district framing. Drag the map or pinch to zoom. Use the plus and minus buttons for one-handed zoom, **Fit** for the whole district, and **Recenter** to return to your location. **Names** displays short storefront signs and zooms in when needed. **Hide actions** expands the available map area. End Week stays accessible.
+
+A gold outline marks your location. A house marks home and a briefcase marks work. Select a destination in the finder to preview the road when the current map contains the route. For trips between districts, use **City Map**. The city opens at full extent and includes six district buttons when the screen has enough space. Travel still requires confirmation.
+
+The camera follows moving players while motion is enabled. Zoom and names are remembered per player and district in the current page session. Reloading resets them. Camera positions and gestures stay on the device. The TV keeps its independent V2.1 display options. The same artwork, road coordinates and game state are used throughout.
+
+The original V2.1 source is tagged `V2.1` at `77fe98c`. For a separate checkout use `git worktree add --detach ../FastLaneFamily-V2.1 V2.1`.
 
 ## What changed in V2.1
 
@@ -18,7 +28,7 @@ Planning, repeat actions, tutorials and balance changes are outside this release
 
 ## Compatibility and restoration
 
-The server records `gameVersion` on the room. New requests that omit the field use `"2.1"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
+The server records `gameVersion` on the room. New requests that omit the field use `"2.2"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
 
 The **V2** Git tag points to the original deployed source at `9540739b4cc523e605410d2672284bf588a14b4f`. Selecting V2 in setup uses the original presentation in the shared client. To inspect or rebuild the exact original release separately, run `git worktree add --detach ../FastLaneFamily-V2 V2` and build from that worktree using `npm ci` and `npm run build`. Keep the current worktree and saved-room volume intact.
 

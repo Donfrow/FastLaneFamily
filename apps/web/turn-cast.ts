@@ -1,5 +1,5 @@
 import {placePawns,type BoardView} from './map-view.ts'
-import {isV21} from './release.ts'
+import {isV21,isV22} from './release.ts'
 import {drawCourseLinks} from './career-view.ts'
 import {compactControllerQuery} from './quick-navigation.ts'
 import type {CastAudioFrame} from './turn-cast-audio.ts'
@@ -35,6 +35,16 @@ function castScrollAreas(board:HTMLElement) {
 
 export function captureTurn(board:HTMLElement) {
   const copy = board.cloneNode(true) as HTMLElement
+  // The TV lays out its own map, independent of the phone's zoom and pan.
+  if (isV22()) {
+    const camera = copy.querySelector('.portrait-camera')
+    const frame = camera?.querySelector<HTMLElement>('.map-frame')
+    if (camera && frame) {
+      for (const key of ['x','y','width','height']) frame.style.removeProperty('--camera-'+key)
+      camera.replaceWith(frame)
+    }
+    copy.querySelectorAll('.portrait-tools,.portrait-name,.portrait-route').forEach(node=>node.remove())
+  }
   // Viewers position these sprites from the trip, independently of the controller's clock.
   for (const pawn of copy.querySelectorAll<HTMLElement>(pawnSelector)) {
     pawn.style.removeProperty('left')
@@ -57,6 +67,17 @@ export function captureTurn(board:HTMLElement) {
     }
   }
   copy.querySelectorAll('[data-touch-select-trigger]').forEach(control=>control.remove())
+  if (isV22()) {
+    copy.querySelectorAll('.destination[data-selected]').forEach(lot=>lot.removeAttribute('data-selected'))
+    copy.querySelectorAll('[data-selected-destination],[data-finder-district]').forEach(node=>node.remove())
+    const finder = copy.querySelector<HTMLSelectElement>('select[data-map-icon="destination-list"]')
+    if (finder) for (const option of finder.options) option.toggleAttribute('selected',option.value==='')
+    const go = copy.querySelector<HTMLButtonElement>('[data-map-icon="destination-go"]')
+    if (go) {
+      go.removeAttribute('data-go')
+      go.disabled = true
+    }
+  }
   const fields = board.querySelectorAll('textarea')
   for (const [index,field] of [...copy.querySelectorAll('textarea')].entries()) field.textContent = fields[index].value
   copy.querySelectorAll(roomControls).forEach(control=>control.remove())
@@ -379,7 +400,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         }
         ${projectedVenueStyles}
       </style>` : ''
-      screen.srcdoc = `<!doctype html><html data-release="${isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
+      screen.srcdoc = `<!doctype html><html data-release="${isV22() ? '2.2' : isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
       rendered = undefined
       screen.addEventListener('load',draw,{once:true})
       board.prepend(screen)
