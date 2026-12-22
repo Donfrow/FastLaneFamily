@@ -4,6 +4,7 @@ import {tripProgress} from '../../packages/game-core/travel-redirect.ts'
 import {portraitImage} from './portrait-view.ts'
 import {asset,escape} from './ui-assets.ts'
 import {districtLinks} from './district-links.ts'
+import './public-badges.css'
 
 export {asset,escape} from './ui-assets.ts'
 export type BoardView = ReturnType<typeof projectPublic>
@@ -20,6 +21,7 @@ type Frame = {
 }
 const atlas:Record<string,Frame> = maps
 const seatColors = ['#e85647','#53b4e2','#fddb6d','#b783db','#87bf4a','#f395bf']
+export const seatColor = (id:number) => seatColors[(id-1)%seatColors.length]
 
 const roadSummary = (count:number) => count === 1 ? '1 road closed' : `${count} roads closed`
 
@@ -60,7 +62,9 @@ export function publicClosureMarkup(view:BoardView|null|undefined) {
 
 export function publicTravelMarkup(seat:PublicSeat|undefined) {
   if (!seat?.trip) return ''
+  const destination = locationById.get(seat.trip.nodes.at(-1) ?? '')
   return `<div class="public-travel" data-public-travel="${seat.id}">
+    ${destination ? `<span class="public-route-name">→ ${escape(destination.name)}</span>` : ''}
     <span>${seat.trip.hold ? 'Travel paused' : 'Traveling'} <span data-travel-percent aria-hidden="true">0%</span></span>
     <progress max="100" value="0" aria-label="${escape(seat.name)} travel progress"></progress>
   </div>`
@@ -209,7 +213,7 @@ function routeMarkup(seats:readonly PublicSeat[],frame:Frame) {
   }).join(' ')}))
   if (!paths.length) return ''
   const outlines = paths.map(({path})=>`<path class="public-route-edge" d="${path}" vector-effect="non-scaling-stroke"/>`)
-  const colors = paths.map(({id,path})=>`<path data-public-route="${id}" d="${path}" style="--route-color:${seatColors[(id-1)%6]}" vector-effect="non-scaling-stroke"/>`)
+  const colors = paths.map(({id,path})=>`<path data-public-route="${id}" d="${path}" style="--route-color:${seatColor(id)}" vector-effect="non-scaling-stroke"/>`)
   return `<svg class="public-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${outlines.join('')}${colors.join('')}</svg>`
 }
 
@@ -234,7 +238,8 @@ function protestMarkup(map:string, frame:Frame, view?:BoardView) {
 }
 
 export function mapMarkup(map: string, view?: BoardView, interactive = false, workplace?:string, showPublicRoutes = false,
-    controls?:{shortcuts:string;endWeek:string;status:string;clocks:string;notices?:string},privatePawn?:{seatId:number;clubOutfit?:string}) {
+    controls?:{shortcuts:string;shortcutsOnMap:boolean;endWeek:string;status:string;clocks:string;finder:string;camera?:string;notices?:string},
+    privatePawn?:{seatId:number;clubOutfit?:string}) {
   const frame = atlas[map] ?? atlas.city
   const [width,height] = frame.size
   const pieces = frame.pieces.map(({sprite,box:[x,y,w,h]}) => (
@@ -283,16 +288,19 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const number = showPublicRoutes ? `<b class="public-pawn-number">${seat.id}</b>` : ''
     const end = showPublicRoutes && showWeekEnd(seat,view?.phase) ? '<b class="public-pawn-end">END</b>' : ''
     const outfit = privatePawn?.seatId === seat.id ? privatePawn.clubOutfit : undefined
-    return `<span class="pawn" data-pawn="${seat.id}" title="${escape(seat.name)}" style="left:${x}%;top:${y}%;--pawn:${seatColors[(seat.id-1)%6]}">${portraitImage(seat.portrait,'pawn','',outfit)}${number}${end}</span>`
+    return `<span class="pawn" data-pawn="${seat.id}" title="${escape(seat.name)}" style="left:${x}%;top:${y}%;--pawn:${seatColor(seat.id)}">${portraitImage(seat.portrait,'pawn','',outfit)}${number}${end}</span>`
   })
   const routeSeats = visibleSeats.filter(seat=>showPublicRoutes || privatePawn?.seatId === seat.id)
   return `<section class="map-viewport" aria-label="Town board"><div class="map-shell" style="--map-ratio:${width}/${height};--map-art-image:url('${asset('graphics/map/'+frame.background)}')">
-    ${controls ? `<header class="map-header">${controls.status}<div class="map-week-controls">${controls.shortcuts}</div></header>` : ''}
+    ${controls ? `<header class="map-header">${controls.status}${controls.shortcutsOnMap ? `<div class="map-week-controls">${controls.shortcuts}</div>` : ''}</header>` : ''}
     <div class="map-frame" data-map="${map}" style="background-image:var(--map-art-image)">
     <div class="map-art" aria-hidden="true">${pieces.join('')}</div>${closures.join('')}${protestMarkup(map,frame,view)}${targets.join('')}${interactive ? districtLinks(map,frame.points) : ''}<div class="pawns" aria-hidden="true"${showPublicRoutes ? ' data-public-pawns' : ''}>
       ${routeMarkup(routeSeats,frame)}${paws.join('')}</div>
     ${controls?.notices ?? ''}</div>${controls?.clocks ?? ''}
-  </div>${controls ? `<div class="map-end-actions">${controls.endWeek}</div>` : ''}</section>`
+  </div>${controls ? `<aside class="map-action-panel private" aria-label="Map actions">
+    <div class="map-action-content">${controls.camera ?? ''}${controls.finder}${controls.shortcutsOnMap ? '' : controls.shortcuts}</div>
+    <div class="map-end-actions">${controls.endWeek}</div>
+  </aside>` : ''}</section>`
 }
 
 export function placePawns(container: HTMLElement, map: string, view: BoardView, now: number, motion: boolean) {
@@ -329,7 +337,7 @@ export function placePawns(container: HTMLElement, map: string, view: BoardView,
   }
   for (const {point,pawns} of stacks.values()) {
     for (const [offset,pawn] of pawns.entries()) {
-      if (publicMap && pawns.length > 1) placePublicClusterPawn(pawn,point,offset,pawns.length)
+      if (publicMap) placePublicClusterPawn(pawn,point,offset,pawns.length)
       else {
         pawn.style.left = `calc(${point[0]}% + ${offset*18}px)`
         pawn.style.top = point[1] + '%'
@@ -342,10 +350,11 @@ function placePublicClusterPawn(pawn:HTMLElement,point:Point,index:number,count:
   const columns = Math.min(3,count)
   const row = Math.floor(index/columns)
   const rowCount = Math.min(columns,count-row*columns)
-  const horizontal = (index%columns-(rowCount-1)/2)*38
-  const edge = 18+(columns-1)*19
-  const rowHeight = 35
+  // Reserve a 66px cell for the portrait, seat number and END tag.
+  const horizontal = (index%columns-(rowCount-1)/2)*66
+  const edge = columns*33
+  const rowHeight = 43
   const top = 34+(Math.ceil(count/columns)-1)*rowHeight
   pawn.style.left = `calc(clamp(${edge}px, ${point[0]}%, calc(100% - ${edge}px)) + ${horizontal}px)`
-  pawn.style.top = `calc(clamp(${top}px, ${point[1]}%, calc(100% - 2px)) - ${row*rowHeight}px)`
+  pawn.style.top = `calc(clamp(${top}px, ${point[1]}%, calc(100% - 5px)) - ${row*rowHeight}px)`
 }

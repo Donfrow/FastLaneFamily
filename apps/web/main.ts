@@ -3,6 +3,7 @@ import './venue-finishes.css'
 import './employment-office.css'
 import './retail-store.css'
 import './vga-chrome.css'
+import './mobile-venues.css'
 import {installTouchSelects} from './touch-select.ts'
 
 if (location.pathname === '/display' || location.pathname === '/display/') {

@@ -268,7 +268,7 @@ test('LAN working-phone score breakdown matches purchases and savings, and the w
     const travel = dlg(owner, 'Travel review');
     await travel.getByRole('heading', { name: 'Travel to ' + diner, exact: true }).waitFor();
     await travel.getByRole('radio', { name: 'Rideshare', exact: true }).check();
-    await see(travel, /Travel time 1h 30m.*Fare \$9\.00/);
+    await see(travel, /Travel time 1h 30m\/60h.*Fare \$9\.00/);
     await btn(travel, 'Cancel').click();
     await travel.waitFor({ state: 'hidden' });
     assert(await currentStats(owner).isVisible());

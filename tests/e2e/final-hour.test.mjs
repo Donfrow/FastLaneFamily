@@ -39,16 +39,18 @@ async function trackActionAudio(page) {
   });
 }
 
-async function setup(page,commute) {
+async function setup(page) {
   await trackActionAudio(page);
   await page.goto(entry);
   await button(page,'Play on one screen').click();
   await page.getByRole('textbox',{name:'Player 1',exact:true}).fill('QA Final Hour');
   await page.getByRole('textbox',{name:'Player 2',exact:true}).fill('QA Fresh Week');
+  await page.getByRole('combobox',{name:'Opening profile',exact:true}).selectOption('guided');
+  await page.getByRole('combobox',{name:'Starting home',exact:true}).selectOption('gated');
   await page.getByRole('combobox',{name:'Starting transport',exact:true}).selectOption('career');
   await button(page,'Start game').click();
   await button(page,'Ready').click();
-  const workplace = await visit(page,'Main Street','Poutine Palace',commute);
+  const workplace = await visit(page,'Main Street','Poutine Palace','Chauffeur');
   for (let i = 0; i < 7; i++) await button(workplace,'Work shift').click();
 }
 
@@ -71,21 +73,21 @@ test('Running out of time in local play sounds once before the pawn hands off',{
   }
 });
 
-for (const {name,commute,act,message} of [
-  {name:'Bovine University',commute:'Rideshare',act:'Study Programming Fundamentals',message:/Studied Programming Fundamentals/},
-  {name:'Please Wait General',commute:'Chauffeur',act:'See doctor',message:/Paid \$40\.00/},
+for (const {name,act,message} of [
+  {name:'Bovine University',act:'Study Programming Fundamentals',message:/Studied Programming Fundamentals/},
+  {name:'Please Wait General',act:'See doctor',message:/Paid \$55\.00/},
 ]) {
   test(`The final half hour at ${name} leaves results open until exit and settles once`,{timeout:60_000},async()=>{
     const browser = await openBrowser();
     try {
       const page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1366,height:768}});
-      await setup(page,commute);
+      await setup(page);
       const venue = await visit(page,'Campus & Civic',name,'Chauffeur');
       const hud = page.locator('.hud');
       await hud.getByText('30m',{exact:true}).waitFor();
       const prior = await page.evaluate(()=>window.endOfWeekCues);
       const priorPurchases = await page.evaluate(()=>window.purchaseCues);
-      if (act === 'See doctor') assert.match(await button(venue,act).innerText(),/\$40\.00/);
+      if (act === 'See doctor') assert.match(await button(venue,act).innerText(),/\$55\.00/);
       await button(venue,act).click();
       assert.equal(await page.getByRole('dialog',{name:/Review (study|service)/}).count(),0);
       await venue.getByText(message).first().waitFor();
@@ -117,6 +119,8 @@ for (const {name,commute,act,message} of [
       await button(page,'End Week').click();
       await page.getByRole('region',{name:'Start of week'}).getByRole('heading',{name:'Week 2 - QA Final Hour',exact:true}).waitFor();
       await button(page,'Ready').click();
+      await button(dialog(page,'Start Week'),'Start Week').click();
+      await button(dialog(page,'CBC Town Edition'),'Continue').click();
       await hud.getByText('Week 2',{exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>window.endOfWeekCues),prior + 1);
     } finally {

@@ -14,7 +14,7 @@ import { isGroceryPack, isShopQuantity } from '../../packages/game-core/inventor
 import { isRideshareTip, isTravelMode, isTransportProfile } from '../../packages/game-core/travel-modes.ts';
 import { isNewsPenalty } from '../../packages/game-core/news.ts';
 import { validateCastAudio } from '../../packages/game-core/cast-audio.ts';
-import { RoomError, allowsTurnCast, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, validCode } from './rooms.mjs';
+import { RoomError, allowsTurnCast, broadcastSnapshots, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, validCode } from './rooms.mjs';
 
 const env = process.env;
 const bind = env.FASTLANE_BIND || '127.0.0.1';
@@ -47,6 +47,7 @@ mkdirSync(data, { recursive: true });
 const rooms = openRooms(resolve(data, 'rooms.sqlite'), { grace, briefing, changed: broadcast });
 
 function broadcast(room) {
+  const snapshotFor = broadcastSnapshots(room);
   for (const [key, client] of sockets) {
     if (client.code !== room.code || client.socket.readyState !== WebSocket.OPEN) continue;
     const authorization = rooms.authorize(room, client.token);
@@ -58,7 +59,7 @@ function broadcast(room) {
       sockets.delete(key);
       client.socket.close(4001, kicked ? 'Seat removed' : 'Session replaced');
     } else {
-      client.socket.send(JSON.stringify(snapshot(room, authorization)));
+      client.socket.send(JSON.stringify(snapshotFor(authorization)));
     }
   }
   clearInactiveCast(room);
@@ -434,7 +435,7 @@ async function api(request, response, path, query) {
     const check = credential(request, displayCookie);
     if (!check) throw new RoomError(401, 'Open the TV display from the host controls.');
     const room = rooms.get(check.code);
-    const display = rooms.displaySnapshot(room, check.token);
+    const display = rooms.displaySnapshot(room, check.token, request.headers['x-display-revision']);
     const saved = credential(request);
     const hostControls = saved?.code === room.code && rooms.authorize(room, saved.token)?.role === 'host';
     const frame = room.mode === 'turn-cast' ? currentCast(room) : undefined;

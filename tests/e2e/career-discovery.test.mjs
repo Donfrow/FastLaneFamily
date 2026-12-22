@@ -435,7 +435,7 @@ async function goFromListing(page, jobs, { paid = false } = {}) {
   await go.click();
   const travel = dlg(page, 'Travel review');
   if (paid) await travel.getByRole('radio', { name: 'Rideshare', exact: true }).check();
-  await see(travel, paid ? /Travel time 4h.*Fare \$20\.00/ : /Travel time 3h.*Fare \$0\.00/);
+  await see(travel, paid ? /Travel time 4h\/60h.*Fare \$20\.00/ : /Travel time 3h\/60h.*Fare \$0\.00/);
   await btn(travel, 'Cancel').click();
   await travel.waitFor({ state: 'hidden' });
   await jobs.waitFor();

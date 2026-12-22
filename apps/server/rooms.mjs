@@ -55,23 +55,33 @@ export function pendingRejoins(room, now = Date.now()) {
 }
 
 function turnBulletin(room, board) {
-  if (room.mode !== 'turn-cast' || !room.match || room.match.phase === 'over' || room.match.phase === 'continuation') return null;
+  if (!room.mode || room.mode === 'simultaneous' || room.match?.phase !== 'active') return null;
   const view = board ?? projectPublic(room.match);
-  const story = view.town.news ?? view.eventNews;
+  if (view.openingUpdatesPending) return null;
+  if (room.mode !== 'turn-cast' && view.active !== view.seats[0]?.id) return null;
+  const story = view.town.news ?? (room.mode === 'turn-cast' ? view.eventNews : null);
   if (!story) return null;
   const week = view.newsWeek ?? view.week;
   const key = JSON.stringify([week, story.title]);
   return key === room.acknowledgedBulletin ? null : { key, week, headline: story.title, info: story.info };
 }
 
-export function snapshot(room, session, now = Date.now()) {
+// Only the public projection can be reused, and only during one synchronous broadcast.
+export function broadcastSnapshots(room) {
+  const now = Date.now();
+  let board;
+  const sharedBoard = () => board ??= projectPublic(room.match);
+  return session => snapshot(room, session, now, sharedBoard);
+}
+
+export function snapshot(room, session, now = Date.now(), publicBoard = projectPublic) {
   const match = room.match;
   const hidesPlayerTurns = room.mode === 'device-turns' && room.hidePlayerTurns;
   const hiddenTurn = hidesPlayerTurns &&
     (match?.phase !== 'active' || match.active !== session.seat || match.seats[session.seat - 1]?.phase !== 'playing');
   const game = !match ? null : hiddenTurn
     ? { week: match.week, phase: match.phase, active: match.active, winners: [...match.winners] }
-    : projectPublic(match);
+    : hidesPlayerTurns ? projectPublic(match) : publicBoard(match);
   if (game && hidesPlayerTurns && !hiddenTurn) game.seats = game.seats.filter(seat => seat.id === session.seat);
   const view = {
     type: 'snapshot',
@@ -82,7 +92,8 @@ export function snapshot(room, session, now = Date.now()) {
     revision: room.revision,
     serverTime: now,
     game,
-    ...(room.mode === 'turn-cast' ? { bulletin: turnBulletin(room, game) } : {}),
+    ...(room.mode && room.mode !== 'simultaneous'
+      ? { bulletin: hiddenTurn ? null : turnBulletin(room, game) } : {}),
     ...(room.mode === 'device-turns' ? { hidePlayerTurns: room.hidePlayerTurns ?? false } : {}),
     seats: room.seats.filter(seat => seat.presence !== 'removed' || match?.winners.includes(seat.id)).map(rosterEntry),
   };
@@ -193,8 +204,11 @@ export function openRooms(path, { grace, briefing, changed }) {
     return token;
   }
 
-  function displaySnapshot(room, token) {
+  function displaySnapshot(room, token, knownRevision) {
     requireRoom(room.display && verifier(token) === room.display, 403, 'Open the TV display from the host controls.');
+    if (knownRevision === `${room.code}:${room.revision}`) {
+      return { unchanged: true, code: room.code, revision: room.revision, serverTime: Date.now() };
+    }
     return snapshot(room, { role: 'display' });
   }
 
@@ -321,7 +335,7 @@ export function openRooms(path, { grace, briefing, changed }) {
 
   function acknowledgeBulletin(room, seat, key) {
     const match = room.match;
-    requireRoom(room.mode === 'turn-cast' && match?.phase === 'active' && match.active === seat &&
+    requireRoom(room.mode && room.mode !== 'simultaneous' && match?.phase === 'active' && match.active === seat &&
       match.seats[seat - 1]?.phase === 'playing', 403, 'The active player can continue from the newspaper.');
     if (room.acknowledgedBulletin === key) return;
     requireRoom(turnBulletin(room)?.key === key, 409, 'The event newspaper has changed.');

@@ -126,6 +126,7 @@ export function weeklyRecapBody(recap:Recap) {
     ${weekendRecap(recap.weekendSpending)}
     ${lotteryRecap(recap.prizes)}
     ${recordedMoney('Family gift',recap.familyGift)}
+    ${recordedMoney('CBC viewer donations',recap.cbcDonations)}
     ${recordedMoney('Emergency cash',recap.recoveryAid)}
     ${recordedMoney('Laundry day cash',recap.laundryCash)}
     ${bankRecap(recap.bank)}

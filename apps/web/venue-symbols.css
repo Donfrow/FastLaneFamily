@@ -1,0 +1,6 @@
+.venue-symbol {
+  pointer-events: none;
+  shape-rendering: crispEdges;
+  flex: none;
+  vertical-align: middle;
+}

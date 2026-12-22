@@ -1,6 +1,6 @@
 import {duration,jobs,locationById,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {homeName} from './housing-view.ts'
-import type {Music,TurnNoticeSound} from './game-audio.ts'
+import type {TurnNoticeSound} from './game-audio.ts'
 import {asset,escape} from './ui-assets.ts'
 import {faces} from './venue-faces.ts'
 import {portraitImage} from './portrait-view.ts'
@@ -9,17 +9,25 @@ import {weeklyNotice} from './weekly-notice.ts'
 type Player = NonNullable<ReturnType<typeof projectPlayer>>
 type Theme = 'weekend'|'rent'|'hours'|'employment'|'chauffeur'|'lottery'|'health'|'cbc-news'
 
-export function cbcNewsCard(player:Player,showComprehensiveInfo:boolean) {
-  if (!player.cbcNotices.length) return ''
-  const rows = player.cbcNotices.map(notice=>`<li><h4>${escape(notice.title)}</h4><p>${escape(notice.detail)}</p>
-    ${notice.amount ? `<p class="turn-notice-amount">Compensation <strong>${money(notice.amount)}</strong></p>` : ''}
-    ${showComprehensiveInfo && notice.recoveryWeeks ? `<p>Weeks to Recovery: ${notice.recoveryWeeks}</p>` : ''}</li>`).join('')
-  return turnNoticeCard('cbc-news','CBC News','Dismiss CBC News','cbc-news-background.png','CBC newsroom',
-    `<ul class="turn-notice-lines">${rows}</ul>`)
+const hardshipArtwork = {
+  quiet:{scene:'cbc-hardship-no-response.png',alt:'An empty mail tray by the newsroom television'},
+  donations:{scene:'cbc-hardship-donations.png',alt:'A community fundraiser with a progress bar and recent donations on a laptop'},
+  backlash:{scene:'cbc-hardship-backlash.png',alt:'A person closes their curtains while people linger outside'},
 }
 
-export function privateCbcMusic(board:HTMLElement,owner:string):Music|undefined {
-  if (owner && board.querySelector('.cbc-news-card')) return {track:'cbcnews',owner:owner+':cbc-news',volume:0.3}
+export function cbcNewsCard(player:Player,showComprehensiveInfo:boolean) {
+  if (!player.cbcNotices.length) return ''
+  const hardship = player.cbcNotices.find(notice=>notice.hardshipFollowUp)
+  const art = hardship
+    ? hardshipArtwork[hardship.donation ? 'donations' : hardship.happinessLost !== undefined ? 'backlash' : 'quiet']
+    : {scene:'cbc-news-background.png',alt:'CBC newsroom'}
+  const rows = player.cbcNotices.map(notice=>`<li><h4>${escape(notice.title)}</h4><p>${escape(notice.detail)}</p>
+    ${notice.amount ? `<p class="turn-notice-amount">${notice.donation ? 'Viewer donations' : 'Compensation'} <strong>${money(notice.amount)}</strong></p>` : ''}
+    ${notice.happinessLost ? `<p>Happiness <strong>−${Number(notice.happinessLost.toFixed(2))}</strong></p>` : ''}
+    ${notice.minutesLost ? `<p>Time lost this week <strong>${lossDuration(notice.minutesLost)}</strong></p>` : ''}
+    ${showComprehensiveInfo && notice.recoveryWeeks ? `<p>Weeks to Recovery: ${notice.recoveryWeeks}</p>` : ''}</li>`).join('')
+  return turnNoticeCard('cbc-news','CBC News','Dismiss CBC News',art.scene,art.alt,
+    `<ul class="turn-notice-lines">${rows}</ul>`,hardship ? 'cbc-hardship-card' : undefined)
 }
 
 export function healthCard(player:Player) {
@@ -33,12 +41,13 @@ export function healthCard(player:Player) {
       ${treatment.clearedDamage ? ' Lasting damage cleared.' : ''}</p>` : ''}`)
 }
 
-export function turnNoticeCard(theme:Theme,heading:string,dismiss:string,scene:string,alt:string,body:string) {
-  return turnNoticePanel(theme,heading,dismiss,`<img src="${asset('graphics/venues/'+scene)}" alt="${escape(alt)}">`,body)
+export function turnNoticeCard(theme:Theme,heading:string,dismiss:string,scene:string,alt:string,body:string,extraClass?:string) {
+  return turnNoticePanel(theme,heading,dismiss,`<img src="${asset('graphics/venues/'+scene)}" alt="${escape(alt)}">`,body,extraClass)
 }
 
-function turnNoticePanel(theme:Theme,heading:string,dismiss:string,art:string,body:string) {
-  return weeklyNotice(heading,'dismiss-'+theme,dismiss,`<div class="turn-notice-story">${art}<div>${body}</div></div>`,theme+'-card')
+function turnNoticePanel(theme:Theme,heading:string,dismiss:string,art:string,body:string,extraClass?:string) {
+  const classes = extraClass ? theme+'-card '+extraClass : theme+'-card'
+  return weeklyNotice(heading,'dismiss-'+theme,dismiss,`<div class="turn-notice-story">${art}<div>${body}</div></div>`,classes)
 }
 
 export function rentDueCard(player:Player) {
@@ -143,6 +152,7 @@ export function lotteryRecap(prizes:number|undefined) {
 
 export function visibleTurnNoticeSounds(board:HTMLElement):TurnNoticeSound[] {
   const sounds:TurnNoticeSound[] = []
+  if (board.querySelector('.cbc-news-card')) sounds.push('news')
   if (board.querySelector('.rent-card')) sounds.push('rentdue')
   if (board.querySelector('.hours-card')) sounds.push('hourslost')
   if (board.querySelector('.lottery-card')) sounds.push('lottery')

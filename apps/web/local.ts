@@ -1,6 +1,6 @@
 ﻿import {
   apply, createMatch, defaultTargets, districts, duration, locationById, money, projectLocalResults, projectPlayer,
-  projectPublic, portraits, portraitForSeat, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
+  projectPublic, portraits, portraitForSeat, hardshipUpdatePending, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
 } from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
 import {escape, mapMarkup, needsCityRoute, placePawns} from './map-view.ts'
@@ -13,7 +13,7 @@ import {clearRetailInspection,focusRetailAction,focusRetailRow,newRetailVisit,re
 import {housingCommand,housingConfirmation,housingPhone,housingReview,type HousingReview} from './housing-view.ts'
 import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,focusStudyButton,hudAdvancement,learningControls,officeApplication,phoneJobAlerts,readLearning,studyCommand,universityEntryCategory,universityPreferences} from './career-view.ts'
 import {hudVitals,phoneScores} from './score-view.ts'
-import {compactControllerQuery,dockMapClocks,mapControls,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
+import {compactControllerQuery,dockMapClocks,focusMapShortcut,mapControls,mapShortcutPlacement,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
 import {bankConfirmation,bankReview,defaultBankDraft,isBankActionType,setBankTickerPaused,updateBankDraft,type BankReview} from './bank-view.ts'
 import {focusPawnTitle,pawnConfirmation,pawnReview,repairReview,type PawnReview} from './pawn-view.ts'
 import {deliveryConfirmation,deliveryPanel,deliveryPurchaseMessage,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
@@ -25,19 +25,20 @@ import {reviewFocus} from './review-focus.ts'
 import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus,type VenueFeedback} from './venue-feedback.ts'
 import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
 import {redirectCommand,redirectReview} from './trip-view.ts'
+import {weeklyTime} from './week-time.ts'
 import {missedRideshare,preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,rideshareTipOptions,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview,type TravelPrompt} from './transport-view.ts'
 import {isTravelMode,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
 import {hiringConfirmation,hiringLink,hiringPanel,newHiringDraft,reviewOnlineHiring,type HiringReview,type OnlineChannel} from './hiring-view.ts'
 import {clubCommand,isClubRequest} from './club-view.ts'
 import {focusNewsAction,newsResult,newsRivalResponse,newsSubmission,type NewsResult} from './news-view.ts'
 import {weekendPlayback} from './weekend-view.ts'
-import {privateCbcMusic,visibleTurnNoticeSounds} from './turn-notice-view.ts'
+import {visibleTurnNoticeSounds} from './turn-notice-view.ts'
 import {weeklyRecapBody} from './recap-view.ts'
 import {dismissedNoticeKind} from './player-notices.ts'
 import {chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
 import {weekStartView} from './week-start-view.ts'
 import {weeklyNoticePage} from './weekly-notice.ts'
-import {newspaperView} from './newspaper-view.ts'
+import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view.ts'
 import {diagnosticsView} from './diagnostics-view.ts'
 import {purchaseMessage,venueEntryQuip,venuePurchaseLine} from './venue-quip.ts'
 import {pickClubStageCostume,type ClubStageCostume} from './club-stage-view.ts'
@@ -74,6 +75,7 @@ let category: string | null = null
 let selection: string | null = null
 let belongings = false
 let newspaper:NonNullable<Parameters<typeof newspaperView>[0]>|undefined
+let newsSeenWeek = 0
 let stageCostume:ClubStageCostume|undefined
 let stageFlourishedAt:number|undefined
 let deliveryPage: DeliveryPage | null = null
@@ -341,13 +343,18 @@ function turnNoticeView(match:Match) {
   const next = publicView.seats.find(seat => seat.id === match.active)
   const firstTurn = match.active === publicView.seats[0]?.id
   const name = escape(next?.name ?? '')
-  const story = publicView.town.news
   return `<section class="overlay gate${firstTurn ? ' week-opening' : ''}" aria-label="${firstTurn ? 'Start of week' : 'Pass the device'}">
     ${firstTurn ? `<h2 id="handoff-week">Week ${match.week} - ${name}</h2>`
       : `<p id="handoff-week">Week ${match.week}</p><h2 id="handoff-player">Pass to ${name}</h2>`}
-    ${story ? `<aside class="briefing"><h3>${escape(story.title)}</h3><p>${escape(story.info)}</p></aside>` : ''}
     ${action('ready','Ready',`class="primary" aria-describedby="${firstTurn ? 'handoff-week' : 'handoff-player handoff-week'}"`)}
   </section>`
+}
+
+function openingBulletin(view:ReturnType<typeof projectPublic>|undefined):TurnBulletin|undefined {
+  const story = view?.town.news
+  if (!view || !story || view.phase !== 'active' || view.active !== view.seats[0]?.id ||
+      view.openingUpdatesPending || newsSeenWeek === view.week) return
+  return {key:`local:${view.week}:${story.title}`,week:view.week,headline:story.title,info:story.info}
 }
 
 function victoryHeading(match:Match) {
@@ -388,6 +395,7 @@ function displayedCash(player:Player) {
 function playerMapControls(player:Player) {
   const busy = pending || player.trip || phone || deliveryPage || newspaper
   return mapControls(player,state!.town,Date.now(),{map:pan,week:state!.week,cash:displayedCash(player),
+    camera:pending?.kind === 'travel' ? undefined : cameraControls(),
     showHealth:presentation.preferences.showStateValues,
     settleOnVenueExit:Boolean(pane && player.settleOnVenueExit),
     travelDisabled:Boolean(pending || player.trip?.hold || phone || deliveryPage || hiringChannel || newspaper),
@@ -398,14 +406,13 @@ function playerMapControls(player:Player) {
       ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''})
 }
 
-function hud(player: Player,finder:string) {
+function hud(player: Player,compactPhone?:string) {
   const recenter = locationById.get(player.location)?.district
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
     <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
-    <div class="shortcuts">${pending?.kind === 'travel' ? '' : cameraControls()}${action('recenter','Recenter',recenter ? '' : 'disabled')}
-      ${finder}</div>
+    <div class="shortcuts">${action('recenter','Recenter',recenter ? '' : 'disabled')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}</div>
   </header>`
 }
 
@@ -446,7 +453,7 @@ function reviewView(player:Player) {
       ${heading('Travel to '+escape(title),'cancel-review','Close travel review')}
       <div class="review-content">${travelOptions(player,travelMode,'travel-mode')}${rideshareTipOptions(quote?.rideshareTip)}${cameraControls()}
       ${fallback ? `<p>Chauffeur unavailable. This trip uses ${fallback}.</p>` : ''}
-      ${quote ? `<p>Travel time <strong>${duration(quote.minutes)}</strong> · Fare <strong>${money(quote.fare)}</strong></p>${quote.arrives ? '' : '<p>The week ends before you arrive.</p>'}${quote.affordable ? '' : '<p>You cannot afford this fare.</p>'}` : '<p>No route is available.</p>'}
+      ${quote ? `<p>Travel time <strong>${weeklyTime(quote.minutes)}</strong> · Fare <strong>${money(quote.fare)}</strong></p>${quote.arrives ? '' : '<p>The week ends before you arrive.</p>'}${quote.affordable ? '' : '<p>You cannot afford this fare.</p>'}` : '<p>No route is available.</p>'}
       <footer>${action('cancel-review','Cancel')}${action('confirm-travel','Confirm trip',quote?.affordable ? 'class="primary"' : 'disabled')}</footer></div>
     </section>`
   }
@@ -463,8 +470,11 @@ function render() {
   const restoreDeskFocus = preserveDeskFocus(board)
   const previousPhoneMenu = Boolean(board.querySelector('.phone[aria-label="Phone"]'))
   const publicView = state ? projectPublic(state) : undefined
+  const bulletin = openingBulletin(publicView)
   const view = publicView && {...publicView,seats:publicView.seats.filter(seat=>seat.id === publicView.active)}
   const player = activePlayer()
+  const startPending = player?.startPending || (publicView?.openingUpdatesPending &&
+    player?.id === publicView.seats[0]?.id)
   const scroll = board.querySelector('.venue-content')?.scrollTop ?? 0
   const catalogScroll = board.querySelector('.career-catalog')?.scrollTop ?? 0
   const hiringScroll = board.querySelector('.hiring-catalog')?.scrollTop ?? 0
@@ -485,15 +495,17 @@ function render() {
   const hiringFocused = document.activeElement instanceof HTMLElement && document.activeElement.closest('.hiring')
     ? document.activeElement : undefined
   const travelModeFocused = current?.name === 'travel-mode' ? current.value : ''
-  const controls = player && state?.phase === 'active' && !player.startPending && !setup ? playerMapControls(player) : undefined
+  const controls = player && state?.phase === 'active' && !startPending && !bulletin && !setup ? playerMapControls(player) : undefined
   const clocks = dockMapClocks(controls,narrow.matches)
   const privatePawn = controls && player ? {seatId:player.id,clubOutfit:player.clubOutfit} : undefined
   renderPlayerMarkup(board,mapMarkup(pan,view,Boolean(controls && !newspaper),workplace(player),false,controls,privatePawn) + (
     !state ? setupView() : state.phase === 'handoff' ? turnNoticeView(state) : state.phase === 'continuation'
       ? continuationView(state) : state.phase === 'over'
       ? matchResultView(state)+(player ? phoneView(player) : '')
-      : player?.startPending ? weekStartView(state.week,playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo),player.name)
-      : player ? hud(player,controls?.finder ?? '')+clocks+venueView(player,{pane,category,selection,preview,greeting,speaking,result,
+      : player && startPending ? weekStartView(state.week,playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo),
+        player.name,!hardshipUpdatePending(player))
+      : bulletin ? newspaperView(bulletin,'player')
+      : player ? hud(player,controls?.phone)+clocks+venueView(player,{pane,category,selection,preview,greeting,speaking,result,
           purchase:pane && isRetailSubview(pane,category,bankOpen) ? retailVisit.receipt : purchase,resultArt,
           purchasedPreview:retailVisit.purchasedPreview,retailResult:retailVisit.outcome,retailError:retailVisit.error,
           belongings,showEducationTree:universityView.read(String(player.id)).showTree,officeLevel,officeBusiness,officeEmployer,officeHints,showActionTimes:presentation.preferences.showActionTimes,showStatInfo:presentation.preferences.showStatInfo,
@@ -512,21 +524,22 @@ function render() {
     }
   }
   const owner = player ? `local:${player.id}:${state?.week}` : ''
+  const noticeSounds = visibleTurnNoticeSounds(board)
   const weekendCue = weekendMusic(owner,Boolean(board.querySelector('.weekend-card')))
   if (setup || !state) audio.use(setup && intro ? {track:'introtheme',owner:'local:setup'} : undefined)
-  else if (state.phase === 'handoff' && state.active === 1 && view?.town.news) {
-    audio.use({track:'cbcnews',owner:'local:briefing:'+state.week})
-  } else if (state.phase === 'active' && player) {
+  else if (bulletin) playTurnBulletin(audio,bulletin)
+  else if (state.phase === 'active' && player) {
     const locationCue = playLocationMusic(pane,Boolean(deliveryPage && deliveryPage !== 'services'),hiringChannel)
       ? (pane && !player.trip ? venueMusic(pane,owner,player.home) : travelMusic(audio.settings.jones,owner)) : undefined
-    audio.use(weekendCue ?? privateCbcMusic(board,owner) ?? locationCue)
+    audio.use(noticeSounds.includes('news') ? undefined : weekendCue ?? locationCue)
   } else audio.use()
-  audio.turnNotices(owner,visibleTurnNoticeSounds(board))
+  if (!bulletin) audio.turnNotices(owner,noticeSounds)
   const startNotices = board.querySelector(weeklyNoticePage)
   if (startNotices) startNotices.scrollTop = startScroll
-  if (player?.startPending && !hadWeekStart) {
+  if (startPending && !hadWeekStart) {
     board.querySelector<HTMLElement>(`${weeklyNoticePage}, [data-action="acknowledge-week"]`)?.focus({preventScroll:true})
   }
+  if (bulletin) board.querySelector<HTMLElement>('.newspaper-controls .primary')?.focus({preventScroll:true})
   if (!hadReady || readyWasFocused) board.querySelector<HTMLButtonElement>('[data-action="ready"]')?.focus({preventScroll:true})
   const choice = board.querySelector<HTMLElement>('[data-continuation-seat]')
   if (choice && choice.dataset.continuationSeat !== priorChoice) choice.focus({preventScroll:true})
@@ -564,7 +577,7 @@ function render() {
   if (!previousPhoneMenu && phone === 'menu') {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
   } else if (previousPhoneMenu && !phone && !deliveryPage) {
-    board.querySelector<HTMLButtonElement>('.map-shortcuts [data-map-icon="phone"]:not(:disabled)')?.focus({preventScroll:true})
+    focusMapShortcut(board,'phone')
   }
   restoreTravelControlFocus()
   travelFocus.rendered()
@@ -751,6 +764,13 @@ board.addEventListener('click',event => {
   if (hiringChannel && !button.closest('.hiring,.confirm')) return
   const {item,owned,course,job,study,apply:application,action:name,buyItem,chooseItem,storeItem,phoneService,serviceOption,
     deliveryPage:nextDeliveryPage,deliveryItem,deliveryPicker} = button.dataset
+  if (state && openingBulletin(projectPublic(state))) {
+    if (name === 'continue-turn-bulletin') {
+      newsSeenWeek = state.week
+      render()
+    }
+    return
+  }
   const retailItem = buyItem ?? storeItem
   if (name === 'cancel-setup') {
     closeSetup()
@@ -796,7 +816,7 @@ board.addEventListener('click',event => {
     board.querySelector<HTMLElement>('.private-notices button, .week-start-footer button')?.focus({preventScroll:true})
     return
   }
-  if (player?.startPending) {
+  if (board.querySelector('.week-start-panel')) {
     if (name === 'acknowledge-week') {
       send({type:'acknowledgeWeek'})
       render()
@@ -1581,12 +1601,14 @@ board.addEventListener('submit',event => {
   const selections = Array.from({length:setupCount},(_,index) => String(form.get('portrait-'+index) ?? ''))
   state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,...readStartingRules(form),targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
     advancedFood:form.get('advanced-food') === 'on',transportProfile:readTransport(form),...readLearning(form)})
+  newsSeenWeek = 0
   committedSetup = form
   readSetupDraft(form,setupCount)
   setup = false
   universityView.clear()
   casinoStakes.clear()
   clearPrivate()
+  pan = presentation.startMap(activePlayer()?.location)
   render()
 })
 
@@ -1604,7 +1626,13 @@ document.addEventListener('keydown',event => {
     closeSetup()
     return
   }
-  if (state?.phase !== 'active' || activePlayer()?.startPending) return
+  if (state?.phase !== 'active' || board.querySelector('.week-start-panel')) return
+  const bulletinClose = board.querySelector<HTMLButtonElement>('[data-action="continue-turn-bulletin"]')
+  if (bulletinClose) {
+    event.preventDefault()
+    bulletinClose.click()
+    return
+  }
   if (newspaper) newspaper = undefined
   else if (pending) {
     event.preventDefault()
@@ -1690,5 +1718,6 @@ window.setInterval(() => {
 
 presentation.watch(refreshPresentation)
 narrow.addEventListener('change',render)
+mapShortcutPlacement.addEventListener('change',render)
 render()
 

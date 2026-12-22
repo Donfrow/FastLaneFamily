@@ -8,8 +8,8 @@ import {dirname,join} from 'node:path';
 import test from 'node:test';
 import {setTimeout as pause} from 'node:timers/promises';
 import {WebSocket} from 'ws';
-import {snapshot} from '../../apps/server/rooms.mjs';
-import {createMatch} from '../../packages/game-core/index.ts';
+import {openRooms,snapshot} from '../../apps/server/rooms.mjs';
+import {beginWeek,createMatch} from '../../packages/game-core/index.ts';
 
 async function waitFor(read,description) {
   const deadline = Date.now()+6_000;
@@ -25,8 +25,11 @@ function client(origin) {
   const cookies = new Map();
   const headers = () => ({Origin:origin,Cookie:[...cookies.values()].join('; ')});
   return {
-    async request(path,status,data) {
-      const response = await fetch(origin+path,data === undefined ? {headers:headers()} : {
+    displayOnly() {
+      return {Cookie:cookies.get('flf_display')};
+    },
+    async request(path,status,data,extraHeaders) {
+      const response = await fetch(origin+path,data === undefined ? {headers:{...headers(),...extraHeaders}} : {
         method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(data),
       });
       const reply = await response.json();
@@ -111,6 +114,41 @@ test('new room defaults match simultaneous play through Week 2',{timeout:25_000}
   });
 });
 
+test('TV town news waits for the opening player to review private notices', () => {
+  const rooms = openRooms(':memory:',{grace:30000,briefing:350,changed:()=>{}});
+  const now = Date.now();
+  const {room} = rooms.create({capacity:2,mode:'turn-cast',openingProfile:'classic',seed:5},now);
+  for (const name of ['Cedar','Maple']) {
+    const {seat} = rooms.join(room,name,undefined,now);
+    rooms.setPresence(room,seat,true,now);
+  }
+  rooms.start(room,now);
+  room.match = beginWeek(room.match);
+  const act = (type,seat,week,id = type+'-'+seat+'-'+week) =>
+    rooms.action(room,{type,seat,week,id},now);
+  const host = () => snapshot(room,{role:'host'},now);
+  const player = seat => snapshot(room,{role:'player',seat},now);
+  assert.equal(act('endWeek',1,1).ok,true);
+  assert.equal(act('endWeek',2,1).ok,true);
+  assert.equal(host().game.phase,'briefing');
+  assert.equal(host().bulletin,null);
+  room.match = beginWeek(room.match);
+  assert.equal(player(1).player.startPending,true);
+  assert.equal(player(1).bulletin,null);
+  assert.equal(host().bulletin,null);
+  assert.equal(act('endWeek',1,2,'before-private-notices').ok,false);
+  assert.equal(act('acknowledgeWeek',1,2).ok,true);
+  const {bulletin} = player(1);
+  assert.equal(bulletin.headline,'Main Street protest');
+  assert.deepEqual(host().bulletin,bulletin);
+  assert.equal(act('endWeek',1,2,'before-town-news').ok,false);
+  rooms.acknowledgeBulletin(room,1,bulletin.key);
+  assert.equal(host().bulletin,null);
+  assert.equal(act('endWeek',1,2).ok,true);
+  assert.equal(player(2).bulletin,null);
+  assert.equal(player(2).player.startPending,true);
+});
+
 test('TV turn casts follow authenticated seats and explicit watch subscriptions',{timeout:35_000},async () => {
   await withService(async (origin,connect) => {
     const host = client(origin);
@@ -146,7 +184,26 @@ test('TV turn casts follow authenticated seats and explicit watch subscriptions'
     assert.deepEqual(displayFrame.audio.notices,['lottery']);
     assert.deepEqual(displayFrame.audio.effects.map(({id,cue})=>[id,cue]),[[1,'buy']]);
     const conditionalDisplay = '/api/display?castSequence='+displayFrame.sequence;
-    assert.equal(Object.hasOwn(await host.request(conditionalDisplay,200),'cast'),false);
+    const full = await host.request(conditionalDisplay,200);
+    assert.equal(Object.hasOwn(full,'cast'),false);
+    const revision = {'X-Display-Revision':code+':'+full.snapshot.revision};
+    const poll = (headers=revision) => host.request(conditionalDisplay,200,undefined,headers);
+    const compact = await poll();
+    assert.deepEqual(compact.snapshot,{unchanged:true,code,revision:full.snapshot.revision,serverTime:compact.snapshot.serverTime});
+    assert(compact.snapshot.serverTime >= full.snapshot.serverTime);
+    assert.equal(compact.hostControls,true);
+    assert.deepEqual(compact.pendingRejoins,[]);
+    assert.equal(Object.hasOwn(compact,'cast'),false);
+    const bytes = value => Buffer.byteLength(JSON.stringify(value));
+    assert(bytes(compact) < bytes(full));
+    console.log('TV poll JSON bytes, full and unchanged',bytes(full),bytes(compact));
+    const standalone = await poll({...revision,...host.displayOnly()});
+    assert.equal(standalone.snapshot.unchanged,true);
+    assert.equal(standalone.hostControls,false);
+    assert(!Object.hasOwn(standalone,'pendingRejoins'));
+    assert((await poll({'X-Display-Revision':'OTHER:'+full.snapshot.revision})).snapshot.game);
+    assert((await poll({'X-Display-Revision':code+':0'})).snapshot.game);
+    await nobody.request('/api/display',401,undefined,revision);
     const outOfTurn = await second.request('/api/action',200,{command:{id:'early',type:'endWeek',seat:2,week:1}});
     assert.equal(outOfTurn.receipt.ok,false);
     await host.request('/api/action',403,{command:{id:'host',type:'endWeek',seat:1,week:1}});
@@ -157,9 +214,13 @@ test('TV turn casts follow authenticated seats and explicit watch subscriptions'
     secondFeed.send({type:'cast-watch',enabled:false});
     await waitFor(() => casts(secondFeed).at(-1)?.frame === null,'viewer unsubscribe');
     const optOutCount = casts(secondFeed).length;
+    const beforeCast = await host.request(conditionalDisplay,200);
+    const current = {'X-Display-Revision':code+':'+beforeCast.snapshot.revision};
     publish(firstFeed,one,'<p>New move</p>',{...audio,music:{track:'unsupported',owner:'poutine'}});
     await expectsFrame(hostFeed,'<p>New move</p>');
-    const changedFrame = (await host.request(conditionalDisplay,200)).cast;
+    const updated = await poll(current);
+    assert.equal(updated.snapshot.unchanged,true);
+    const changedFrame = updated.cast;
     assert.equal(changedFrame.html,'<p>New move</p>');
     assert.equal(Object.hasOwn(changedFrame,'audio'),false);
     assert.equal(casts(secondFeed).length,optOutCount);
@@ -167,7 +228,10 @@ test('TV turn casts follow authenticated seats and explicit watch subscriptions'
     const endFirst = await first.request('/api/action',200,{command:{id:'end-first',type:'endWeek',seat:1,week:1}});
     assert.equal(endFirst.receipt.ok,true);
     await waitFor(() => casts(hostFeed).at(-1)?.frame === null,'host clearing the first turn');
-    assert.equal((await host.request(conditionalDisplay,200)).cast,null);
+    const cleared = await poll(current);
+    assert.equal(cleared.cast,null);
+    assert.equal(cleared.snapshot.game.active,2);
+    assert.equal((await poll({'X-Display-Revision':code+':'+cleared.snapshot.revision})).cast,null);
     const {snapshot:two} = await second.request('/api/session',200);
     assert.equal(two.game.active,2);
     publish(firstFeed,endFirst.snapshot,'<p>Old player frame</p>');
@@ -191,6 +255,10 @@ test('TV turn casts follow authenticated seats and explicit watch subscriptions'
     publish(firstFeed,weekTwo,'<h2>Cedar next week</h2>');
     await expectsFrame(hostFeed,'<h2>Cedar next week</h2>');
     assert(!casts(hostFeed).some(({frame}) => frame?.html.includes('Old week frame')));
+    const revoked = host.displayOnly();
+    await host.request('/api/host/display',200,{});
+    const fresh = await host.request('/api/display',200);
+    await host.request('/api/display',403,undefined,{...revoked,'X-Display-Revision':code+':'+fresh.snapshot.revision});
   });
 });
 

@@ -24,7 +24,7 @@ function detailFor(desk:NonNullable<Player['newsDesk']>,type:NewsType) {
   if (type === 'cbcCorrection' && desk.correction) {
     return `CBC could shorten coverage of ${locationById.get(desk.correction.venue)?.name ?? desk.correction.venue} or make it last longer.`
   }
-  if (type === 'cbcHardship') return 'Low Health or recent hardship can raise the payout. CBC will name you in your next week’s news notice.'
+  if (type === 'cbcHardship') return 'Low Health or recent hardship can raise the payout. The story may draw no response. Viewers tend to give more to people in lower-tier jobs. People in senior jobs are more likely to face backlash, which can cost Happiness and time next week.'
   return 'CBC drops tips if other news takes priority. Tips from more players make it more likely CBC will confirm the story. A confirmed story can cost the other player their job. If CBC retracts it, the other player may receive compensation.'
 }
 

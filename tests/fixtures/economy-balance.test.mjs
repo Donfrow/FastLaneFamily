@@ -330,7 +330,7 @@ test('computer games share one home-use benefit across titles', () => {
   g.send({type:'useGear',item:'farm-game'},false)
 })
 
-test('the balanced buffet quotes the higher comp threshold and permits one free redemption', () => {
+test('the balanced buffet quotes the higher comp threshold and stays free until the player leaves', () => {
   const g = game(2)
   g.at('casino')
   assert.equal(g.player().services.casino.buffet.price,3800)
@@ -339,8 +339,35 @@ test('the balanced buffet quotes the higher comp threshold and permits one free 
   g.send({type:'casinoWager',game:'slots',amount:1},false)
   g.state.seats[0].ledger.casino = {plays:1,staked:65000,net:-65000}
   assert.equal(g.send({type:'casinoBuffet'}).amount,0)
+  assert.equal(g.player().services.casino.buffet.price,0)
+  assert.equal(g.send({type:'casinoBuffet'}).amount,0)
+  g.send({type:'closeVenue'})
   assert.equal(g.player().services.casino.buffet.price,3800)
   assert.equal(g.send({type:'casinoBuffet'}).amount,3800)
+})
+
+test('paying once covers repeat buffet servings until departure, including after a save reload', () => {
+  for (const [economyVersion,price] of [[undefined,2000],[2,3800]]) {
+    const g = game(economyVersion)
+    g.at('casino')
+    const {cash,minutes} = g.player()
+    assert.equal(g.send({type:'casinoBuffet'}).amount,price)
+    g.reload()
+    assert.equal(g.send({type:'casinoBuffet'}).amount,0)
+    assert.equal(g.player().cash,cash-price)
+    assert.equal(g.player().minutes,minutes-120)
+    assert.equal(g.player().ledger.meals.length,2)
+    g.send({type:'closeVenue'})
+    assert.equal(g.player().services.casino.buffet.price,price)
+    assert.equal(g.send({type:'casinoBuffet'}).amount,price)
+    for (const destination of ['employment','casino']) {
+      const {version} = quoteTravel(g.state,1,destination,'walk')
+      g.send({type:'travel',destination,mode:'walk',quoteVersion:version})
+      const trip = g.player().trip
+      g.send({type:'finishTravel',tripId:trip.id},true,1,trip.endsAt)
+    }
+    assert.equal(g.player().services.casino.buffet.price,price)
+  }
 })
 
 test('a market swing cannot pay more than the actual purchase basis when an appliance is sold', () => {

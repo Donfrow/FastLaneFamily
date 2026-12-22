@@ -600,7 +600,7 @@
 }
 
 @media (max-width: 1024px), (pointer: coarse) and (max-width: 1366px), (max-height: 520px) {
-  #board:has(> .map-viewport > .map-end-actions) > .overlay.venue.apartment {
+  #board:has(> .map-viewport > .map-action-panel) > .overlay.venue.apartment {
     /* Balance the space above and below the scene across the full map viewport. */
     --scene-top: var(--map-controls-end, 0px);
     --scene-bottom: max(4px, calc(var(--scene-top) - var(--map-end-height)));
@@ -625,13 +625,13 @@
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  #board:has(> .map-viewport > .map-end-actions) > .overlay.venue.apartment {
+  #board:has(> .map-viewport > .map-action-panel) > .overlay.venue.apartment {
     width: min(500px, 82%);
   }
 }
 
 @media (orientation: landscape) and (max-height: 360px) {
-  #board:has(> .map-viewport > .map-end-actions) > .overlay.venue.apartment {
+  #board:has(> .map-viewport > .map-action-panel) > .overlay.venue.apartment {
     /* Give the scene height while keeping the toolbar and End Week beside it. */
     --scene-top: 4px;
     --scene-bottom: 4px;

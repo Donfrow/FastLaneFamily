@@ -15,6 +15,55 @@ async function publicDisplay(page) {
   return (await reply.json()).snapshot;
 }
 
+test('TV refreshes rejoin controls on compact polls and reloads the board on mismatch or resume',{
+  timeout:25_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
+},async()=>{
+  const browser = await openBrowser();
+  try {
+    const baseURL = new URL(entry).origin;
+    const tv = await browser.newPage({baseURL,ignoreHTTPSErrors:true});
+    const headers = {Origin:baseURL};
+    const created = await tv.request.post('/api/rooms',{headers,data:{capacity:2}});
+    const {snapshot:{code}} = await created.json();
+    assert((await tv.request.post('/api/host/display',{headers,data:{code}})).ok());
+    const polls = [];
+    let inject = 'pending';
+    await tv.route('**/api/display',async route=>{
+      const response = await route.fetch();
+      const json = await response.json();
+      const compact = Boolean(json.snapshot.unchanged);
+      polls.push({compact,header:route.request().headers()['x-display-revision']});
+      if (compact && inject === 'pending') json.pendingRejoins = [{id:'sample',seat:1,name:'Cedar'}];
+      if (compact && inject === 'mismatch') {
+        json.snapshot.revision++;
+        inject = '';
+      }
+      await route.fulfill({response,json});
+    });
+    await tv.goto('/display');
+    await button(tv,'TV controls (1 rejoin)').waitFor();
+    inject = '';
+    await button(tv,'TV controls').waitFor();
+    assert.equal(polls[0].compact,false);
+    assert.equal(polls[1].compact,true);
+    const fullPoll = ()=>tv.waitForRequest(request=>new URL(request.url()).pathname === '/api/display' &&
+      !request.headers()['x-display-revision'],{timeout:5000});
+    const recovery = fullPoll();
+    inject = 'mismatch';
+    await recovery;
+    await tv.waitForRequest(request=>Boolean(request.headers()['x-display-revision']),{timeout:5000});
+    const resume = fullPoll();
+    await tv.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    await resume;
+    await tv.waitForRequest(request=>Boolean(request.headers()['x-display-revision']),{timeout:5000});
+    await tv.unrouteAll({behavior:'wait'});
+    assert(await tvControls(tv).isVisible());
+  } finally { await browser.close(); }
+});
+
 test('TV mode keeps the screen awake while visible and releases it on exit',{
   timeout:25_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
 },async()=>{
@@ -85,7 +134,7 @@ test('TV mode keeps the screen awake while visible and releases it on exit',{
   }
 });
 
-test('new public issues use the newspaper, CBC music and news sound on the host or TV',{
+test('new public issues play only the news sound on the host or TV',{
   timeout:55_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running game',
 },async()=>{
   const browser = await openBrowser();
@@ -116,8 +165,15 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
     await Promise.all([host.goto('/network'),tv.goto('/display'),player.goto('/network')]);
     await host.bringToFront();
     await button(host,'Start game').click();
+    const openWeek = async week => {
+      const start = button(player.getByRole('dialog',{name:'Start Week',exact:true}),'Start Week');
+      const hud = player.locator('.hud').getByText(`Week ${week}`,{exact:true});
+      await start.or(hud).waitFor();
+      if (await start.isVisible()) await start.click();
+      await hud.waitFor();
+    };
     const endWeek = async week => {
-      await player.locator('.hud').getByText(`Week ${week}`,{exact:true}).waitFor();
+      await openWeek(week);
       const response = await post(player,'/api/action',{command:{type:'endWeek',id:`news-week-${week}`,week,seat:1}});
       assert((await response.json()).receipt.settled);
     };
@@ -134,23 +190,24 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
       }
     };
     const newsSoundCount = page=>page.evaluate(()=>window.newsAudio.filter(media=>media.src.includes('sfx_news')).length);
+    const cbcMusicCount = page=>page.evaluate(()=>window.newsAudio.filter(media=>media.src.includes('cbcnews')).length);
     await endWeek(1);
+    await openWeek(2);
     await Promise.all([host,tv].map(page=>paper(page).getByRole('heading',{name:'Main Street protest',exact:true}).waitFor()));
     const hostPaper = paper(host).getByRole('article',{name:'Newspaper front page'});
     assert.match(await hostPaper.innerText(),/Main Street protest/);
-    await Promise.all([plays(host,'cbcnews'),plays(host,'sfx_news')]);
-    await delay(12_100);
+    await plays(host,'sfx_news');
     assert(await paper(host).getByRole('heading',{name:'Main Street protest',exact:true}).isVisible());
-    assert(await host.evaluate(()=>window.newsAudio.some(media=>media.src.includes('cbcnews') && media.loop && !media.paused)));
+    assert.equal(await cbcMusicCount(host),0);
     assert.equal(await newsSoundCount(host),1);
     assert.equal(await newsSoundCount(tv),0);
     await button(paper(host),'Close newspaper').click();
     await button(paper(host),'Read newspaper').waitFor();
-    assert.equal(await host.evaluate(()=>window.newsAudio.some(media=>media.src.includes('cbcnews') && !media.paused)),false);
 
     await tv.bringToFront();
     await tv.keyboard.press('ArrowDown');
     await endWeek(2);
+    await openWeek(3);
     await tv.getByText(/^Week 3\s/).first().waitFor();
     await delay(12_100);
     assert(await paper(tv).getByRole('heading',{name:'Main Street protest',exact:true}).isVisible());
@@ -159,8 +216,8 @@ test('new public issues use the newspaper, CBC music and news sound on the host 
     await tv.keyboard.press('Enter');
     await paper(tv).getByRole('heading',{name:'New Freight Route Cuts Delivery Costs',exact:true}).waitFor();
     assert(await closeButton.evaluate(element=>element === document.activeElement));
-    await Promise.all([plays(tv,'cbcnews'),plays(tv,'sfx_news')]);
-    assert(await tv.evaluate(()=>window.newsAudio.some(media=>media.src.includes('cbcnews') && media.loop && !media.paused)));
+    await plays(tv,'sfx_news');
+    assert.equal(await cbcMusicCount(tv),0);
     assert.equal(await newsSoundCount(tv),1);
     assert.equal(await newsSoundCount(host),1);
     for (const viewport of [{width:1920,height:1080},{width:640,height:360},{width:390,height:700}]) {
@@ -330,9 +387,8 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       await page.getByText('Waiting for host to start',{exact:true}).waitFor();
     }
     await host.goto('/network');
-    await button(host,'Enable TV display').click();
     const opened = host.context().waitForEvent('page');
-    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    await button(host,'Enable TV display').click();
     const popup = await opened;
     await popup.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
     const displayCookies = (await host.context().cookies()).filter(cookie=>cookie.name==='flf_display');

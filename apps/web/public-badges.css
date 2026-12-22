@@ -1,0 +1,58 @@
+.pawns[data-public-pawns] .public-pawn-number,
+.host-info .room-roster li .public-seat-number {
+  display: inline-block;
+  color: #101125;
+  background: var(--pawn);
+  border: 2px solid #111328;
+  font-weight: 900;
+  text-shadow: none;
+  white-space: nowrap;
+  padding: 0 4px;
+  line-height: 1.2;
+}
+
+.pawns[data-public-pawns] .public-pawn-number {
+  box-sizing: border-box;
+  min-width: max(18px, 1.1em);
+  padding: 0;
+  right: -17px;
+  bottom: -3px;
+  font: 900 clamp(14px, 1.1vw, 20px)/1 system-ui, sans-serif;
+}
+
+.pawns[data-public-pawns] .public-pawn-end {
+  bottom: -3px;
+  right: 20px;
+  font: 900 12px/14px monospace;
+}
+
+.host-info .room-roster li .public-route-name {
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 760px) and (min-height: 400px) and (orientation: landscape) {
+  [data-tv-display] .host-info .tv-seat {
+    width: 100%;
+    min-width: 0;
+  }
+
+  [data-tv-display] .host-info .tv-seat-name strong {
+    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  [data-tv-display] .host-info .tv-seat .public-travel {
+    flex-wrap: wrap;
+  }
+
+  [data-tv-display] .host-info .public-route-name { flex-basis: 100%; }
+
+  [data-tv-display] .host-info .tv-seat :is([data-public-location], .public-route-name),
+  [data-tv-display] .host-info .tv-active-location {
+    font-size: clamp(16px, 1.35vw, 28px);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+}

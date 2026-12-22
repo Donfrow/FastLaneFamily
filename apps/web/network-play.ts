@@ -1,8 +1,8 @@
 ﻿import {districts,duration,locationById,money,travelDestinationBlock,type Command,type Receipt,type TravelMode} from '../../packages/game-core/index.ts'
-import {defaultTargets,portraitForSeat} from '../../packages/game-core/index.ts'
+import {defaultTargets,hardshipUpdatePending,portraitForSeat} from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
-import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
+import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,seatColor,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
 import {action,availableHomeSite,faces,heading,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player,type VenueState} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
 import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
@@ -12,7 +12,7 @@ import {clearRetailInspection,focusRetailAction,focusRetailRow,newRetailVisit,re
 import {housingCommand,housingConfirmation,housingPhone,housingReview,type HousingReview} from './housing-view.ts'
 import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,focusStudyButton,hudAdvancement,learningControls,officeApplication,phoneJobAlerts,readLearning,studyCommand,universityEntryCategory,universityPreferences} from './career-view.ts'
 import {hudVitals,phoneScores} from './score-view.ts'
-import {compactControllerQuery,dockMapClocks,mapControls,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
+import {compactControllerQuery,dockMapClocks,focusMapShortcut,mapControls,mapShortcutPlacement,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
 import {bankConfirmation,bankReview,defaultBankDraft,isBankActionType,setBankTickerPaused,updateBankDraft,type BankReview} from './bank-view.ts'
 import {focusPawnTitle,pawnConfirmation,pawnReview,repairReview,type PawnReview} from './pawn-view.ts'
 import {deliveryConfirmation,deliveryPanel,deliveryPurchaseMessage,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
@@ -24,13 +24,14 @@ import {reviewFocus} from './review-focus.ts'
 import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus} from './venue-feedback.ts'
 import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
 import {redirectCommand,redirectReview} from './trip-view.ts'
+import {weeklyTime} from './week-time.ts'
 import {missedRideshare,preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,rideshareTipOptions,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview,type TravelPrompt} from './transport-view.ts'
 import {isTravelMode,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
 import {hiringConfirmation,hiringLink,hiringPanel,newHiringDraft,reviewOnlineHiring,type HiringReview,type OnlineChannel} from './hiring-view.ts'
 import {clubCommand,isClubRequest} from './club-view.ts'
 import {focusNewsAction,newsResult,newsRivalResponse,newsSubmission,type NewsResult} from './news-view.ts'
 import {weekendPlayback} from './weekend-view.ts'
-import {privateCbcMusic,visibleTurnNoticeSounds} from './turn-notice-view.ts'
+import {visibleTurnNoticeSounds} from './turn-notice-view.ts'
 import {weeklyRecapBody} from './recap-view.ts'
 import {dismissedNoticeKind} from './player-notices.ts'
 import {chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
@@ -174,6 +175,12 @@ function publicGame(room:Snapshot|null) {
   return room?.game && 'town' in room.game ? room.game : null
 }
 
+function openingUpdates(room:Snapshot|null) {
+  const game = publicGame(room)
+  return Boolean(room?.player?.startPending || (game?.openingUpdatesPending &&
+    game.seats[0]?.id === room?.player?.id))
+}
+
 function allowsTurnCast(room:Snapshot|null) {
   return room?.mode === 'turn-cast' || (room?.mode === 'device-turns' && !room.hidePlayerTurns)
 }
@@ -201,7 +208,7 @@ function syncHostAudio() {
   const frame = !signal && room.game?.phase === 'active' && room.game.active === castFrame?.seat &&
     room.game.week === castFrame.week ? castFrame : null
   const outputEnabled = displayAudio.enabled()
-  if (room.bulletin) {
+  if (room.mode === 'turn-cast' && room.bulletin) {
     castOutput.sync(undefined,'')
     playTurnBulletin(sound,room.bulletin,outputEnabled)
     return
@@ -211,11 +218,13 @@ function syncHostAudio() {
 }
 
 function scheduleCast() {
-  if (castTimer !== undefined || snapshot?.bulletin || !allowsTurnCast(snapshot) || !canPlay(snapshot) || socket?.readyState !== WebSocket.OPEN || signal) return
+  if (castTimer !== undefined || snapshot?.bulletin || openingUpdates(snapshot) ||
+      !allowsTurnCast(snapshot) || !canPlay(snapshot) || socket?.readyState !== WebSocket.OPEN || signal) return
   castTimer = window.setTimeout(()=>{
     castTimer = undefined
     const room = snapshot
-    if (!room?.game || room.bulletin || !allowsTurnCast(room) || !canPlay(room) || socket?.readyState !== WebSocket.OPEN || signal) return
+    if (!room?.game || room.bulletin || openingUpdates(room) ||
+        !allowsTurnCast(room) || !canPlay(room) || socket?.readyState !== WebSocket.OPEN || signal) return
     if (socket.bufferedAmount > 0) {
       scheduleCast()
       return
@@ -419,6 +428,7 @@ function update(next:Snapshot) {
       if (!canPlay(previous) || !prior || prior.startedWeek !== player.startedWeek) {
         sound.stop()
         camera = presentation.startMap(player.location)
+        if (player.settleOnVenueExit && locationById.has(player.location)) showVenue(player.location)
       } else if (prior.trip && !player.trip) {
         if (prior.trip.id !== interruptedTrip && player.location === prior.trip.destination) showVenue(player.location)
         interruptedTrip = undefined
@@ -778,7 +788,7 @@ function hostView(room:Snapshot) {
   const seatCards = room.seats.map(seat => {
     const current = game?.seats.find(entry => entry.id === seat.id)
     const position = publicVenueLabel(current,game?.phase)
-    return `<li data-seat="${seat.id}"><div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong>Seat ${seat.id} · ${escape(seat.name)}</strong>
+    return `<li data-seat="${seat.id}" style="--pawn:${seatColor(seat.id)}"><div class="roster-player">${portraitImage(seat.portrait,'roster')}<div><strong><span class="public-seat-number">Seat ${seat.id}</span> · ${escape(seat.name)}</strong>
       ${publicSeatStatusMarkup(current,seat.presence)}${position ? `<span id="public-location-${seat.id}" data-public-location>${escape(position)}</span>` : ''}${publicTravelMarkup(current)}</div></div>
       ${!started || ended || seat.presence === 'removed' ? '' : action('kick:'+seat.id,'Kick player',`aria-label="Kick player ${escape(seat.name)}"${position ? ` aria-describedby="public-location-${seat.id}"` : ''}`)}</li>`
   })
@@ -792,9 +802,12 @@ function hostView(room:Snapshot) {
     : action('enable-tv','Enable TV display')
   if (room.mode === 'turn-cast') {
     const open = tvControlsOpen
+    const activeLocation = active && publicVenueLabel(game?.seats.find(seat => seat.id === active.id),game?.phase)
     return `<div class="host-info cast-host-info"><section class="room-banner" aria-label="TV room status">
       <h1>Room <strong>${escape(room.code)}</strong></h1>
-      <p>${active ? `${escape(active.name)} is playing their turn.` : `${status} · ${room.seats.length}/${room.capacity} players`}</p>
+      <p class="tv-week">${status} · ${room.seats.length}/${room.capacity} players</p>
+      ${active ? `<p class="tv-active-turn">${escape(active.name)} is playing their turn.</p>` : ''}
+      ${activeLocation ? `<p class="tv-active-location">${escape(activeLocation)}</p>` : ''}
       ${join}${!started ? tv : ''}${ended ? '<a class="tv-launch" href="/network">New game</a>' : ''}
     </section><div class="tv-footer-actions">
       ${action('toggle-host-info','<span aria-hidden="true">⚙</span>',`class="tv-controls-icon" aria-label="TV controls" title="TV controls" aria-expanded="${open}" aria-controls="host-info-controls"`)}
@@ -864,7 +877,7 @@ function review(player:Player) {
       ${heading('Travel to '+escape(destination.name),'cancel','Close travel review')}
       <div class="review-content">${travelOptions(player,travelMode,'transport')}${rideshareTipOptions(quote?.rideshareTip)}${localMapControls()}
       ${fallback ? `<p>Chauffeur unavailable. This trip uses ${fallback}.</p>` : ''}
-      ${quote ? `<p>Travel time <strong>${duration(quote.minutes)}</strong> · Fare <strong>${money(quote.fare)}</strong></p>` : '<p>No route is available.</p>'}
+      ${quote ? `<p>Travel time <strong>${weeklyTime(quote.minutes)}</strong> · Fare <strong>${money(quote.fare)}</strong></p>` : '<p>No route is available.</p>'}
       ${quote && !quote.arrives ? '<p>The week ends before you arrive.</p>' : ''}
       ${quote && !quote.affordable ? '<p>You cannot afford this fare.</p>' : ''}
       <footer>${action('cancel','Cancel')}${action('confirm-travel','Confirm trip',quote?.affordable ? 'class="primary"' : 'disabled')}</footer></div></section>`
@@ -903,13 +916,14 @@ function controllerMapControls(player:Player,town:BoardView['town'],week:number,
   const updates = !prompt && !venue.pane && !player.trip && !phone && !deliveryPage && !management
     ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,weeklyWindow,cbcFirst) : ''
   return mapControls(player,town,Date.now()+revisionTime,{map:camera,week,cash:displayedCash(player),
+    camera:prompt?.kind === 'travel' ? undefined : localMapControls(),
     showHealth:presentation.preferences.showStateValues,
     settleOnVenueExit:Boolean(venue.pane && player.settleOnVenueExit),
     travelDisabled,phoneDisabled:disabled,cityDisabled:travelDisabled,endDisabled:disabled || Boolean(newspaper),
     notices:updates})
 }
 
-function controllerView(room:Snapshot,finder:string,clocks:string) {
+function controllerView(room:Snapshot,clocks:string,compactPhone?:string) {
   const {player} = room
   const game = publicGame(room)
   const seat = room.seats.find(entry => entry.id === room.seat)
@@ -935,23 +949,21 @@ function controllerView(room:Snapshot,finder:string,clocks:string) {
       ${turns && !game ? turnRoster(room) : `<p>${escape(seat?.name ?? '')}</p>`}
       ${creatorInLobby ? `${canStart ? '' : '<p>Share the room code. Players can select Find room in their browser.</p>'}${action('start','Start game',canStart ? 'class="primary"' : 'disabled')}${recoveryDownload()}${rejoinControls(room.pending ?? [])}` : managerButton}
       ${action('room-menu','Room menu')}
-      ${game?.town.news && game.phase === 'briefing' ? `<aside class="briefing"><h3>${escape(game.town.news.title)}</h3><p>${escape(game.town.news.info)}</p></aside>` : ''}
       ${player?.recap ? action('recap','Previous Week Recap') : ''}
       </section>${player ? recapView(player) : ''}${turnManagement(room)}`
   }
   if (room.bulletin) return newspaperView(room.bulletin,'player')
-  if (player.startPending) {
+  if (openingUpdates(room)) {
     const cbcFirst = room.mode === 'turn-cast'
     const updates = playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,false,cbcFirst)
     const hasCbc = !player.weeklyNoticesClosed && !player.dismissedWeeklyNotices?.cbc && player.cbcNotices.length > 0
-    return weekStartView(game.week,updates,undefined,!cbcFirst || !hasCbc)
+    return weekStartView(game.week,updates,undefined,!hardshipUpdatePending(player) && (!cbcFirst || !hasCbc))
   }
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}${sound.toggleControls()}</div>
     <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
-    <div class="shortcuts">${prompt?.kind === 'travel' ? '' : localMapControls()}${action('recenter','Recenter')}
-      ${finder}${managerButton}</div></header>${clocks}
+    <div class="shortcuts">${action('recenter','Recenter')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}${managerButton}</div></header>${clocks}
     ${venueView(player,{...venue,
       purchase:venue.pane && isRetailSubview(venue.pane,venue.category,bankOpen) ? venue.retail.receipt : venue.purchase,
       purchasedPreview:venue.retail.purchasedPreview,retailResult:venue.retail.outcome,retailError:venue.retail.error,
@@ -1026,7 +1038,6 @@ function render() {
   hostNews.update(host && snapshot?.mode !== 'turn-cast' ? snapshot?.code : undefined,view)
   const playing = canPlay(snapshot)
   const playerBulletin = playing ? snapshot?.bulletin : undefined
-  const hadBulletin = Boolean(board.querySelector('[data-action="continue-turn-bulletin"]'))
   const map = host ? 'city' : camera
   const contentScroll = board.querySelector('.venue-content')?.scrollTop ?? 0
   const hostSetupScroll = board.querySelector('.host-setup-settings')?.scrollTop ?? 0
@@ -1049,13 +1060,13 @@ function render() {
   const activeName = focused instanceof HTMLInputElement ? focused.name : ''
   const activeValue = focused instanceof HTMLInputElement ? focused.value : ''
   const privatePlayer = snapshot?.player
-  const controls = playing && view && privatePlayer && !privatePlayer.startPending && !playerBulletin
+  const controls = playing && view && privatePlayer && !openingUpdates(snapshot) && !playerBulletin
     ? controllerMapControls(privatePlayer,view.town,view.week,snapshot?.mode !== 'turn-based' && view.week > 1,snapshot?.mode === 'turn-cast') : undefined
   const clocks = dockMapClocks(controls,small.matches)
   const privatePawn = controls && privatePlayer ? {seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
   const world = mapMarkup(map,view,Boolean(controls && !newspaper),workplace(privatePlayer),host,controls,privatePawn)
   const content = !snapshot ? entryView() :
-    (host ? hostView(snapshot) : controllerView(snapshot,controls?.finder ?? '',clocks)) +
+    (host ? hostView(snapshot) : controllerView(snapshot,clocks,controls?.phone)) +
     (notice || signal ? `<p class="room-status" role="status">${escape(notice || signal)}</p>` : '')
   if (host) {
     let mapLayer = board.querySelector<HTMLElement>('.host-world')
@@ -1081,26 +1092,22 @@ function render() {
   announcePublicTravel(board,host && !snapshot?.endedByHost ? snapshot?.code : undefined,view)
   const player = snapshot?.player
   const owner = player ? `network:${snapshot?.code}:${player.id}:${view?.week}` : ''
+  const noticeSounds = playing && !signal ? visibleTurnNoticeSounds(board) : []
   const weekendCue = weekendMusic(owner,Boolean(board.querySelector('.weekend-card')) && !signal)
   const setupMusic = !snapshot && !approval && !rejected &&
     (screen === 'host' || screen === 'host-turn-based' || screen === 'host-turn-cast' || screen === 'host-device-turns')
   if (host) syncHostAudio()
   else if (playerBulletin) playTurnBulletin(sound,playerBulletin,!signal)
   else if (intro && (setupMusic || snapshot?.manager && !snapshot.game)) sound.use(introMusic)
-  else if (view?.phase === 'briefing' && view.town.news) {
-    sound.use({track:'cbcnews',owner:`network:briefing:${snapshot?.code}:${view.week}`})
-  } else if (playing && player && !signal) {
+  else if (playing && player && !signal) {
     const locationCue = playLocationMusic(venue.pane,Boolean(deliveryPage && deliveryPage !== 'services'),hiringChannel)
       ? (venue.pane && !player.trip ? venueMusic(venue.pane,owner,player.home) : travelMusic(sound.settings.jones,owner)) : undefined
-    sound.use(weekendCue ?? privateCbcMusic(board,owner) ?? locationCue)
+    sound.use(noticeSounds.includes('news') ? undefined : weekendCue ?? locationCue)
   } else sound.use()
-  if (!host && !playerBulletin) sound.turnNotices(owner,playing && !signal ? visibleTurnNoticeSounds(board) : [])
-  if (playerBulletin && (!hadBulletin || activeAction === 'continue-turn-bulletin')) {
-    board.querySelector<HTMLElement>('[data-action="continue-turn-bulletin"]')?.focus({preventScroll:true})
-  }
+  if (!host && !playerBulletin) sound.turnNotices(owner,noticeSounds)
   const startNotices = board.querySelector(weeklyNoticePage)
   if (startNotices) startNotices.scrollTop = startScroll
-  if (playing && snapshot?.player?.startPending && !hadWeekStart) {
+  if (playing && openingUpdates(snapshot) && !hadWeekStart) {
     board.querySelector<HTMLElement>(`${weeklyNoticePage}, [data-action="acknowledge-week"]`)?.focus({preventScroll:true})
   }
   if (newspaper && !reading) board.querySelector<HTMLButtonElement>('[data-action="close-newspaper"]')?.focus({preventScroll:true})
@@ -1157,12 +1164,16 @@ function render() {
   if (!previousPhoneMenu && phone && !deliveryPage && !hiringChannel) {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
   } else if (previousPhoneMenu && !phone && !deliveryPage) {
-    board.querySelector<HTMLButtonElement>('.map-shortcuts [data-map-icon="phone"]:not(:disabled)')?.focus({preventScroll:true})
+    focusMapShortcut(board,'phone')
   }
   restoreTravelControlFocus()
   travelFocus.rendered()
   restoreVenueFeedbackFocus()
   showCast()
+  if (playerBulletin && !board.contains(document.activeElement)) {
+    const selector = focused?.matches('.newspaper-page') ? '.newspaper-page' : '.newspaper-controls .primary'
+    board.querySelector<HTMLElement>(selector)?.focus({preventScroll:true})
+  }
   scheduleCast()
   cancelAnimationFrame(frame)
   if (!view) return
@@ -1638,7 +1649,7 @@ board.addEventListener('click',event => {
     })
     return
   }
-  if (canPlay(room) && player?.startPending) {
+  if (canPlay(room) && openingUpdates(room)) {
     if (name === 'acknowledge-week' && !busy) {
       void transact(async () => { await playerAction({type:'acknowledgeWeek'}) })
     }
@@ -1707,9 +1718,25 @@ board.addEventListener('click',event => {
   }
   else if (name === 'download') download()
   else if (name === 'enable-tv' && room?.role === 'host') {
+    if (busy) return
+    // Reserve the window during the click so the browser can allow it before the network reply.
+    const display = returningFromTV ? null : window.open('','fastlane-tv')
+    if (display) display.opener = null
+    const epoch = sessionEpoch
     void transact(async()=>{
-      await request('/api/host/display',{})
+      try {
+        await request('/api/host/display',{})
+      } catch (error) {
+        display?.close()
+        throw error
+      }
+      if (epoch !== sessionEpoch || snapshot?.code !== room.code) {
+        display?.close()
+        return
+      }
       tvRoom = room.code
+      if (display && !display.closed) display.location.replace(new URL('/display',location.href).href)
+      else location.assign('/display')
     })
     return
   }
@@ -2437,7 +2464,7 @@ document.addEventListener('keydown',event => {
     bulletinClose.click()
     return
   }
-  if (snapshot?.player?.startPending) return
+  if (openingUpdates(snapshot)) return
   if (snapshot?.role === 'host' && tvControlsOpen && !prompt) {
     tvControlsOpen = false
     render()
@@ -2540,7 +2567,11 @@ window.setInterval(() => {
 },2400)
 
 presentation.watch(refreshPresentation)
-small.addEventListener('change',()=>{ if (snapshot?.role === 'player') render() })
+function renderController() {
+  if (snapshot?.role === 'player') render()
+}
+small.addEventListener('change',renderController)
+mapShortcutPlacement.addEventListener('change',renderController)
 window.addEventListener('resize',()=>sizeHostSetup())
 render()
 if (!menuRequested) {

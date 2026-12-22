@@ -21,7 +21,7 @@ async function see(scope, text) {
   await scope.getByText(text, { exact: typeof text === 'string' }).first().waitFor();
 }
 
-async function classic(page, scene, initialProfile = 'guided') {
+async function classic(page, scene, initialProfile = 'fresh') {
   const profile = page.getByRole('combobox', { name: 'Opening profile', exact: true });
   assert.equal(await profile.inputValue(), initialProfile);
   await profile.selectOption({ label: 'Classic V1' });
@@ -105,6 +105,8 @@ test('Local Classic V1 starts unemployed and keeps a private Week 2 gate and new
     await page.getByLabel('Player 2', { exact: true }).fill(second);
     await btn(page, 'Start game').click();
     await btn(page, 'Ready').click();
+    await see(paper(page), 'North Bridge closed');
+    await btn(paper(page), 'Continue').click();
     await page.getByRole('img', { name: 'Road closed', exact: true }).first().waitFor();
     await see(page.locator('.hud'), '$2000.00');
     await readPaper(page, { headline: 'North Bridge closed' });

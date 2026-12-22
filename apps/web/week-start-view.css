@@ -20,9 +20,13 @@
 
 .week-start-panel .week-start-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
   padding: 7px 9px;
 }
+
+.week-start-footer p { margin: 0; }
 
 .week-start-panel .week-start-notices + .week-start-footer {
   border-top: 1px solid var(--vga-edge);

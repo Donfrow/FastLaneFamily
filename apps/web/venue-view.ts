@@ -8,6 +8,7 @@ import type {JobDisplayPreferences} from './presentation-settings.ts'
 import {bankSections,bankStockTicker,defaultBankDraft,preserveBankTicker,type BankDraft} from './bank-view.ts'
 import {pawnSections,type PawnReview} from './pawn-view.ts'
 import {serviceSections,serviceVenue,type BuffetReport} from './services-view.ts'
+import {weeklyTime} from './week-time.ts'
 import {cinemaGenres,cinemaProgram,cinemaSections} from './cinema-view.ts'
 import {casinoStageRevealing,type CasinoStageResult} from './casino-stage-view.ts'
 import {retailCatalog,retailInspector,retailInspectorPanel,retailOfferImage,retailOffers,retailResultPanel} from './retail-view.ts'
@@ -259,7 +260,7 @@ export function homeActionResult(type:string,before:Player|null|undefined,after:
   if (!resultAction || !before || !after) return {resultAction}
   const change = (label:string,difference:number) => difference ? label+' '+(difference>0?'+':'')+difference : ''
   const elapsed = before.minutes-after.minutes
-  return {resultAction,resultDetail:[elapsed > 0 ? 'Time used '+duration(elapsed) : '',
+  return {resultAction,resultDetail:[elapsed > 0 ? 'Time used '+weeklyTime(elapsed) : '',
     change('Health',after.health-before.health),change('Happiness',after.happiness-before.happiness)].filter(Boolean).join(' · ')}
 }
 

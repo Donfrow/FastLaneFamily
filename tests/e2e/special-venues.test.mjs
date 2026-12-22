@@ -102,7 +102,13 @@ async function withRoom(play) {
 
 async function advance(owner,peer,week) {
   await Promise.all([owner,peer].map(page=>btn(page,'End Week').click()));
-  await Promise.all([owner,peer].map(page=>page.locator('.hud').getByText(`Week ${week}`,{exact:true}).waitFor()));
+  await Promise.all([owner,peer].map(async page=>{
+    const hud = page.locator('.hud').getByText(`Week ${week}`,{exact:true});
+    const start = btn(page.getByRole('dialog',{name:'Start Week',exact:true}),'Start Week');
+    await hud.or(start).waitFor();
+    if (await start.isVisible()) await start.click();
+    await hud.waitFor();
+  }));
 }
 
 async function dismissNotices(page) {
@@ -112,16 +118,17 @@ async function dismissNotices(page) {
   }
 }
 
-test('the market adjusts buffet comp progress and the paid buffet remains $20 before and after the visit',probes,async()=>{
+test('the market adjusts buffet comp progress and paid and comped visits include repeat servings',probes,async()=>{
   await withRoom(async({host,owner,peer})=>{
     await advance(owner,peer,2);
     await advance(owner,peer,3);
     await dismissNotices(owner);
     const casino = await visit(owner,'South End',casinoName,'Rideshare');
     const book = btn(casino,'Eat at buffet');
+    const dollars = cents => (cents/100).toFixed(2);
     const commitBuffet = async (amount,showGain = false) => {
       const before = (await snapshot(owner)).player;
-      assert.match(await book.innerText(),amount ? /\$20\.00.*1h/ : /Free.*1h/);
+      assert((await book.innerText()).includes(`${amount ? '$'+dollars(amount) : 'Free'} · 1h`));
       const response = actionResponse(owner,'casinoBuffet');
       await book.click();
       const {receipt,snapshot:{player}} = await (await response).json();
@@ -147,15 +154,21 @@ test('the market adjusts buffet comp progress and the paid buffet remains $20 be
       assert.equal(receipt.amount,Math.round(Number(text)*100));
       assert.equal(player.ledger.casino.staked,total);
     };
-    const initial = (await snapshot(owner)).player.services.casino;
-    assert.deepEqual([initial.compTarget,initial.buffet.price],[19400,2000]);
+    const opening = await snapshot(owner);
+    const initial = opening.player.services.casino;
+    const marketFactor = 1+(opening.game.town.marketPercent ?? 0)/100;
+    const price = Math.round(3800*marketFactor);
+    assert.deepEqual([initial.compTarget,initial.buffet.price],[Math.round(65000*marketFactor),price]);
     await btn(casino,'Buffet').click();
-    await commitBuffet(2000);
+    await commitBuffet(price);
+    await commitBuffet(0);
+    await visit(owner,'South End',casinoName);
     await btn(casino,'Dice Table').click();
-    await wager('193.99',19399);
-    await casino.locator('.casino-buffet-progress').filter({hasText:'$193.99 wagered'}).waitFor();
-    assert.equal((await snapshot(owner)).player.services.casino.buffet.price,2000);
-    await wager('0.01',19400);
+    const belowComp = initial.compTarget-initial.minimumWager;
+    await wager(dollars(belowComp),belowComp);
+    await casino.locator('.casino-buffet-progress').filter({hasText:`$${dollars(belowComp)} wagered`}).waitFor();
+    assert.equal((await snapshot(owner)).player.services.casino.buffet.price,price);
+    await wager(dollars(initial.minimumWager),initial.compTarget);
     await btn(casino,'Buffet').click();
     const free = (await snapshot(owner)).player;
     assert.match(await book.innerText(),/Free.*1h/);
@@ -194,11 +207,12 @@ test('the market adjusts buffet comp progress and the paid buffet remains $20 be
     await showComprehensive(true);
     assert.match(await casino.locator('.result').innerText(),/Happiness \+0\./);
     assert.deepEqual((await snapshot(owner)).player,afterFree);
+    await commitBuffet(0,true);
     await visit(owner,'South End','Employment Office','Rideshare');
     await visit(owner,'South End',casinoName,'Rideshare');
     await btn(casino,'Buffet').click();
     await casino.locator('.casino-buffet-progress').filter({hasText:'Buffet comp ended when you left the casino.'}).waitFor();
-    await commitBuffet(2000,true);
+    await commitBuffet(price,true);
   });
 });
 

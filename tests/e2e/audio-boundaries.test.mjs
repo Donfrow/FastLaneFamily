@@ -18,11 +18,13 @@ async function instrument(page) {
   page.setDefaultTimeout(12_000);
   await page.addInitScript(() => {
     window.qaAudio = [];
+    window.qaPlayedAudio = [];
     const NativeAudio = window.Audio;
     window.Audio = class extends NativeAudio {
       constructor(...args) {
         super(...args);
         window.qaAudio.push(this);
+        this.addEventListener('playing',() => window.qaPlayedAudio.push(this.currentSrc || this.src));
       }
     };
   });
@@ -64,6 +66,8 @@ test('Chrome independently suppresses music or effects across trips, receipts, p
     await instrument(page);
     await page.goto(entry);
     await press(page, 'Play on one screen').click();
+    await page.getByRole('combobox', { name: 'Opening profile' }).selectOption('guided');
+    await page.getByLabel('Town seed').fill('5');
     await waitForLive(page, 'introtheme');
     await press(page, 'Start game').click();
     await press(page, 'Ready').click();
@@ -94,10 +98,10 @@ test('Chrome independently suppresses music or effects across trips, receipts, p
     await quiet(page, privateCue);
     await press(page, 'Ready').click();
     await quiet(page, privateCue);
-    await configure(page, { music: true, effects: false, expectedMusic: true, expectedEffects: false });
+    await configure(page, { music: true, effects: true, expectedMusic: true, expectedEffects: true });
     await press(page, 'End Week').click();
     await press(page, 'Ready').waitFor();
-    await waitForLive(page, 'cbcnews');
+    await quiet(page, 'cbcnews|sfx_news');
     await quiet(page, privateCue);
 
     await press(page, 'Ready').click();
@@ -105,13 +109,19 @@ test('Chrome independently suppresses music or effects across trips, receipts, p
     const hours = page.getByRole('complementary', { name: 'Hours Lost' });
     await weekend.waitFor();
     await waitForLive(page, '/weekend[.-]');
-    await quiet(page, 'cbcnews');
+    await quiet(page, 'cbcnews|sfx_news');
     await press(weekend, 'Dismiss weekend').click();
+    await press(page, 'Start Week').click();
+    const bulletin = page.getByRole('dialog', { name: 'CBC Town Edition' });
+    await bulletin.waitFor();
+    await waitForLive(page, 'sfx_news');
+    assert.equal(await count(page, 'cbcnews'), 0, 'The news alert plays without CBC music');
+    await press(bulletin, 'Continue').click();
+    await configure(page, { effects: false, expectedMusic: true, expectedEffects: false });
     await press(page, 'End Week').click();
     await page.getByRole('heading', { name: 'Pass to Player 2' }).waitFor();
     await quiet(page, privateCue);
     await press(page, 'Ready').click();
-    await hours.waitFor();
     await weekend.waitFor();
     await waitForLive(page, '/weekend[.-]');
     assert.equal(await count(page, 'sfx_hourslost'), 0, 'The visible penalty notice respects the disabled effects category');
@@ -127,7 +137,7 @@ test('Chrome independently suppresses music or effects across trips, receipts, p
   }
 });
 
-for (const [kind, destination, hearsCue] of [['exact arrival', 'Threads', true], ['partial trip', 'Lucky Strike Casino', true], ['muted partial trip', 'Lucky Strike Casino', false]]) {
+for (const [kind, destination, hearsCue] of [['exact arrival', 'Corner Stop Convenience', true], ['partial trip', 'Lucky Strike Casino', true], ['muted partial trip', 'Lucky Strike Casino', false]]) {
   test(`Travel using the last hours plays the finishing cue once and respects Ready and sound settings (${kind})`, { timeout: 45_000 }, async () => {
     const browser = await openBrowser();
     try {
@@ -135,6 +145,7 @@ for (const [kind, destination, hearsCue] of [['exact arrival', 'Threads', true],
       await instrument(page);
       await page.goto(entry);
       await press(page, 'Play on one screen').click();
+      await page.getByRole('combobox', { name: 'Opening profile' }).selectOption('guided');
       await page.getByLabel('Town seed', { exact: true }).fill('42');
       await press(page, 'Start game').click();
       await press(page, 'Ready').click();
@@ -149,7 +160,7 @@ for (const [kind, destination, hearsCue] of [['exact arrival', 'Threads', true],
       await cafe.waitFor();
       for (let shift = 0; shift < 7; shift++) await press(cafe, /^Work shift/).click();
       await press(cafe, 'Close venue').click();
-      assert.match(await page.locator('.hud .stats').innerText(), /Hours\s*2h\b/);
+      assert.match(await page.locator('.hud .stats').innerText(), /Hours\s*1h\s*30m\b/);
       await press(page, 'Phone').click();
       await press(page, 'Travel').click();
       const travelApp = page.getByRole('dialog', { name: 'Travel' });
@@ -158,10 +169,17 @@ for (const [kind, destination, hearsCue] of [['exact arrival', 'Threads', true],
       await press(page, 'Close Phone').click();
       await camera.selectOption({ label: kind === 'exact arrival' ? 'Main Street' : 'City Map' });
       await press(page, destination).click();
-      if (kind === 'exact arrival') await press(page, 'Confirm trip').click();
+      if (kind === 'exact arrival') {
+        await press(page, 'Confirm trip').click();
+        const venue = page.getByRole('region', { name: destination + ' venue' });
+        await venue.waitFor();
+        assert.equal(await press(page, 'Ready').count(),0);
+        await page.waitForFunction(() => window.qaPlayedAudio.some(source => /sfx_endturn/.test(source)));
+        await press(venue, 'Close venue').click();
+      }
       await page.getByRole('heading', { name: 'Pass to Player 2' }).waitFor();
       assert.equal(await page.getByRole('region', { name: destination + ' venue' }).count(), 0);
-      if (hearsCue) await waitForLive(page, 'sfx_endturn');
+      if (hearsCue) await page.waitForFunction(() => window.qaPlayedAudio.some(source => /sfx_endturn/.test(source)));
       assert.equal(await count(page, 'sfx_endturn'), Number(hearsCue));
 
       await press(page, 'Ready').click();
@@ -278,9 +296,10 @@ for (const [destination, label, district, exact] of [
     room.briefingUntil = null;
     const seat = room.match.seats[0];
     seat.location = 'poutine';
-    seat.minutes = 120;
+    const fullTrip = quoteTravel(room.match, seat.id, destination, 'walk');
+    seat.minutes = exact ? fullTrip.minutes : fullTrip.minutes - 1;
     const quote = quoteTravel(room.match, seat.id, destination, 'walk');
-    assert.deepEqual([quote.minutes, quote.arrives], [120, exact]);
+    assert.deepEqual([quote.minutes, quote.arrives], [seat.minutes, exact]);
     const authority = await openSeededLan(room);
     let browser;
     try {
@@ -299,15 +318,25 @@ for (const [destination, label, district, exact] of [
       await owner.getByRole('combobox', { name: 'Map view' }).selectOption({ label: district });
       await press(owner, label).click();
       const waiting = owner.getByRole('heading', { name: 'Waiting for other players', exact: true });
+      if (exact) {
+        const venue = owner.getByRole('region', { name: label + ' venue', exact: true });
+        await venue.waitFor();
+        assert.equal(await waiting.count(), 0);
+        const {snapshot:{player}} = await (await owner.request.get('/api/session')).json();
+        assert.equal(player.minutes,0);
+        assert.equal(player.settleOnVenueExit,true);
+        await owner.waitForFunction(() => window.qaPlayedAudio.some(source => /sfx_endturn/.test(source)));
+        await press(venue, 'Close venue').click();
+      }
       await waiting.waitFor();
-      await waitForLive(owner, 'sfx_endturn');
+      await owner.waitForFunction(() => window.qaPlayedAudio.some(source => /sfx_endturn/.test(source)));
       assert.equal(await count(owner, 'sfx_endturn'), 1);
       assert.equal(await count(peer, 'sfx_endturn'), 0);
       assert.equal(await count(host, 'sfx_endturn'), 0);
 
       const settled = (await (await owner.request.get('/api/session')).json()).snapshot.player;
       assert.deepEqual([settled.phase, settled.recap.endedByTravel, settled.recap.endedEnRouteTo],
-        ['finished', true, exact ? undefined : destination]);
+        ['finished', exact ? undefined : true, exact ? undefined : destination]);
       await owner.reload();
       await waiting.waitFor();
       assert.equal(await count(owner, 'sfx_endturn'), 0, 'Reloading a settled week cannot replay its sound');

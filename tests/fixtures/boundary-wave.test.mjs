@@ -130,7 +130,7 @@ test('weekend mishaps stay private and an arriving laptop cannot change the prio
   assert.equal(projectPlayer(restored,1).cash,ownerView.cash);
 });
 
-test('the exact road budget reaches its stop and the short budget settles en route', () => {
+test('the exact road budget keeps the destination open and the short budget settles en route', () => {
   for (const minutes of [270,269]) {
     let game = beginWeek(createMatch({mode:'simultaneous',names:['Driver','Waiting'],seed:42}));
     game.seats[0].minutes = minutes;
@@ -143,15 +143,20 @@ test('the exact road budget reaches its stop and the short budget settles en rou
     const trip = game.seats[0].trip;
     const command = {type:'finishTravel',id:'land-last-trip',seat:1,week:1,tripId:trip.id};
     const arrived = apply(game,command,trip.endsAt);
-    assert(arrived.receipt.settled);
     assert(arrived.receipt.exhausted);
-    const seat = arrived.state.seats[0];
-    assert.equal(seat.minutes,0);
-    assert.equal(seat.recap.endedEnRouteTo,minutes === 270 ? undefined : 'poutine');
-    assert.equal(seat.recap.endedAt === 'poutine',minutes === 270);
-    assert.equal(seat.recap.fares,quote.fare);
     assert.deepEqual(apply(arrived.state,command,trip.endsAt),arrived);
-    assert.equal(arrived.state.seats[1].phase,'playing');
+    const exact = minutes === 270;
+    assert.equal(Boolean(arrived.receipt.settled),!exact);
+    assert.equal(arrived.state.seats[0].minutes,0);
+    assert.equal(arrived.state.seats[0].phase,exact ? 'playing' : 'finished');
+    if (exact) assert.equal(arrived.receipt.arrived,'poutine');
+    const settled = exact ? apply(arrived.state,{type:'closeVenue',id:'exit-last-venue',seat:1,week:1},trip.endsAt) : arrived;
+    assert.equal(settled.receipt.settled,true);
+    const {recap} = settled.state.seats[0];
+    assert.equal(recap.endedEnRouteTo,exact ? undefined : 'poutine');
+    assert.equal(recap.endedAt === 'poutine',exact);
+    assert.equal(recap.fares,quote.fare);
+    assert.equal(settled.state.seats[1].phase,'playing');
   }
 });
 

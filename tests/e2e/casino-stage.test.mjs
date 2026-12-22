@@ -77,7 +77,20 @@ test('Casino floor, centered stage and controls, cashier, and V1 palette match t
       await screenshot(page,`casino-after-v2-${stem}.png`);
     }
     assert.equal(await venue.locator('.casino-wager-field').count(),0);
-    assert.match(await btn(venue,'Eat at buffet').innerText(),/\$20\.00.*1h/);
+    const time = page.locator('.map-clock-time progress');
+    const earlier = await time.evaluate(progress => progress.value);
+    assert.match(await page.locator('[data-map-time]').textContent(),/\/60h$/);
+    assert.match(await btn(venue,'Eat at buffet').innerText(),/\$38\.00.*1h/);
+    await btn(venue,'Eat at buffet').click();
+    assert.match(await btn(venue,'Eat at buffet').innerText(),/Free.*1h/);
+    await btn(venue,'Eat at buffet').click();
+    assert.match(await venue.locator('.result').innerText(),/buffet pass covers this serving/);
+    assert.equal(await time.evaluate(progress => progress.value),earlier+120);
+    assert.match(await page.locator('[data-map-time]').textContent(),/\/60h$/);
+    await btn(venue,'Close venue').click();
+    const returned = await visitCasino(page);
+    await btn(returned,'Buffet').click();
+    assert.match(await btn(returned,'Eat at buffet').innerText(),/\$38\.00.*1h/);
   } finally {
     await browser.close();
     reference.close();

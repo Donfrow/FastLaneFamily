@@ -34,7 +34,7 @@ import {beginJobAttendance, cancelHiringAtVenue, expireHiringOffers, hiringProje
 import {clubFatigueMinutes, clubHiringBlock, clubHiringQuote, clubJob, clubProjection, leaveClub, runClubAction,
   type ClubAction, type ClubState} from './club.ts'
 import {applyNewsPublication, collectNewsNotices, eventNewsIncident, initialNewsDesk, newsHiringRetry, newsProjection,
-  noteNewsHardship, resolveNewsWeek, runNewsAction, type NewsAction, type NewsDesk, type NewsEnvironment, type NewsWallet, type Penalty} from './news.ts'
+  noteNewsHardship, resolveHardshipFollowUp, resolveNewsWeek, runNewsAction, type NewsAction, type NewsDesk, type NewsEnvironment, type NewsWallet, type Penalty} from './news.ts'
 import {nextRoutineJobOpening, prepareHiringMarket, routineJobOpen, type HiringMarket} from './hiring-market.ts'
 export {type TravelMode} from './travel-modes.ts'
 
@@ -103,6 +103,7 @@ type CourseProgress = {subject:string; progress:number; levels:number}
 type Ledger = {purchases:number; fares:number; wages:number; minutesWorked:number; meals:number[];
   foodPurchases?:number; shoppingPurchases?:number; phoneSpending?:number; chauffeurFees?:number; rideshareFares?:number;
   pawnAdvances?:number; pawnSales?:number; pawnRedemptions?:number; familyGift?:number; recoveryAid?:number; laundryCash?:number; bankIncident?:BankIncident;
+  cbcDonations?:number;
   arrearsPaid?:number; prepaid?:number; leasePaid?:number; tuition?:number; savingsInterest?:number; loanInterest?:number;
   deliveryRefunds?:number; foodDeliveryRefunds?:number; packageDeliveryRefunds?:number; failedMealDeliveries?:number;
   booksStudied?:string[]; coursesStudied?:Record<string,CourseProgress>; bookMinutesSaved?:number;
@@ -409,10 +410,16 @@ function startSeat(match: Match, seat: Seat) {
   const {spoiled} = inventoryFor(seat)
   if (spoiled.length) seat.ledger.foodSpoiled = spoiled.map(loss => ({...loss}))
   const foodDeliveries = prepareRecurringFood(seat,match.week,deliverySettings)
-  seat.startedWeekWithTime = seat.minutes > 0
   seat.deliveryNotices.push(...foodDeliveries)
   for (const event of foodDeliveries) recordDelivery(match,seat,event)
+  const backlash = resolveHardshipFollowUp(seat,match.week,jobs[seat.job]?.tier ?? 1,
+    weekendRandom(match.seed ^ 0x48415244,match.week,seat.id))
+  if (backlash) (seat.turnStartHours ??= {losses:[],carryover:0}).losses.push(backlash)
+  seat.startedWeekWithTime = seat.minutes > 0
   seat.cbcNotices = collectNewsNotices(seat,match.week)
+  if (seat.cbcNotices.some(notice => notice.hardshipFollowUp)) seat.startPending = true
+  const donations = seat.cbcNotices.find(notice => notice.donation)?.amount
+  if (donations) seat.ledger.cbcDonations = donations
   const hire = renewTransportWeek(seat,match.week,transportOptions(match,seat))
   seat.chauffeurUnavailable = hire && 'unavailable' in hire ? true : undefined
   if (hire && 'amount' in hire) {
@@ -433,8 +440,14 @@ export function beginWeek(state: Match) {
   return next
 }
 
+function openingHeadlineUpdates(state:Match, opener:Seat|undefined) {
+  return Boolean(state.week > 1 && state.town.news && opener?.phase === 'playing' &&
+    opener.startedWeek === state.week && !opener.weeklyNoticesClosed)
+}
+
 export function projectPublic(state: Match) {
   const {events,...town} = state.town
+  const opener = state.seats.find(inPlay)
   const closed = currentRoadClosures(town.closed,events?.workplaceProtest)
   const scene = events?.roadScene ?? 'clear'
   const workplace = events?.workplaceProtest
@@ -452,6 +465,8 @@ export function projectPublic(state: Match) {
     advancedFood:state.advancedFood ?? false,
     active:state.mode === 'simultaneous' ? null : state.active,
     town:structuredClone(publicTown),
+    openingUpdatesPending:state.phase === 'handoff' || state.phase === 'briefing' ||
+      Boolean(opener?.startPending) || openingHeadlineUpdates(state,opener),
     eventNews:structuredClone(events?.news ?? (scene !== 'clear'
       ? {title:source.scenes[scene].title,info:source.scenes[scene].info} : null)),
     newsWeek:!town.news && events?.market && events.news?.title === events.market.headline ? events.market.startWeek : state.week,
@@ -552,16 +567,30 @@ const legacyStops:Record<string,string> = {
   'plant-approach':'industry-upper-west',
 }
 
+// Only the topology is static. Apply current closures on every quote and redirect.
+const roadLinks = new Map<string, {neighbor:string; id:string; ticks:number}[]>()
+for (const {a,b,id,ticks} of roads) {
+  for (const [node,neighbor] of [[a,b],[b,a]]) {
+    const links = roadLinks.get(node) ?? []
+    links.push({neighbor,id,ticks})
+    roadLinks.set(node,links)
+  }
+}
+
 function shortestRoute(origin: string, to: string, closed: string[]) {
   const from = Object.hasOwn(legacyStops,origin) ? legacyStops[origin] : origin
-  const distances = new Map([[from, 0]])
+  const pending = new Map([[from, 0]])
   const via = new Map<string, {node:string; ticks:number}>()
   const known = new Set<string>()
-  while (true) {
-    const first = [...distances].filter(([node]) => !known.has(node))
-      .sort(([left,leftDistance],[right,rightDistance]) => leftDistance - rightDistance || Number(left > right) - Number(left < right))[0]
-    if (!first) return null
-    const [node, total] = first
+  while (pending.size) {
+    let node = from
+    let total = Infinity
+    for (const [candidate,distance] of pending) {
+      if (distance < total || (distance === total && candidate < node)) {
+        node = candidate
+        total = distance
+      }
+    }
     if (node === to) {
       const nodes = [to]
       const weights: number[] = []
@@ -572,18 +601,18 @@ function shortestRoute(origin: string, to: string, closed: string[]) {
       }
       return {nodes, weights, ticks:total}
     }
+    pending.delete(node)
     known.add(node)
-    for (const edge of source.roads) {
-      if (closed.includes(edge.id)) continue
-      const neighbor = edge.a === node ? edge.b : edge.b === node ? edge.a : null
-      if (!neighbor) continue
-      const distance = total + edge.ticks
-      if (distance < (distances.get(neighbor) ?? Infinity)) {
-        distances.set(neighbor, distance)
-        via.set(neighbor, {node,ticks:edge.ticks})
+    for (const {neighbor,id,ticks} of roadLinks.get(node) ?? []) {
+      if (known.has(neighbor) || closed.includes(id)) continue
+      const distance = total + ticks
+      if (distance < (pending.get(neighbor) ?? Infinity)) {
+        pending.set(neighbor, distance)
+        via.set(neighbor, {node,ticks})
       }
     }
   }
+  return null
 }
 
 const fastFoodVenues = ['poutine','tom']
@@ -1407,7 +1436,10 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     return accepted('Weekly notice dismissed.')
   }
   if (action.type === 'acknowledgeWeek') {
-    if (!seat.startPending) return rejected('The week is already open for this seat.')
+    if (hardshipUpdatePending(seat)) return rejected('Review your CBC hardship update before starting the week.')
+    if (!seat.startPending && (seat !== match.seats.find(inPlay) || !openingHeadlineUpdates(match,seat))) {
+      return rejected('The week is already open for this seat.')
+    }
     seat.startPending = undefined
     return accepted('Ready to play.')
   }
@@ -1498,12 +1530,12 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     if (fare) seat.ledger.rideshareFares = (seat.ledger.rideshareFares ?? 0) + fare
     seat.location = location
     leaveClub(seat,location)
-    if (!seat.minutes) {
-      settle(match,seat,{destination:trip.destination,arrived})
+    if (!seat.minutes && !arrived) {
+      settle(match,seat,{destination:trip.destination})
       return accepted('Travel ended the week.',{amount:fare,settled:true,exhausted:true})
     }
     return accepted(finished ? `Arrived at ${locationById.get(seat.location)?.name ?? seat.location}.` : 'Trip interrupted.',{
-      amount:fare, arrived,
+      amount:fare, arrived, ...(!seat.minutes ? {exhausted:true} : {}),
     })
   }
   if (action.type === 'buy') {
@@ -1837,12 +1869,20 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
   }
   // apply() returns stored receipts before running a fresh command.
   if (action.type === 'claimJob') return rejected('Apply for Stockroom Clerk at the Employment Office.')
-  if (action.type === 'endWeek' || (action.type === 'closeVenue' && endsOnVenueExit(seat))) {
-    settle(match,seat)
-    return accepted('Week settled.',{settled:true})
+  if (action.type === 'endWeek' || action.type === 'closeVenue') {
+    leaveCasino(seat,base=>marketPrice(base,match.town.events?.market),balancedMatch(match))
+    if (action.type === 'endWeek' || endsOnVenueExit(seat)) {
+      settle(match,seat)
+      return accepted('Week settled.',{settled:true})
+    }
+    return accepted('Venue closed.')
   }
-  if (action.type === 'closeVenue') leaveCasino(seat,base=>marketPrice(base,match.town.events?.market),balancedMatch(match))
-  return action.type === 'closeVenue' ? accepted('Venue closed.') : rejected('Unknown action.')
+  return rejected('Unknown action.')
+}
+
+export function hardshipUpdatePending(seat:Pick<Seat,'cbcNotices'|'dismissedWeeklyNotices'|'weeklyNoticesClosed'>) {
+  return !seat.weeklyNoticesClosed && !seat.dismissedWeeklyNotices?.cbc &&
+    Boolean(seat.cbcNotices?.some(notice => notice.hardshipFollowUp))
 }
 
 function commandKey(command: Command) {

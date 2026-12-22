@@ -1,5 +1,6 @@
 import {withWorkplaceProtest, type RoundEvents} from './events.ts'
 import {isApartment, parkHome} from './housing.ts'
+import type {TimeLoss} from './action-time.ts'
 import town from './town-data.json' with {type:'json'}
 
 type AvailableAction = 'cbcTip'|'cbcCorrection'|'cbcHardship'|'cbcRival'
@@ -10,7 +11,8 @@ export type NewsJob = JobSnapshot & {venue:string;title:string;tier:number;hourl
 type EmployerTip = {week:number;source:number;job:JobSnapshot}
 type RivalTip = {week:number;source:number;target:number}
 type RivalFollowUp = {week:number;confirmed:boolean;job?:JobSnapshot}
-type Notice = {week:number;title:string;detail:string;recoveryWeeks?:number;amount?:number}
+type Notice = {week:number;title:string;detail:string;recoveryWeeks?:number;amount?:number;
+  donation?:boolean;happinessLost?:number;minutesLost?:number;hardshipFollowUp?:true}
 type NewsCase = {id:number;venue:string;title:string;through:number;jobId?:string;corrected?:boolean}
 type Incident = {venue:string;title:string;jobId?:string}
 export type NewsPublication = {
@@ -30,6 +32,8 @@ export type NewsWallet = {
   used:AvailableAction[]
   notices:Notice[]
   lastHardshipWeek?:number
+  hardshipFollowUpWeek?:number
+  hardshipJobTier?:number
   lastFalseTip?:number
   lastCbcDismissalWeek?:number
   tierBlockedThrough:Record<number,number>
@@ -103,7 +107,8 @@ function wallet(owner:NewsOwner) {
   return owner.newsDesk ??= initialNewsWallet()
 }
 
-function pushNotice(owner:NewsOwner, week:number, title:string, detail:string, extra:Pick<Notice,'amount'|'recoveryWeeks'> = {}) {
+function pushNotice(owner:NewsOwner, week:number, title:string, detail:string,
+  extra:Pick<Notice,'amount'|'recoveryWeeks'|'donation'|'happinessLost'|'minutesLost'|'hardshipFollowUp'> = {}) {
   wallet(owner).notices.push({week,title,detail,...extra})
 }
 
@@ -175,7 +180,8 @@ export function runNewsAction(owner:NewsOwner, desk:NewsDesk, players:readonly N
   if (action.type === 'cbcHardship') {
     const amount = newsHardshipPayout(owner,week,env)
     owner.cash += amount
-    pushNotice(owner,week+1,'CBC Profiles '+owner.name,'CBC named you in its local hardship story.')
+    state.hardshipFollowUpWeek = week+1
+    state.hardshipJobTier = env.heldJob(owner)?.tier ?? 1
     return {ok:true,minutes,amount,message:'CBC paid for your hardship interview.',
       speech:'We can pay for your time. Can we get a shot of you looking out the window?'}
   }
@@ -376,6 +382,38 @@ export function applyNewsPublication(events:RoundEvents, publication:NewsPublica
     ? {venue:publication.venue,headline:publication.title,jobId:publication.jobId,relatedJobs:publication.relatedJobs ?? []}
     : null
   return {...events,news,briefing:publication.briefing ? news : null,publicEvent:'civic',civic}
+}
+
+export function resolveHardshipFollowUp(owner:NewsOwner & {happiness:number}, week:number,
+  currentJobTier:number, random:()=>number):TimeLoss|undefined {
+  const state = owner.newsDesk
+  if (!state || state.hardshipFollowUpWeek === undefined || state.hardshipFollowUpWeek > week) return
+  const tier = state.hardshipJobTier ?? currentJobTier
+  delete state.hardshipFollowUpWeek
+  delete state.hardshipJobTier
+  const seniority = Math.max(0,Math.min(1,(tier-1)/9))
+  const donationChance = 0.35-0.15*seniority
+  const backlashChance = 0.10+0.30*seniority
+  const title = 'CBC Profiles '+owner.name
+  const roll = random()
+  if (roll < donationChance) {
+    const minimum = Math.round(20-15*seniority)
+    const maximum = Math.round(50-30*seniority)
+    const dollars = minimum+Math.floor(random()*(maximum-minimum+1))
+    pushNotice(owner,week,title,'Viewers were moved by your story. They sent donations to help you get back on your feet.',
+      {amount:dollars*100,donation:true,hardshipFollowUp:true})
+  } else if (roll < donationChance+backlashChance) {
+    const happinessLost = Math.min(3,owner.happiness)
+    const minutesLost = Math.min(180,owner.minutes)
+    owner.happiness -= happinessLost
+    owner.minutes -= minutesLost
+    const hiding = isApartment(owner.home) ? 'hiding in your apartment' : 'keeping out of sight near home'
+    pushNotice(owner,week,title,'People harassed you on the street after seeing your story. The backlash left you stressed.'+
+      (minutesLost ? ' You lost time '+hiding+'.' : ''),{happinessLost,minutesLost,hardshipFollowUp:true})
+    if (minutesLost) return {reason:hiding+' after the CBC backlash',minutes:minutesLost}
+  } else {
+    pushNotice(owner,week,title,'Nobody was moved by your story.',{hardshipFollowUp:true})
+  }
 }
 
 export function collectNewsNotices(owner:NewsOwner, week:number) {

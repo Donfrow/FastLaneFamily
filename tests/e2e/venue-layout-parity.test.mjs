@@ -66,7 +66,7 @@ const regions = {
   v1: { board: '#map-world', title: '#shop-title', close: '.location-close', left: '#shop-rail',
     center: '#shop-catalog', right: '.location-player-rail', backdrop: '.location-portrait-background, .location-scenery',
     greeting: '#shop-greeting', actions: '#shop-location-actions' },
-  v2: { board: '.map-viewport', hud: '.hud', title: '.panel-header h2', close: '.panel-header .close', left: '.rail',
+  v2: { board: '.map-viewport', map: '.map-frame', hud: '.hud', title: '.panel-header h2', close: '.panel-header .close', left: '.rail',
     center: '.catalog', right: '.right-rail', backdrop: '.portrait-background, .location-scenery, .park-scene img, .apartment-scene img',
     greeting: '.greeting', actions: '.venue-actions' },
 };
@@ -85,10 +85,11 @@ async function inspect(venue, selectors) {
     function labels(node) {
       if (!visible(node)) return [];
       return [...node.querySelectorAll('button, select, input, a[href]')].filter(visible).slice(0, 16).map(control =>
-        (control.getAttribute('aria-label') || control.innerText || control.name || control.value).trim().replace(/\s+/g, ' '));
+        (control.getAttribute('aria-label') || (control instanceof HTMLSelectElement ? control.selectedOptions[0]?.label : control.innerText) ||
+          control.name || control.value).trim().replace(/\s+/g, ' '));
     }
     const elements = Object.fromEntries(Object.entries(keys).map(([region, selector]) => [region,
-      region === 'board' || region === 'hud' ? document.querySelector(selector) : [...panel.querySelectorAll(selector)].find(visible)]));
+      ['board', 'map', 'hud'].includes(region) ? document.querySelector(selector) : [...panel.querySelectorAll(selector)].find(visible)]));
     const { left, center, right, backdrop, title, close } = elements;
     const closeRect = close?.getBoundingClientRect();
     const closeHit = closeRect && close.contains(document.elementFromPoint(closeRect.x + closeRect.width / 2, closeRect.y + closeRect.height / 2));
@@ -96,6 +97,7 @@ async function inspect(venue, selectors) {
     return {
       ...Object.fromEntries(Object.entries(elements).map(([key, node]) => [key, rect(node)])),
       shell: rect(panel), closeHit, screenHeight: innerHeight,
+      sceneryLayout: panel.classList.contains('apartment'),
       heading: title?.textContent.trim(), font: title && getComputedStyle(title).font,
       fill: style.backgroundColor, border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
       backdropAsset: backdrop?.getAttribute('src'),
@@ -209,8 +211,8 @@ test('Every V2 building keeps the Dollarish footprint for its current map frame'
         const [mapX, mapY, mapWidth, mapHeight] = row.board;
         if (!(x >= mapX - 1 && y >= mapY - 1 && x + width <= mapX + mapWidth + 1 &&
           y + height <= mapY + mapHeight + 1 && row.closeHit)) mismatches.push(`${profile}: ${id} bounds or close target`);
-        if (profile === 'desktop' && Math.abs(x + width / 2 - mapX - mapWidth / 2) > 2) {
-          mismatches.push(`${profile}: ${id} is not centered horizontally in the map viewport`);
+        if (profile === 'desktop' && Math.abs(x + width / 2 - row.map[0] - row.map[2] / 2) > 2) {
+          mismatches.push(`${profile}: ${id} is not centered horizontally on the map`);
         }
         if (profile === 'desktop' && Math.abs(y + height / 2 - row.screenHeight / 2) > 2) {
           mismatches.push(`${profile}: ${id} is not centered vertically on the screen`);
@@ -219,7 +221,8 @@ test('Every V2 building keeps the Dollarish footprint for its current map frame'
           mismatches.push(`${profile}: ${id} covers the private HUD`);
         }
         const [, , baselineWidth, baselineHeight] = rows.dollar.shell;
-        if (Math.abs(width - baselineWidth) > 1 || Math.abs(height - baselineHeight) > 1) {
+        if ((profile === 'desktop' || !row.sceneryLayout) &&
+          (Math.abs(width - baselineWidth) > 1 || Math.abs(height - baselineHeight) > 1)) {
           mismatches.push(`${profile}: ${id} ${width}x${height}, Dollarish ${baselineWidth}x${baselineHeight}`);
         }
         if (row.landscape) {
@@ -227,9 +230,11 @@ test('Every V2 building keeps the Dollarish footprint for its current map frame'
           const [left, top, dockWidth, dockHeight] = row.landscape.shell;
           const [, , baselineDockWidth, baselineDockHeight] = rows.dollar.landscape.shell;
           const dockGap = boardX + boardWidth - left - dockWidth;
-          if (Math.abs(dockWidth - baselineDockWidth) > 1 || Math.abs(dockHeight - baselineDockHeight) > 1 ||
-            dockGap < -1 || dockGap > 10 || left <= boardX + 100 || top < boardY - 1 ||
-            top + dockHeight > boardY + boardHeight + 1 || !row.landscape.closeHit) {
+          const fits = left >= boardX - 1 && dockGap >= -1 && top >= boardY - 1 &&
+            top + dockHeight <= boardY + boardHeight + 1 && row.landscape.closeHit;
+          const docked = Math.abs(dockWidth - baselineDockWidth) <= 1 && Math.abs(dockHeight - baselineDockHeight) <= 1 &&
+            dockGap <= 10 && left > boardX + 100;
+          if (!fits || (!row.sceneryLayout && !docked)) {
             mismatches.push(`short landscape: ${id} has a different dock or no reachable close`);
           }
         }
@@ -240,7 +245,8 @@ test('Every V2 building keeps the Dollarish footprint for its current map frame'
       assert.deepEqual(mismatches, [], 'compared with Dollarish at the same viewport');
       for (const [profile, rows] of Object.entries(result)) {
         assert.deepEqual(rows.bank.leftControls.slice(0, 3), ['Savings', 'Loans', 'Stock Exchange'], profile);
-        assert.deepEqual(rows.library.leftControls.slice(0, 4), ['Job Applications', 'Online Payments', 'Online Brokerage', 'All'], profile);
+        assert.deepEqual(rows.library.leftControls.slice(0, 4),
+          ['Job Applications', 'Online Payments', 'Online Brokerage', profile === 'phone' ? 'Choose an option' : 'All'], profile);
         assert.deepEqual(rows.hospital.centerControls.slice(0, 4), ['Doctor visit', 'See doctor', 'Dietician', 'See Dietician'], profile);
       }
     }

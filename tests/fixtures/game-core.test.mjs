@@ -522,7 +522,7 @@ test('weekly recap distinguishes running out of hours on the road from arriving'
   assert.notEqual(game.player().recap.endedAt,'hospital');
 });
 
-test('running out of time at exact arrival records private travel settlement', () => {
+test('running out of time at exact arrival allows purchases until the player leaves', () => {
   const game = foodGame({seed:42});
   game.send({type:'ready'});
   game.state.seats[0].minutes = quoteTravel(game.state,1,'poutine','walk').minutes;
@@ -532,10 +532,16 @@ test('running out of time at exact arrival records private travel settlement', (
   const trip = game.player().trip;
   const arrival = game.send({type:'finishTravel',tripId:trip.id},{now:trip.endsAt});
   assert.equal(arrival.exhausted,true);
+  assert.equal(arrival.arrived,'poutine');
+  assert.equal(game.player().settleOnVenueExit,true);
+  game.buy('garden-poutine');
+  assert.equal(game.player().ledger.meals.length,1);
+  assert.equal(game.send({type:'closeVenue'}).settled,true);
   game.send({type:'ready'});
   assert.equal(game.player().recap.endedAt,'poutine');
-  assert.equal(game.player().recap.endedByTravel,true);
+  assert.equal(game.player().recap.endedByTravel,undefined);
   assert.equal(game.player().recap.endedEnRouteTo,undefined);
+  assert.equal(game.player().recap.meals,1);
   assert.doesNotMatch(JSON.stringify(projectPublic(game.state)),/endedByTravel/);
 });
 
@@ -1026,7 +1032,7 @@ test('all venue pairs match the playable V1 junctions and weights in each road s
   const read = path=>readFileSync(new URL('../../reference/v1/'+path,import.meta.url),'utf8');
   const html = read('fewsters-in-the-fast-lane-vga.html');
   const routing = html.slice(html.indexOf('const cityStops = {'),html.indexOf('const $ = id=>'));
-  const v1 = runInNewContext(read('fewsters-town.js')+'\n'+routing+'\n({shortest,scenes})',{
+  const v1 = runInNewContext(read('fewsters-town.js')+'\n'+routing+'\n({shortest,scenes,links})',{
     activeRoadClosures:scene=>scene.closed,
     workplaceProtestBlock:()=>false,
   });
@@ -1045,6 +1051,11 @@ test('all venue pairs match the playable V1 junctions and weights in each road s
         const label = scene+': '+from.id+' to '+to.id;
         assert.equal(actual?.ticks,expected?.ticks,label);
         assert.deepEqual(actual?.nodes,expected ? Array.from(expected.path) : undefined,label);
+        if (expected) {
+          const weights = Array.from(expected.path.slice(1),(next,i) =>
+            v1.links.get(expected.path[i]).find(link => link.to === next && !game.state.town.closed.includes(link.road.id)).road.ticks);
+          assert.deepEqual(actual.weights,weights,label);
+        }
       }
     }
   }

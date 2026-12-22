@@ -102,7 +102,7 @@
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
-  #board:has(> .map-viewport > .map-end-actions) > .venue.belongings {
+  #board:has(> .map-viewport > .map-action-panel) > .venue.belongings {
     inset: var(--map-controls-end, 0px) var(--window-margin) var(--window-margin);
     margin: auto;
     width: min(568px, 74vw);

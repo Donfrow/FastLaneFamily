@@ -262,15 +262,17 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.doesNotMatch(await other.locator('main#board').textContent(), /hardship interview|paid \$15\.00/);
 
     await Promise.all([owner, other].map(page => btn(page, 'End Week').click()));
-    await see(host, 'Main Street protest');
-    await see(owner.locator('.hud'), 'Week 2');
+    const opening = owner.getByRole('dialog',{name:'Start Week',exact:true});
+    await see(opening, 'Week 2');
+    assert.equal(await host.getByRole('heading',{name:'Main Street protest',exact:true}).count(),0);
     const privateNews = owner.getByRole('complementary',{name:'CBC News',exact:true});
     const dismissWeekend = btn(owner,'Dismiss weekend');
     if (await dismissWeekend.isVisible()) await dismissWeekend.click();
     await see(privateNews, /Other news took priority. CBC passed on your tip/);
     await see(privateNews, /CBC Profiles QA CBC Reporter/);
-    const newsroom = privateNews.getByRole('img',{name:'CBC newsroom'});
-    await newsroom.evaluate(image=>image.decode());
+    const hardshipArt = privateNews.getByRole('img');
+    assert.match(await hardshipArt.getAttribute('src'),/cbc-hardship-/);
+    await hardshipArt.evaluate(image=>image.decode());
     assert.equal(await host.getByRole('complementary',{name:'CBC News',exact:true}).count(),0);
     assert.equal(await other.getByRole('complementary',{name:'CBC News',exact:true}).count(),0);
     const beforeNewsReload = (await session(owner)).player;
@@ -282,6 +284,8 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.deepEqual(afterNewsReload.cbcNotices,beforeNewsReload.cbcNotices);
     assert.equal(afterNewsReload.cash,beforeNewsReload.cash);
     await btn(privateNews,'Dismiss CBC News').click();
+    await btn(opening,'Start Week').click();
+    await see(host, 'Main Street protest');
     const weekTwoDesk = await venue(owner, studio);
     const investigate = await inspectSubmission(weekTwoDesk, 'cbcRival');
     const choose = weekTwoDesk.locator('select[name="news-target"]');
@@ -318,6 +322,7 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     await btn(host,'Close newspaper').click();
     await Promise.all([owner, other].map(page => btn(page, 'End Week').click()));
     const publicTitle = 'Whistleblower Says QA CBC Rival Sold Town Hall’s Lost and Found';
+    await btn(opening,'Start Week').click();
     await see(host, publicTitle);
     const publicState = await session(host);
     assert.equal(publicState.game.town.news.title, publicTitle);

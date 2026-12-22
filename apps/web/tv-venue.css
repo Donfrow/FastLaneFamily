@@ -1,0 +1,171 @@
+#board > :is(.venue, .delivery-panel, .confirm) {
+  --tv-store-ink: #241c25;
+  --tv-store-paper: #fff0d1;
+  --tv-store-selected: #fff8e6;
+  --tv-store-dark: #25243a;
+  --tv-store-light: #fff3dc;
+  font: 500 var(--tv-venue-text, 24px)/1.25 system-ui, sans-serif;
+}
+
+#board > :is(.venue, .delivery-panel) {
+  width: calc(var(--tv-map-width, 100vw) - 32px);
+  height: calc(var(--tv-map-height, 100dvh) - 36px);
+}
+
+#board > :is(.venue, .delivery-panel, .confirm) > .panel-header {
+  background: var(--tv-store-dark);
+  color: var(--tv-store-light);
+}
+
+#board > :is(.venue, .delivery-panel, .confirm) > .panel-header h2 {
+  color: inherit;
+  font: 750 calc(1.2 * var(--tv-venue-text, 24px))/1.15 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-shadow: none;
+}
+
+#board > :is(.venue, .delivery-panel, .confirm) {
+  :is(.venue-content, .phone-content, .review-content) { font: inherit; }
+
+  :is(button:not(.close, .home-computer, .venue-scenery-dismiss), select, input:not([type=radio], [type=checkbox])) {
+    min-width: 0;
+    max-width: 100%;
+    font: 650 var(--tv-venue-text, 24px)/1.2 system-ui, sans-serif;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-shadow: none;
+  }
+
+  :is(.rail, .catalog, .right-rail, .phone-content, .review-content,
+      .apartment-info, .park-controls, .park-result, .home-inspector)
+    :is(h3, h4, p, label, dt, dd, summary),
+  :is(.bank-ticker-window, .greeting, .purchase, .result, .course-level, .course-finished,
+      .retail-category-label, .casino-floor h3, .casino-window-cash, .press-desk-cash, .retail-window-cash) {
+    font: 550 var(--tv-venue-text, 24px)/1.25 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    text-shadow: none;
+  }
+
+  :is(small, .office-hints, .belongings nav > span) {
+    font: 500 calc(.9 * var(--tv-venue-text, 24px))/1.25 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.phone-content, .review-content, .purchase, .result, .delivery-details, .hiring-details) {
+    background: var(--tv-store-dark);
+    color: var(--tv-store-light);
+  }
+
+  :is(.phone-content, .review-content) { overflow-wrap: anywhere; }
+  > .phone-content { min-height: 0; overflow: auto; align-content: start; }
+}
+
+#board > .confirm,
+#board:has(> .map-viewport > .map-action-panel) > .overlay.confirm {
+  width: min(700px, calc(var(--tv-map-width, 100vw) - 32px));
+  inset: var(--tv-map-center, 50%) auto auto var(--tv-map-center-x, 50%);
+  grid-row: auto;
+  max-height: calc(var(--tv-map-height, 100dvh) - 24px);
+  transform: translate(-50%, -50%);
+  background: var(--tv-store-dark);
+  color: var(--tv-store-light);
+}
+
+#board > .venue.retail-venue[data-venue] .venue-content {
+  grid-template-columns: minmax(0, 23%) minmax(0, 1fr) minmax(0, 26%);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "filters catalog inspector";
+}
+
+#board > .venue.retail-venue[data-venue] .catalog {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  background: var(--tv-store-dark);
+  color: var(--tv-store-light);
+}
+
+#board > .venue.retail-venue[data-venue] .retail-item {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  padding: .3em;
+  background: var(--tv-store-paper);
+  color: var(--tv-store-ink);
+  text-shadow: none;
+}
+
+#board > .venue.retail-venue[data-venue] .retail-item:has([aria-expanded=true], [aria-pressed=true]) {
+  background: var(--tv-store-selected);
+}
+
+#board > .venue.retail-venue[data-venue] :is(.retail-item-title, .retail-buy, .retail-option, .venue-actions button) {
+  min-width: 0;
+  height: auto;
+  font: 650 1em/1.25 system-ui, sans-serif;
+  text-shadow: none;
+}
+
+#board > .venue.retail-venue[data-venue] .retail-item-title {
+  align-items: center;
+  color: inherit;
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#board > .venue.retail-venue[data-venue] .retail-buy {
+  padding: .25em .4em;
+  background: #ffda8b;
+  color: var(--tv-store-ink);
+}
+
+#board > .venue.retail-venue[data-venue] .retail-buy:disabled {
+  background: #d4c8b5;
+  color: #514957;
+}
+
+#board > .venue.retail-venue[data-venue] :is(.retail-filters button, .retail-summary, .retail-category-label,
+  .venue-context, .retail-window-cash, .purchase, .item-details, .result, .retail-inspector-body, .retail-inspector-header h3, .greeting) {
+  font: 550 .92em/1.3 system-ui, sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+
+#board > .venue.retail-venue[data-venue] :is(.purchase, .item-details, .result, .retail-inspector, .venue-context) {
+  background: var(--tv-store-dark);
+  color: var(--tv-store-light);
+}
+
+#board > .venue.retail-venue[data-venue] .right-rail > .portrait { max-height: 34%; }
+#board > .venue.retail-venue[data-venue] .right-rail-details > .item-art { max-height: min(24dvh, 42%); }
+
+#board > .venue:not(.retail-venue) {
+  :is(.rail, .catalog, .right-rail-details, .apartment-info, .home-inspector, .park-controls, .park-result) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog {
+    background: var(--tv-store-dark);
+    color: var(--tv-store-light);
+  }
+
+  :is(.purchase, .item-details, .result, .venue-context, .workplace-context, .club-context,
+      .casino-controls, .apartment-info, .park-controls, .park-result, .home-inspector) {
+    background: var(--tv-store-dark);
+    color: var(--tv-store-light);
+  }
+
+  :is(.treatment-card, .bank-savings-summary) {
+    background: var(--tv-store-paper);
+    color: var(--tv-store-ink);
+  }
+
+  .treatment-card .retail-item-title { color: inherit; }
+  .workplace-role-title { grid-template-columns: minmax(0, 1fr) auto; }
+  .apartment-info { width: min(48%, 420px); max-width: none; }
+  .park-controls { width: min(48%, 380px); }
+  .home-inspector { width: min(45%, 410px); }
+  .apartment-relax-row { grid-template-columns: minmax(0, 1fr); }
+  .apartment-relax-row [data-action=relax-for-week]::before { content: none; }
+}

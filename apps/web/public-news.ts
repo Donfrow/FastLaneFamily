@@ -17,7 +17,7 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
 
   function syncAudio() {
     const enabled = outputEnabled()
-    if (enabled && issue && open && automatic && !audible && (audio.settings.music || audio.settings.sound)) {
+    if (enabled && issue && open && automatic && !audible && audio.settings.sound) {
       try {
         const key = `flf-news-audio:${issue.room}`
         const preferred = localStorage.getItem(`flf-news-output:${issue.room}`)
@@ -31,7 +31,7 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
       }
     }
     const owner = enabled && open && audible && issue ? issue.key : undefined
-    audio.use(owner ? {track:'cbcnews',owner,loop:true} : undefined)
+    audio.use()
     audio.turnNotices(owner ?? '',owner ? ['news'] : [])
   }
 
@@ -61,7 +61,7 @@ export function publicNews(board:HTMLElement, audio:ReturnType<typeof gameAudio>
       roomCode = room
       restoreBulletins(room)
     }
-    const story = game && game.phase !== 'over' ? game.town.news ?? game.eventNews : null
+    const story = game && game.phase !== 'over' && !game.openingUpdatesPending ? game.town.news ?? game.eventNews : null
     const week = game?.newsWeek ?? game?.week
     const key = room && story && week ? JSON.stringify([room,week,story.title]) : undefined
     if (key === issue?.key) return

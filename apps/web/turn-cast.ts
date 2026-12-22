@@ -3,6 +3,7 @@ import {drawCourseLinks} from './career-view.ts'
 import {compactControllerQuery} from './quick-navigation.ts'
 import type {CastAudioFrame} from './turn-cast-audio.ts'
 import {weeklyNoticePage} from './weekly-notice.ts'
+import projectedVenueStyles from './tv-venue.css?inline'
 // The standalone display does not load the player modules that normally import these styles.
 import './bank-ticker.css'
 import './belongings.css'
@@ -21,11 +22,14 @@ export type CastPacket = {type:'cast';frame:CastFrame|null}
 const scrollAreas = `.venue-content,.catalog,.career-catalog,.hiring-catalog,.delivery-catalog,${weeklyNoticePage},.phone-content,.newspaper-page,.purchase,.review-content`
 const roomControls = '.turn-management,.room-kick,[data-action="management"]'
 const pawnSelector = '.pawn[data-pawn]'
+const projectedCatalogs = '.venue .catalog, .delivery-panel .delivery-catalog'
+const catalogRows = '.retail-item, .course-row, .treatment-card, .press-desk-card, .office-job-card, .job-row, .pawn-offer, .workplace-role-card, .bank-quotes > button, .delivery-catalog > button'
 
 function castScrollAreas(board:HTMLElement) {
   // Append new areas so scroll indices still work when a controller has an older build open.
   return new Set([...board.querySelectorAll(scrollAreas),
-    ...board.querySelectorAll('.rail,.right-rail-details,.bank-ticker-window')])
+    ...board.querySelectorAll('.rail,.right-rail-details,.bank-ticker-window'),
+    ...board.querySelectorAll('.apartment-info,.park-controls,.park-result,.home-inspector,.confirm')])
 }
 
 export function captureTurn(board:HTMLElement) {
@@ -55,6 +59,16 @@ export function captureTurn(board:HTMLElement) {
   const fields = board.querySelectorAll('textarea')
   for (const [index,field] of [...copy.querySelectorAll('textarea')].entries()) field.textContent = fields[index].value
   copy.querySelectorAll(roomControls).forEach(control=>control.remove())
+  const copiedCatalogs = copy.querySelectorAll(projectedCatalogs)
+  for (const [index,catalog] of [...board.querySelectorAll<HTMLElement>(projectedCatalogs)].entries()) {
+    if (!catalog.scrollTop) continue
+    const top = catalog.getBoundingClientRect().top + catalog.clientTop
+    const items = [...catalog.querySelectorAll(catalogRows)]
+    const firstVisible = items.findIndex(item=>item.getBoundingClientRect().bottom > top)
+    if (firstVisible !== -1) {
+      copiedCatalogs[index]?.querySelectorAll(catalogRows)[firstVisible]?.setAttribute('data-tv-catalog-anchor','')
+    }
+  }
   const scroll:ScrollPosition[] = []
   const areas = [...castScrollAreas(board)].filter(area=>!area.closest(roomControls))
   areas.forEach((area,index)=>{
@@ -116,6 +130,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
   let rendered:string|undefined
   let renderedMap:string|undefined
   let animation:number|undefined
+  let observedStage:HTMLElement|undefined
   const resize = new ResizeObserver(()=>draw())
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   motion.addEventListener('change',()=>paintPawns())
@@ -142,17 +157,29 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     }
   }
 
+  function observeStage() {
+    if (!screen?.hasAttribute('data-tv-projection')) return
+    const stage = board.querySelector<HTMLElement>(':scope > :is(.host-world,.map-viewport)') ?? board
+    if (stage === observedStage) return
+    if (observedStage) resize.unobserve(observedStage)
+    observedStage = stage
+    resize.observe(stage)
+  }
+
   function draw() {
     if (!screen || !frame) return
     if (screen.hasAttribute('data-tv-projection')) {
-      const width = board.clientWidth
-      const height = (board.querySelector<HTMLElement>('.host-info')?.offsetTop ?? board.clientHeight)
+      observeStage()
+      const width = observedStage?.clientWidth ?? board.clientWidth
+      const height = observedStage?.clientHeight ?? board.clientHeight
       if (width > 0 && height > 0) {
         // Exceed the compact touch breakpoints, then fit the entire desktop view.
         const scale = Math.min(1,width/1440,height/850)
         screen.style.width = Math.ceil(width/scale)+'px'
         screen.style.height = Math.ceil(height/scale)+'px'
         screen.style.transform = `scale(${scale})`
+        screen.contentDocument?.querySelector<HTMLElement>('#board')?.style.setProperty(
+          '--tv-venue-text',Math.min(36,Math.max(22,20/scale))+'px')
       }
     }
     const mirror = screen.contentDocument?.querySelector<HTMLElement>('#board')
@@ -195,17 +222,32 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     if (clocks && small && clocks.parentElement !== mirror) mirror.querySelector('.hud')?.after(clocks)
     else if (clocks && !small && clocks.parentElement === mirror) mirror.querySelector('.map-shell')?.append(clocks)
     if (screen.hasAttribute('data-tv-projection')) {
-      const map = mirror.querySelector('.map-frame')?.getBoundingClientRect()
+      const shell = mirror.querySelector<HTMLElement>('.map-shell')
+      const [mapWidth,mapHeight] = (shell?.style.getPropertyValue('--map-ratio') ?? '').split('/').map(Number)
+      const gutter = mapWidth > 0 && mapHeight > 0
+        ? mirror.clientWidth - (mirror.clientHeight - 50) * mapWidth / mapHeight - 12 : 0
+      mirror.toggleAttribute('data-tv-side-hud',gutter >= 160)
+      mirror.style.setProperty('--tv-side-width',gutter >= 160 ? Math.min(235,Math.floor(gutter))+'px' : '0px')
+      const map = shell?.querySelector('.map-frame')?.getBoundingClientRect()
       if (map?.width && map.height) {
+        const bounds = mirror.getBoundingClientRect()
         mirror.style.setProperty('--tv-map-width',map.width+'px')
         mirror.style.setProperty('--tv-map-height',map.height+'px')
-        mirror.style.setProperty('--tv-map-center',map.top - mirror.getBoundingClientRect().top + map.height/2+'px')
+        mirror.style.setProperty('--tv-map-center',map.top - bounds.top + map.height/2+'px')
+        mirror.style.setProperty('--tv-map-center-x',map.left - bounds.left + map.width/2+'px')
       }
     }
     const areas = [...castScrollAreas(mirror)]
     const positions = new Map((frame.scroll ?? []).map(([index,top,left])=>[index,{top,left}]))
     areas.forEach((area,index)=>{
-      const {top,left} = positions.get(index) ?? {top:0,left:0}
+      let {top,left} = positions.get(index) ?? {top:0,left:0}
+      if (screen?.hasAttribute('data-tv-projection') && area.matches(projectedCatalogs)) {
+        const anchor = area.querySelector('[data-tv-catalog-anchor]')
+        if (anchor) {
+          top = area.scrollTop + anchor.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientTop
+          top = Math.max(0,Math.min(top,area.scrollHeight-area.clientHeight))
+        }
+      }
       if (area.scrollTop !== top || area.scrollLeft !== left) area.scrollTo(left,top)
     })
     paintPawns()
@@ -216,6 +258,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
   function clear() {
     stopAnimation()
     resize.disconnect()
+    observedStage = undefined
     screen?.remove()
     screen = undefined
     frame = null
@@ -225,6 +268,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
 
   return {
     clear,
+    observeStage,
     update(next:CastFrame|null,view:BoardView|null,project = false) {
       if (!next || view?.phase !== 'active' || view.active !== next.seat || view.week !== next.week) {
         if (project && screen?.parentNode === board && view && view.phase !== 'over') {
@@ -258,19 +302,84 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         .filter(link=>new URL(link.href).origin === location.origin)
         .map(link=>link.outerHTML).join('')
       const projectionStyles = project ? `<style>
-        .hud-audio { display: none }
-        #board > :is(.venue[data-venue]:not(.hiring), .newspaper-reader) {
+        .hud-audio, .hud .your-turn { display: none }
+        #board > .hud {
+          font: 600 19px/1.25 system-ui,sans-serif;
+          background: #222441;
+          color: #ffedce;
+        }
+        #board > .hud .who {
+          font-size: 25px;
+          font-weight: 750;
+          overflow-wrap: anywhere;
+        }
+        #board .map-clock > span,
+        #board .map-player { font: 650 18px/1.2 system-ui,sans-serif; }
+        #board:has(> .map-viewport > .map-action-panel) {
+          --tv-footer-height: 66px;
+          --map-clock-height: 36px;
+          grid-template: minmax(0,1fr) var(--tv-footer-height) / minmax(0,1fr);
+        }
+        #board:has(> .map-viewport > .map-action-panel) > .map-viewport { display: contents; }
+        #board .map-viewport:has(> .map-action-panel) > .map-shell {
+          --map-art-width: min(calc(100vw - var(--tv-side-width, 0px) - 12px),
+            calc((100dvh - var(--tv-footer-height) - var(--map-clock-height) - 12px) * (var(--map-ratio))));
+          grid-area: 1 / 1;
+          place-self: center;
+          width: var(--map-art-width);
+        }
+        #board .map-shell:has(> .map-header)::before,
+        #board .map-header, #board .map-action-content, #board > .hud .shortcuts { display: none; }
+        #board:has(> .map-viewport > .map-action-panel) > .hud {
+          grid-area: 2 / 1;
+          margin: 0 138px 6px 6px;
+          padding: 4px 8px;
+          gap: 3px 12px;
+          overflow: hidden;
+        }
+        #board .map-action-panel {
+          grid-area: 2 / 1;
+          place-self: stretch end;
+          width: 126px;
+          margin: 0 6px 6px 0;
+          justify-content: center;
+        }
+        #board .map-end-actions { justify-content: center; margin: 0; }
+        #board[data-tv-side-hud]:has(> .map-viewport > .map-action-panel) {
+          --tv-footer-height: 0px;
+          grid-template: minmax(0,1fr) / var(--tv-side-width) minmax(0,1fr);
+        }
+        #board[data-tv-side-hud] .map-viewport:has(> .map-action-panel) > .map-shell { grid-area: 1 / 2; }
+        #board[data-tv-side-hud]:has(> .map-viewport > .map-action-panel) > .hud {
+          grid-area: 1 / 1;
+          align-self: stretch;
+          align-content: start;
+          margin: 6px 0 68px 6px;
+        }
+        #board[data-tv-side-hud] > .hud :is(.who, .stats) { display: grid; gap: 8px; }
+        #board[data-tv-side-hud] > .hud .who strong { min-width: 0; }
+        #board[data-tv-side-hud] .map-action-panel {
+          grid-area: 1 / 1;
+          place-self: end stretch;
+          width: auto;
+          margin: 0 0 6px 6px;
+        }
+        #board > :is(.venue[data-venue], .venue.hiring, .phone.delivery-panel, .newspaper-reader),
+        #board:has(> .map-viewport > .map-action-panel) > :is(.venue[data-venue], .venue.hiring, .phone.delivery-panel, .newspaper-reader) {
           grid-row: auto;
           top: var(--tv-map-center,50%);
+          left: var(--tv-map-center-x,50%);
           max-width: calc(var(--tv-map-width,100vw) - 24px);
           max-height: min(var(--window-height),calc(var(--tv-map-height,100vh) - 24px));
         }
+        ${projectedVenueStyles}
       </style>` : ''
       screen.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
       rendered = undefined
       screen.addEventListener('load',draw,{once:true})
       board.prepend(screen)
-      resize.observe(project ? board : screen)
+      if (project) observeStage()
+      else resize.observe(screen)
       if (project) draw()
     },
   }

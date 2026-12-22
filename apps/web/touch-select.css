@@ -49,6 +49,15 @@ select[data-touch-select] { display: none !important; }
 .touch-select-options { display: grid; gap: 4px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
 .touch-select-options h3 { font-size: .875rem; margin: 8px 4px 2px; }
 .touch-select-options button { text-align: left; }
+.touch-select-options .touch-destination-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.touch-destination-row .venue-symbol { flex: none; width: 28px; height: 28px; }
 .touch-select-options button[aria-current='true'] {
   border-color: var(--vga-amber);
   color: var(--vga-amber);

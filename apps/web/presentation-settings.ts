@@ -4,10 +4,10 @@ import {settingsGroup,settingsSearchMarkup} from './settings-search.ts'
 
 const storageKey = 'flf-presentation'
 const defaults = {
-  reducedMotion:false, greetingSeconds:7, startOnCity:true, showActionTimes:false, showStatInfo:false, showStateValues:true, confirmTravelDestination:false, debug:false,
+  reducedMotion:false, greetingSeconds:7, showActionTimes:false, showStatInfo:false, showStateValues:true, confirmTravelDestination:false, debug:false,
   showJobRequirements:false, showJobDescriptions:false, showComprehensiveInfo:false,
 }
-type Preferences = typeof defaults
+type Preferences = typeof defaults & {startOnCity?:boolean}
 export type JobDisplayPreferences = Pick<Preferences,'showJobRequirements'|'showJobDescriptions'>
 export type ComprehensiveInfoPreference = Pick<Preferences,'showComprehensiveInfo'>
 export type DeliveryDisplayPreferences = Pick<Preferences,'showStatInfo'|'showComprehensiveInfo'>
@@ -32,7 +32,7 @@ function greetingSeconds(value:number) {
 function readPreferences():Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Partial<Preferences>|null
-    const settings = {...defaults}
+    const settings:Preferences = {...defaults}
     for (const name of Object.keys(controls) as Toggle[]) {
       if (typeof saved?.[name] === 'boolean') settings[name] = saved[name]
     }
@@ -46,6 +46,8 @@ function readPreferences():Preferences {
 export function devicePresentation() {
   let preferences = readPreferences()
   const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const portraitPhone = matchMedia('(max-width: 720px) and (orientation: portrait)')
+  const opensOnCity = () => preferences.startOnCity ?? !portraitPhone.matches
 
   function change(input:HTMLInputElement) {
     const name = input.dataset.setting === 'action-times' ? 'showActionTimes' : input.dataset.setting
@@ -58,7 +60,7 @@ export function devicePresentation() {
 
   function settingsMarkup(audio:string, food:string, diagnostics:string, matchStudyPercent?:number) {
     const toggle = (name:Toggle) =>
-      `<label><input type="checkbox" data-setting="${name}"${preferences[name] ? ' checked' : ''}> ${controls[name]}</label>`
+      `<label><input type="checkbox" data-setting="${name}"${(name === 'startOnCity' ? opensOnCity() : preferences[name]) ? ' checked' : ''}> ${controls[name]}</label>`
     const greeting = `<label>Greeting duration (seconds) <input type="number" min="0" max="60" step="1" value="${preferences.greetingSeconds}" data-setting="greeting"></label>`
     const study = matchStudyPercent === undefined ? '' : `<label>Education study time
       <select name="match-study-percent" aria-describedby="match-study-help">${studyPercents.map(percent=>
@@ -88,7 +90,7 @@ export function devicePresentation() {
     get preferences() { return preferences },
     get reducedMotion() { return preferences.reducedMotion || systemMotion.matches },
     startMap(location:string|undefined) {
-      return !preferences.startOnCity && location ? locationById.get(location)?.district ?? 'city' : 'city'
+      return !opensOnCity() && location ? locationById.get(location)?.district ?? 'city' : 'city'
     },
     settingsMarkup, change, watch,
   }

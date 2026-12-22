@@ -7,6 +7,7 @@ import {action} from './ui-controls.ts'
 import {escape} from './ui-assets.ts'
 import {portraitImage} from './portrait-view.ts'
 import {formatHealth} from './score-view.ts'
+import {weeklyTime} from './week-time.ts'
 import './quick-navigation.css'
 import './destination-finder.css'
 
@@ -14,6 +15,7 @@ const finderSelector = '.map-destination-finder'
 const finderChoices = 'select[data-map-icon="destination-list"]'
 const finderGo = 'button[data-map-icon="destination-go"]'
 export const compactControllerQuery = '(max-width: 720px), (max-height: 520px), (pointer: coarse) and (max-width: 1366px)'
+export const mapShortcutPlacement = matchMedia('(max-width: 720px), (max-height: 520px)')
 
 export function dockMapClocks(controls:{clocks:string}|undefined,compact:boolean) {
   if (!controls || !compact) return ''
@@ -32,7 +34,8 @@ export function quickTarget(button:HTMLButtonElement,player:Player|null|undefine
 }
 
 function mapShortcut(command:string,key:string,label:string,attributes = '') {
-  return action(command,`<span class="map-${key}-icon" aria-hidden="true"></span>`,
+  const visibleLabel = key === 'city' ? 'City Map' : label
+  return action(command,`<span class="map-${key}-icon" aria-hidden="true"></span><span class="map-shortcut-label">${visibleLabel}</span>`,
     `class="map-shortcut" data-map-icon="${key}" aria-label="${label}" ${attributes}`)
 }
 
@@ -55,6 +58,8 @@ function destinationFinder(player:Player,town:BoardView['town'],disabled:boolean
       <option value="" selected>Choose a destination</option>${groups}
     </select>
     ${action('find-destination','Go','data-map-icon="destination-go" aria-label="Go to destination" disabled')}
+    <span data-selected-destination hidden></span>
+    <button type="button" data-finder-district hidden></button>
   </div>`
 }
 
@@ -63,13 +68,14 @@ function elapsedMapTime(remaining:number) {
 }
 
 function mapTimeLabel(remaining:number) {
-  return `${duration(elapsedMapTime(remaining))} used this week, ${duration(remaining)} remaining`
+  return `${weeklyTime(elapsedMapTime(remaining))} used this week, ${duration(remaining)} remaining`
 }
 
 export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
   const trip = player?.trip
   if (!player || !trip) return
   const timeBar = board.querySelector<HTMLProgressElement>('.map-clock-time progress')
+  const timeText = board.querySelector<HTMLElement>('[data-map-time]')
   if (!timeBar) return
   return (now:number) => {
     const progress = tripProgress(trip,now)
@@ -79,12 +85,13 @@ export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
     if (timeBar.value === elapsed) return
     timeBar.value = elapsed
     timeBar.setAttribute('aria-valuetext',mapTimeLabel(remaining))
+    if (timeText) timeText.textContent = weeklyTime(elapsed)
   }
 }
 
 export function mapControls(player:Player,town:BoardView['town'],now:number,options:{
   map:string; week:number; cash:number; showHealth:boolean;
-  travelDisabled:boolean; phoneDisabled:boolean; cityDisabled:boolean; endDisabled:boolean; settleOnVenueExit:boolean; notices?:string
+  travelDisabled:boolean; phoneDisabled:boolean; cityDisabled:boolean; endDisabled:boolean; settleOnVenueExit:boolean; notices?:string; camera?:string
 }) {
   const food = nearestFastFood(player,town,now,player.fastFoodClosures)
   const buttons = [
@@ -100,8 +107,9 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
     return mapShortcut('quick-destination',key,name,`data-quick="${key}" ${key === 'food' || !destination ? '' : `data-go="${destination}"`}
       title="${escape(why)}"${unavailable ? ' disabled' : ''}`)
   }).join('')
+  const phone = mapShortcut('phone','phone','Phone',`title="Open phone" aria-haspopup="dialog"${options.phoneDisabled ? ' disabled' : ''}`)
   const shortcuts = `<div class="map-shortcuts" role="group" aria-label="Map shortcuts">${buttons}
-    ${mapShortcut('phone','phone','Phone',`title="Open phone" aria-haspopup="dialog"${options.phoneDisabled ? ' disabled' : ''}`)}
+    ${phone}
     ${mapShortcut('city-map','city','Show City Map',`title="Show City Map" data-camera="city" aria-pressed="${options.map === 'city'}"${options.cityDisabled ? ' disabled' : ''}`)}
     </div>`
   const endWeek = action('end','End Week',options.endDisabled ? 'disabled' : 'class="primary"')
@@ -110,12 +118,19 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
   const name = escape(player.name)
   const clocks = `<div class="map-clocks private">
     <div class="map-player">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span class="map-player-name" title="${name}">${name}</span></div>
-    <div class="map-clock map-clock-time"><span>Time</span>
+    <div class="map-clock map-clock-time"><span><span class="map-time-label">Time </span><b data-map-time>${weeklyTime(elapsedMapTime(player.minutes))}</b></span>
       <progress aria-label="Time used this week" aria-valuetext="${mapTimeLabel(player.minutes)}" max="${START_MINUTES}" value="${elapsedMapTime(player.minutes)}"></progress></div>
     ${options.showHealth ? `<div class="map-clock map-clock-health"><span>Health</span>
       <progress aria-label="Health" aria-valuetext="${escape(formatHealth(player.health))}" max="100" value="${player.health}"></progress></div>` : ''}
     </div>`
-  return {shortcuts,endWeek,status,clocks,notices:options.notices,finder:destinationFinder(player,town,options.travelDisabled)}
+  return {shortcuts,phone,endWeek,status,clocks,shortcutsOnMap:mapShortcutPlacement.matches,
+    notices:options.notices,camera:options.camera,finder:destinationFinder(player,town,options.travelDisabled)}
+}
+
+export function focusMapShortcut(board:HTMLElement,key:string) {
+  const candidates = board.querySelectorAll<HTMLElement>(`[data-map-icon="${CSS.escape(key)}"]:not(:disabled)`)
+  const visible = [...candidates].find(control=>control.getClientRects().length)
+  visible?.focus({preventScroll:true})
 }
 
 export function preserveMapShortcutFocus(board:HTMLElement) {
@@ -124,21 +139,41 @@ export function preserveMapShortcutFocus(board:HTMLElement) {
   const previous = board.querySelector<HTMLElement>(finderSelector)
   const seat = previous?.dataset.finderSeat
   const value = previous?.querySelector<HTMLSelectElement>(finderChoices)?.value ?? ''
+  const panelScroll = previous?.closest('.map-action-content')?.scrollTop ?? 0
   return () => {
     const finder = board.querySelector<HTMLElement>(finderSelector)
+    const panel = finder?.closest('.map-action-content')
+    if (panel && seat === finder?.dataset.finderSeat) panel.scrollTop = panelScroll
     const choices = finder?.querySelector<HTMLSelectElement>(finderChoices)
     const go = finder?.querySelector<HTMLButtonElement>(finderGo)
-    if (choices && go) {
+    const selected = finder?.querySelector<HTMLElement>('[data-selected-destination]')
+    const showDistrict = finder?.querySelector<HTMLButtonElement>('[data-finder-district]')
+    if (choices && go && selected && showDistrict) {
       if (seat === finder?.dataset.finderSeat && locationById.has(value)) choices.value = value
       const update = () => {
         const destination = choices.value
         if (destination) go.dataset.go = destination
         else delete go.dataset.go
         go.disabled = choices.disabled || !destination
+        selected.textContent = destination ? choices.selectedOptions[0].label : ''
+        selected.hidden = !destination
+        const district = locationById.get(destination)?.district
+        const districtName = districts.find(item=>item.id === district)?.name
+        showDistrict.hidden = !district || choices.disabled || board.querySelector<HTMLElement>('.map-frame')?.dataset.map === district
+        if (district && districtName) {
+          showDistrict.dataset.camera = district
+          showDistrict.textContent = 'View ' + districtName
+        } else {
+          delete showDistrict.dataset.camera
+          showDistrict.textContent = ''
+        }
+        for (const target of board.querySelectorAll<HTMLElement>('.destination[data-go]')) {
+          target.toggleAttribute('data-selected',Boolean(destination) && target.dataset.go === destination)
+        }
       }
       choices.onchange = update
       update()
     }
-    if (key) board.querySelector<HTMLElement>(`[data-map-icon="${CSS.escape(key)}"]:not(:disabled)`)?.focus({preventScroll:true})
+    if (key) focusMapShortcut(board,key)
   }
 }

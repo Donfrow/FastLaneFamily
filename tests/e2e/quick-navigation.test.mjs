@@ -23,6 +23,17 @@ const board = page => page.locator('main#board');
 const marker = page => town(page).locator('button[data-workplace][data-go]');
 const review = page => page.getByRole('dialog', { name: 'Travel review', exact: true });
 const venue = (page, name) => page.getByRole('region', { name: name + ' venue', exact: true });
+const mapSelect = page => page.locator('.camera select[aria-label="Map view"]');
+
+async function chooseMap(page, label) {
+  const picker = btn(page, 'Map view');
+  if (await picker.isVisible()) {
+    await picker.tap();
+    await btn(page.getByRole('dialog', { name: 'Map view', exact: true }), label).tap();
+  } else {
+    await mapSelect(page).selectOption({ label });
+  }
+}
 
 async function boardActions(page) {
   const frame = town(page).locator('.map-frame');
@@ -30,13 +41,15 @@ async function boardActions(page) {
     const map = node.getBoundingClientRect();
     const viewport = node.closest('.map-viewport');
     const shell = node.closest('.map-shell');
-    const group = shell?.querySelector('.map-shortcuts');
-    const end = [...viewport.querySelectorAll('button')].find(button=>button.textContent.trim()==='End Week');
-    const menus = node.ownerDocument.querySelector('.map-destination-finder');
+    const panel = viewport.querySelector('.map-action-panel');
+    const group = viewport.querySelector('.map-shortcuts');
+    const end = panel?.querySelector('button[data-action="end"]');
+    const menus = panel?.querySelector('.map-destination-finder');
     if (!group || !end || !menus) return {targeting:false};
-    const groupBox = group.getBoundingClientRect();
+    const panelBox = panel.getBoundingClientRect();
     const ending = end.getBoundingClientRect();
     const shellBox = shell.getBoundingClientRect();
+    const groupBox = group.getBoundingClientRect();
     const viewportBox = viewport.getBoundingClientRect();
     const buttons = [...group.querySelectorAll('button')];
     const range = (child,container) => child.width>0 && child.height>0 && child.x>=container.x-1 && child.y>=container.y-1 &&
@@ -45,16 +58,34 @@ async function boardActions(page) {
       const box = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
     };
+    const beside = panelBox.left >= shellBox.right-1;
+    const below = panelBox.top >= shellBox.bottom-1;
+    const compact = matchMedia('(max-width: 720px), (max-height: 520px)').matches;
+    const header = shell.querySelector('.map-header');
+    const expectedWidth = Math.min(34,Math.max(19,shell.clientWidth*.065));
+    const expectedHeight = Math.min(34,Math.max(21,shell.clientWidth*.065));
+    const shortcutsOnMap = header.contains(group) && groupBox.bottom <= map.top+1 &&
+      Math.abs(groupBox.right-map.right+4) <= 2 &&
+      getComputedStyle(shell,'::before').backgroundImage !== 'none' &&
+      buttons.every(button=>{
+        const box = button.getBoundingClientRect();
+        return range(box,header.getBoundingClientRect()) && Math.abs(box.width-expectedWidth) <= 1 &&
+          Math.abs(box.height-expectedHeight) <= 1;
+      });
     return {targeting:true,order:buttons.map(button=>button.dataset.mapIcon),
-      fitted:[groupBox,...buttons.map(button=>button.getBoundingClientRect())].every(box=>range(box,shellBox)) && range(shellBox,viewportBox) && range(ending,viewportBox),
-      toolbarPlacement:groupBox.bottom<=map.top+1 && range(map,shellBox),
-      endLower:ending.y>groupBox.bottom && !group.contains(end),finderOutside:!shell.contains(menus),
-      clickable:[...buttons,end].filter(button=>!button.disabled).every(clickable)};
+      fitted:range(shellBox,viewportBox) && range(panelBox,viewportBox) && range(ending,panelBox),
+      panelPlacement:(matchMedia('(min-width: 880px), (min-width: 480px) and (orientation: landscape)').matches ? beside : below) && range(map,shellBox),
+      toolbarPlacement:compact ? shortcutsOnMap : panel.contains(group),
+      endSeparate:!group.contains(end),finderSeparate:!shell.contains(menus),
+      endReachable:clickable(end)};
   });
   const size = page.viewportSize();
   const view = await frame.getAttribute('data-map');
-  assert.deepEqual(result,{targeting:true,order:layoutOrder,fitted:true,toolbarPlacement:true,endLower:true,finderOutside:true,clickable:true},
+  assert.deepEqual(result,{targeting:true,order:layoutOrder,fitted:true,panelPlacement:true,toolbarPlacement:true,endSeparate:true,finderSeparate:true,endReachable:true},
     `${view} map at ${size.width}×${size.height}`);
+  const shortcut = toolbar(page).locator('button:not(:disabled)').first();
+  await shortcut.scrollIntoViewIfNeeded();
+  await exposedPoint(shortcut);
 }
 
 async function assertActionsPrivate(page) {
@@ -186,7 +217,7 @@ test('Frozen V1 map shortcuts connect the same destinations and conceal workplac
     ['go-to-work','go-to-fast-food','go-home','go-to-university','open-phone','map-city']);
 });
 
-test('Private shortcuts stay inside the VGA map at desktop, phone, and short landscape sizes', {timeout:75_000},async () => {
+test('Phones use the original small shortcuts at the upper-right of the VGA map', {timeout:75_000},async () => {
   const browser = await openBrowser({confirmTravelDestination:false});
   try {
     const page = await browser.newPage({...opts,hasTouch:true});
@@ -197,12 +228,12 @@ test('Private shortcuts stay inside the VGA map at desktop, phone, and short lan
     await btn(page,'Start game').click();
     await assertActionsPrivate(page);
     await btn(page,'Ready').click();
-    const map = page.getByRole('combobox',{name:'Map view',exact:true});
+    const map = mapSelect(page);
     const views = await map.locator('option').allTextContents();
     for (const viewport of [opts.viewport,{width:390,height:844},{width:320,height:700},{width:844,height:390},{width:640,height:320}]) {
       await page.setViewportSize(viewport);
       for (const view of views) {
-        await map.selectOption({label:view});
+        await chooseMap(page,view);
         await boardActions(page);
       }
       await btn(toolbar(page),'Show City Map').tap();
@@ -211,7 +242,7 @@ test('Private shortcuts stay inside the VGA map at desktop, phone, and short lan
     }
     for (const viewport of [{width:844,height:390},{width:640,height:320}]) {
       await page.setViewportSize(viewport);
-      await map.selectOption({label:'Campus & Civic'});
+      await chooseMap(page,'Campus & Civic');
       const point = await exposedPoint(btn(town(page),university));
       await page.touchscreen.tap(point.x,point.y);
       const campus = venue(page,university);
@@ -228,7 +259,7 @@ test('Private shortcuts stay inside the VGA map at desktop, phone, and short lan
   }
 });
 
-test('The on-map Phone opens over Dollarish and suspends map input without clearing the inspected item', {timeout:60_000},async () => {
+test('Phone opens over Dollarish and suspends map input without clearing the inspected item', {timeout:60_000},async () => {
   const browser = await openBrowser({confirmTravelDestination:false});
   try {
     const page = await browser.newPage({...opts,hasTouch:true});
@@ -236,7 +267,7 @@ test('The on-map Phone opens over Dollarish and suspends map input without clear
     await btn(page,'Play on one screen').click();
     await btn(page,'Start game').click();
     await btn(page,'Ready').click();
-    await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'West End'});
+    await chooseMap(page,'West End');
     await btn(town(page),'Dollarish').click();
     const shop = venue(page,'Dollarish');
     await shop.waitFor();
@@ -244,7 +275,7 @@ test('The on-map Phone opens over Dollarish and suspends map input without clear
     if (await closeGreeting.isVisible()) await closeGreeting.click();
     const item = shop.locator('[data-item="dollar-beans"]');
     await item.click();
-    const phone = btn(toolbar(page),'Phone');
+    const phone = btn(page,'Phone');
     const dialog = page.getByRole('dialog',{name:'Phone',exact:true});
     for (const viewport of [opts.viewport,{width:390,height:844}]) {
       await page.setViewportSize(viewport);
@@ -314,8 +345,9 @@ test('Local touch map icons travel directly while building clicks can still revi
     await btn(page, 'Ready').tap();
     await workplace(page, 'poutine');
     const standard = { mode: 'Rideshare', price: 1300, minutes: 150, pointer: 'tap' };
-    const map = page.getByRole('combobox', { name: 'Map view' });
-    await map.selectOption({ label: 'Main Street' });
+    const map = mapSelect(page);
+    assert.equal(await map.inputValue(), 'west', 'portrait starts in the home district');
+    await chooseMap(page,'Main Street');
     const initial = await stats(page);
     const city = btn(toolbar(page), 'Show City Map');
     assert.equal(await city.getAttribute('aria-pressed'), 'false');
@@ -325,7 +357,7 @@ test('Local touch map icons travel directly while building clicks can still revi
     assert.deepEqual(await stats(page), initial);
     assert.equal(await toolbar(page).getByRole('button').count(), 6);
     assert.equal(await btn(board(page), 'Phone').count(), 1);
-    await map.selectOption({ label: 'Main Street' });
+    await chooseMap(page,'Main Street');
     await route(page, diner, diner, { ...standard, rotate: { width: 844, height: 390 }, cancel: true });
     const atWork = await route(page, work, diner, standard);
     await close(atWork, 'tap');
@@ -334,7 +366,7 @@ test('Local touch map icons travel directly while building clicks can still revi
     await close(atHome, 'tap');
     const onCampus = await route(page, /^Go to university$/i, university, { mode: 'Rideshare', price: 1800, minutes: 210, pointer: 'tap' });
     await close(onCampus, 'tap');
-    await map.selectOption({ label: 'City Map' });
+    await chooseMap(page,'City Map');
     const retail = await route(page, 'Wallymart', 'Wallymart', { minutes: 450, pointer: 'tap' });
     await close(retail, 'tap');
     const nearest = await route(page, 'Fast Food', tom, { mode: 'Rideshare', price: 800, minutes: 60, pointer: 'tap' });

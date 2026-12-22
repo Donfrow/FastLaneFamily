@@ -167,8 +167,14 @@
   .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > :last-child { grid-area: 2 / 1; }
   .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > img { height: clamp(64px, 18dvh, 96px); aspect-ratio: auto; }
   .weekly-notice-page .lottery-portrait { width: min(40%, 120px); }
-  .cbc-news-card .turn-notice-story > img { display: none; }
-  .cbc-news-card .turn-notice-story > :last-child { grid-area: 1 / 1; }
+  .cbc-news-card:not(.cbc-hardship-card) .turn-notice-story > img { display: none; }
+  .cbc-news-card:not(.cbc-hardship-card) .turn-notice-story > :last-child { grid-area: 1 / 1; }
+  .cbc-hardship-card .turn-notice-story > img {
+    width: min(100%, 180px);
+    height: auto;
+    aspect-ratio: 3/2;
+    justify-self: center;
+  }
 }
 
 @container weekend-notice (max-width: 400px) {

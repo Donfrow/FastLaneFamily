@@ -36,6 +36,9 @@ test('a paid buffet accepts exact cash and zero hours and leaves the venue activ
   assert.equal(game.send({type:'casinoBuffet'}).amount,2000);
   assert.deepEqual([game.player.cash,game.player.minutes,game.player.ledger.meals.length,game.player.location],[0,0,1,'casino']);
   assert.equal(game.seat.phase,'playing');
+  assert.equal(game.player.services.casino.buffet.price,0);
+  assert.match(game.send({type:'casinoBuffet'},{ok:false}).message,/one serving with no time left/);
+  assert.equal(game.player.ledger.meals.length,1);
 });
 
 test('an unaffordable zero-time buffet is rejected before any purchase or meal is recorded',()=>{

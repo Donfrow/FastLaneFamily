@@ -14,7 +14,7 @@
   pointer-events: none;
   background: var(--vga-ink);
 }
-[data-tv-projection] { transform-origin: top left; background: transparent; }
+[data-tv-projection] { transform-origin: top left; }
 #board:has(> .host-info) > [data-turn-cast],
 #board:has(.host-overlays > .host-info) > [data-turn-cast] { grid-area: 1 / 1; }
 .cast-watching > [data-turn-cast] { height: calc(100% - 50px); }
@@ -200,7 +200,7 @@
   display: grid;
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
-#board:has(.host-info) > :is(.host-world, .map-viewport) { position: relative; grid-row: 1; }
+#board:has(.host-info) > :is(.host-world, .map-viewport) { position: relative; grid-row: 1; z-index: 0; }
 .host-overlays:has(> .host-info) { display: contents; }
 .host-info {
   grid-row: 2;
@@ -346,4 +346,138 @@ button.tv-controls-icon {
   :is([data-tv-display], .cast-host) .host-info { height: auto; min-height: 50px; }
   :is([data-tv-display], .cast-host) .tv-footer-actions button,
   :is(.tv-room-panel, .tv-end-dialog) button { min-height: 44px; }
+}
+
+/* Keep the room status legible even when the cast is between frames. */
+:is([data-tv-display], .cast-host) .host-info {
+  height: auto;
+  min-height: 48px;
+  padding: 6px;
+  font: 600 clamp(13px, 1.35vw, 18px)/1.3 system-ui, sans-serif;
+}
+
+:is([data-tv-display], .cast-host) .host-info .room-banner {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0 4px;
+}
+
+:is([data-tv-display], .cast-host) .host-info .room-banner p {
+  max-width: none;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.tv-active-turn { color: var(--vga-amber); }
+.tv-active-turn strong { margin-inline-start: .4em; }
+.tv-active-location { font-size: .9em; }
+[data-tv-display] .tv-week { font-weight: 750; }
+[data-tv-display] .tv-week > span { font-size: .8em; font-weight: 550; }
+
+[data-tv-display] #host-info-details {
+  flex: 0 1 45%;
+  overflow: hidden;
+}
+
+[data-tv-display] .room-roster > ul { scrollbar-width: thin; }
+[data-tv-display] .tv-seat-name strong {
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  [data-tv-display] .host-info { flex-wrap: wrap; }
+  [data-tv-display] #host-info-details {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+
+@media (min-width: 760px) and (min-height: 400px) and (orientation: landscape) {
+  #board:is([data-tv-display], .cast-host):has(.host-info) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(175px, 19vw, 320px);
+  }
+
+  #board:is([data-tv-display], .cast-host):has(.host-info) > :is(.host-world, .map-viewport) {
+    grid-area: 1 / 1;
+  }
+
+  :is([data-tv-display], .cast-host) .host-info {
+    grid-area: 1 / 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    min-height: 0;
+    max-height: none;
+    margin: 6px 6px 6px 0;
+    padding: clamp(10px, 1.2vw, 20px);
+  }
+
+  :is([data-tv-display], .cast-host) .host-info .room-banner {
+    display: grid;
+    flex: 0 0 auto;
+    gap: 8px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--vga-frame);
+  }
+
+  :is([data-tv-display], .cast-host) .host-info .room-banner h1 {
+    font-size: .85em;
+    color: var(--vga-text);
+  }
+
+  :is([data-tv-display], .cast-host) .host-info :is(.tv-week,.tv-active-turn) {
+    font-size: clamp(23px, 1.8vw, 34px);
+    line-height: 1.1;
+  }
+
+  [data-tv-display] .tv-active-turn span {
+    display: block;
+    margin-block-end: 5px;
+    color: var(--vga-text);
+    font-size: .55em;
+  }
+
+  [data-tv-display] .tv-active-turn strong { margin: 0; }
+  [data-tv-display] .tv-week > span { display: block; margin-top: 5px; font-size: .53em; }
+  [data-tv-display] .tv-week > span::first-letter { font-size: 0; }
+
+  [data-tv-display] #host-info-details {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  [data-tv-display] .host-info .room-roster {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  [data-tv-display] .host-info .room-roster > ul {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  [data-tv-display] .host-info .room-roster > ul > li {
+    flex: 0 0 auto;
+    padding: 7px 0;
+    border: 0;
+    border-bottom: 1px solid var(--vga-edge);
+  }
+
+  [data-tv-display] .tv-seat { grid-template-columns: minmax(0,1fr); white-space: normal; }
+  [data-tv-display] .tv-seat-name { grid-column: 1; }
+  [data-tv-display] .public-seat-number { flex: none; }
+  [data-tv-display] .host-info .room-news { max-width: none; flex: none; }
+
+  :is([data-tv-display], .cast-host) .tv-footer-actions { margin-block-start: auto; }
+
+  :is([data-tv-display], .cast-host) .host-info .tv-room-panel {
+    inset: auto calc(100% + 8px) 0 auto;
+    width: min(500px, 52vw);
+  }
 }

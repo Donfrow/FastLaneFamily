@@ -1,0 +1,110 @@
+@media (max-width: 720px), (max-height: 520px) {
+  #board:not([inert]) > .venue:is([data-venue=uni], [data-venue=bank], [data-venue=hospital],
+    [data-venue=news], [data-venue=bare], [data-venue=casino], [data-venue=employment],
+    [data-workplace-venue], .apartment):not(.retail-venue, .belongings) {
+    --mobile-venue-text: 15px;
+    font: 500 var(--mobile-venue-text)/1.35 system-ui, sans-serif;
+
+    > .panel-header h2 {
+      font: 750 clamp(17px, 4.6cqw, 23px)/1.15 system-ui, sans-serif;
+      letter-spacing: normal;
+      text-shadow: none;
+    }
+
+    .venue-content,
+    :is(.apartment-info, .park-controls, .home-inspector, .casino-controls, .casino-terms,
+      .press-desk-inspector-body, .office-record, .office-search, .office-education) {
+      font-size: var(--mobile-venue-text);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    :is(.rail, .catalog, .right-rail-details, .home-inspector-content) {
+      min-width: 0;
+      min-height: 0;
+    }
+
+    :is(.rail, .catalog, .right-rail-details, .park-result) :is(button, input, select, .touch-select-trigger),
+    :is(.apartment-info, .park-controls, .home-inspector-content) :is(button, input, select) {
+      max-width: 100%;
+      min-width: 0;
+      font: 650 var(--mobile-venue-text)/1.22 system-ui, sans-serif;
+    }
+
+    :is(.rail, .catalog, .right-rail-details, .park-result, .apartment-info, .park-controls, .home-inspector-content)
+      button:not(.close, .touch-select-trigger, [data-action=relax-for-week]) {
+      min-height: 32px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    :is(.rail, .catalog, .right-rail-details, .home-inspector-content) :is(.touch-select-trigger, select) {
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :is(.rail, .catalog, .right-rail-details) .close {
+      font-size: 18px;
+    }
+
+    .apartment-relax-row [data-action=relax-for-week] { font-size: 0; }
+
+    :is(.press-desk-inspector h3, .office-inspector h3, .office-job-row > h3, .office-record h3, .office-education h3,
+      .course-stage h4, .casino-controls h3) {
+      font-size: var(--mobile-venue-text);
+      overflow-wrap: anywhere;
+    }
+
+    :is(.casino-window-cash, .press-desk-cash, .bank-ticker-track, .retail-category-label, .office-hints,
+      .office-job-summary, .office-search small, .casino-floor h3, .press-desk-card label) {
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    :is(.greeting, .item-details, .purchase, .result) {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  #board:not([inert]) > .venue.apartment {
+    :is(.apartment-info, .park-controls) {
+      width: max-content;
+      max-width: min(78%, 275px);
+      background: var(--finish-scenery-panel, #293d32);
+      color: #fff5de;
+    }
+    .home-inspector { width: min(64%, 250px); }
+  }
+}
+
+@media (orientation: landscape) and (560px <= width) and (height <= 520px) {
+  #board:not([inert]) > .venue:is([data-venue=uni], [data-venue=bank], [data-venue=hospital],
+    [data-venue=news], [data-venue=bare], [data-venue=casino], [data-venue=employment], [data-workplace-venue]) {
+    > .panel-header { padding-block: 3px; }
+    > .panel-header .close { width: 36px; height: 36px; min-height: 36px; font-size: 22px; }
+    .venue-content {
+      grid-template: minmax(0, 1fr) / minmax(0, 23%) minmax(0, 1fr) minmax(0, 23%);
+    }
+    .rail { grid-area: 1 / 1; max-height: none; }
+    .catalog { grid-area: 1 / 2; }
+    .right-rail { grid-area: 1 / 3; }
+    :is(.office-tabs, .office-filters, .casino-floor, .rail nav) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  @container (max-width: 534px) {
+    #board:not([inert]) > .venue:is([data-venue=uni], [data-venue=bank], [data-venue=hospital],
+      [data-venue=news], [data-venue=bare], [data-venue=casino], [data-venue=employment], [data-workplace-venue]) {
+      .rail { max-height: clamp(55px, 28dvh, 150px); overflow: auto; }
+      .course-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .treatment-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+      .press-desk-card { grid-template-columns: minmax(0, 1fr); }
+      .press-desk-card .press-desk-submit { max-width: 100%; }
+      .office-job-row { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+      .casino-floor button { min-width: 0; }
+    }
+  }
+}

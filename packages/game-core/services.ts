@@ -1,7 +1,7 @@
 import films from './film-data.json' with {type:'json'}
 import {money} from './currency.ts'
 
-export type CasinoLedger = {staked:number; net:number; plays:number; compUsed?:boolean}
+export type CasinoLedger = {staked:number; net:number; plays:number; compUsed?:boolean; buffetPaid?:boolean; zeroTimeBuffet?:boolean}
 type ServicePlayer = {id:number; location:string; cash:number; minutes:number; health:number; happiness:number; lastingDamage?:number;
   ledger:{casino?:CasinoLedger}}
 export type ServiceAction =
@@ -43,7 +43,10 @@ function compAvailable(casino:CasinoLedger|undefined,target:number) {
 
 export function leaveCasino(player:ServicePlayer,priceFor = (base:number)=>base,balanced = false) {
   const casino = player.ledger.casino
-  if (player.location === 'casino' && casino && compAvailable(casino,priceFor(balanced ? balancedCompTarget : compTarget))) casino.compUsed = true
+  if (player.location !== 'casino' || !casino) return
+  if (compAvailable(casino,priceFor(balanced ? balancedCompTarget : compTarget))) casino.compUsed = true
+  delete casino.buffetPaid
+  delete casino.zeroTimeBuffet
 }
 
 export function servicesProjection(player:ServicePlayer,seed:number,week:number,priceFor = (base:number)=>base,balanced = false) {
@@ -51,7 +54,8 @@ export function servicesProjection(player:ServicePlayer,seed:number,week:number,
   const doctorMinutes = (2+Math.floor(serviceRoll(seed,week,id,1)*7))*30
   const casino = player.ledger.casino
   const goal = priceFor(balanced ? balancedCompTarget : compTarget)
-  const buffetPrice = compAvailable(casino,goal) ? 0 : balanced ? priceFor(3800) : 2000
+  const buffetPaid = Boolean(casino?.buffetPaid)
+  const buffetPrice = buffetPaid || compAvailable(casino,goal) ? 0 : balanced ? priceFor(3800) : 2000
   const doctorPrice = balanced ? 5500 : 4000
   const dieticianPrice = balanced ? 2500 : 2000
   const minimumWager = balanced ? 100 : 1
@@ -66,9 +70,10 @@ export function servicesProjection(player:ServicePlayer,seed:number,week:number,
     } : null,
     casino:location === 'casino' ? {
       staked:casino?.staked ?? 0, net:casino?.net ?? 0, compUsed:casino?.compUsed ?? false,
-      compTarget:goal,wagerMinutes,minimumWager,wagerBlocked:player.minutes < wagerMinutes ? 'You need 2h for a wager.' : block(player,minimumWager),
+      compTarget:goal,buffetPaid,wagerMinutes,minimumWager,wagerBlocked:player.minutes < wagerMinutes ? 'You need 2h for a wager.' : block(player,minimumWager),
       buffet:{price:buffetPrice,minutes:Math.min(buffetMinutes,player.minutes),
-        blocked:player.cash < buffetPrice ? `Needs ${money(buffetPrice)}.` : undefined},
+        blocked:player.cash < buffetPrice ? `Needs ${money(buffetPrice)}.`
+          : !player.minutes && casino?.zeroTimeBuffet ? 'You already had one serving with no time left.' : undefined},
     } : null,
   }
 }
@@ -119,9 +124,12 @@ export function serviceResult(player:ServicePlayer, action:ServiceAction, seed:n
   if (action.type === 'casinoBuffet') {
     const {price,minutes,blocked} = view.casino.buffet
     if (blocked) return {ok:false,message:blocked}
-    if (balanced && !price && player.ledger.casino) player.ledger.casino.compUsed = true
-    const message = price ? `Paid ${money(price)} for the buffet. It counts as your weekly meal.`
+    const casino = player.ledger.casino ??= {staked:0,net:0,plays:0}
+    const message = price ? `Paid ${money(price)} for buffet access for the rest of this visit. It counts as your weekly meal.`
+      : casino.buffetPaid ? 'Your buffet pass covers this serving. It counts as your weekly meal.'
       : 'The casino covered your buffet. It counts as your weekly meal.'
+    if (price) casino.buffetPaid = true
+    if (!minutes) casino.zeroTimeBuffet = true
     return {ok:true,amount:price,minutes,art:'buffet',message}
   }
   const stake = action.amount

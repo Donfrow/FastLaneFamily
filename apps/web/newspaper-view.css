@@ -36,6 +36,7 @@
 
 .newspaper-reader .newspaper-masthead-row .close { color: var(--vga-text); }
 .newspaper-reader .newspaper-masthead-row .close:focus-visible { outline-color: #242821; }
+.newspaper-reader .newspaper-controls { display: flex; align-items: center; gap: 4px; }
 
 .newspaper-reader .newspaper-page {
   min-width: 0;

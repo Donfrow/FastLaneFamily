@@ -13,9 +13,11 @@ function pick(lines:readonly string[]) {
   return lines[Math.floor(Math.random()*lines.length)]
 }
 
-export function venueEntryQuip(venue:string,fallback = '',casino?:{compUsed:boolean;buffet:{price:number}}) {
-  if (venue === 'casino' && casino?.compUsed) return 'Your buffet comp ended when you left. The sliders remember you.'
-  if (venue === 'casino' && casino?.buffet.price === 0) return 'The house always wins, but today you do too. Enjoy a complimentary buffet, valued customer. And please, keep gambling.'
+export function venueEntryQuip(venue:string,fallback = '',casino?:{compUsed:boolean;buffetPaid?:boolean;buffet:{price:number}}) {
+  if (venue === 'casino' && !casino?.buffetPaid) {
+    if (casino?.compUsed) return 'Your buffet comp ended when you left. The sliders remember you.'
+    if (casino?.buffet.price === 0) return 'The house always wins, but today you do too. Enjoy a complimentary buffet, valued customer. And please, keep gambling.'
+  }
   const lines = [...(greetings[venue] ?? []),...(expansions[venue] ?? [])]
   return lines.length ? pick(lines) : fallback
 }

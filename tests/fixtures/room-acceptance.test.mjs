@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {openRooms, RoomError,snapshot} from '../../apps/server/rooms.mjs';
+import {broadcastSnapshots,openRooms,RoomError,snapshot} from '../../apps/server/rooms.mjs';
 import {projectPlayer, quoteTravel} from '../../packages/game-core/index.ts';
 
 function roomFixture(count = 3, targets) {
@@ -15,6 +15,24 @@ function roomFixture(count = 3, targets) {
   rooms.tick(500);
   return {rooms,room:rooms.get(room.code,500),tokens};
 }
+
+test('one broadcast shares the public board across six seats and the host while keeping private views separate',()=>{
+  const {room,rooms,tokens} = roomFixture(6);
+  const view = broadcastSnapshots(room);
+  const host = view({role:'host'});
+  assert(!('player' in host));
+  for (const token of tokens) {
+    const session = rooms.authorize(room,token);
+    const player = view(session);
+    assert.equal(player.game,host.game);
+    assert.deepEqual(player,snapshot(room,session,host.serverTime));
+    assert(!('pending' in player));
+  }
+  rooms.action(room,{type:'endWeek',id:'next-broadcast',seat:1,week:1},510);
+  const next = broadcastSnapshots(room)({role:'host'});
+  assert.notEqual(next.game,host.game);
+  assert.deepEqual(next,snapshot(room,{role:'host'},next.serverTime));
+});
 
 test('lobby codes expire at the exact boundary and credentials stay scoped to their room', () => {
   const rooms = openRooms(':memory:',{grace:500,briefing:300,changed:()=>{}});

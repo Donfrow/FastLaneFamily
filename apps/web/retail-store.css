@@ -527,3 +527,48 @@
   .retail-item :is(.retail-item-title, .retail-buy) { min-height: 40px; }
   .retail-venue .retail-inspector-header .close { width: 32px; min-height: 32px; }
 }
+
+#board:not([inert]) .venue.retail-venue {
+  font: 16px/1.35 system-ui, sans-serif;
+}
+
+#board:not([inert]) .retail-venue :is(.retail-item-title, .retail-buy, .retail-option, .venue-actions button) {
+  font-size: 16px;
+}
+
+#board:not([inert]) .retail-venue :is(.retail-filters button, .retail-category-label, .retail-summary,
+  .retail-window-cash, .retail-inspector-header h3, .retail-inspector-body, .retail-rail-footer > .purchase) {
+  font-size: 14px;
+}
+
+#board:not([inert]) .retail-venue .retail-filters button {
+  overflow-wrap: anywhere;
+}
+
+@container retail-store (max-width: 534px) {
+  #board:not([inert]) .retail-venue .retail-items {
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
+
+  #board:not([inert]) .retail-venue .retail-item {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  #board:not([inert]) .retail-venue :is(.retail-item-title, .retail-buy, .retail-option, .venue-actions button) {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+
+  #board:not([inert]) .retail-venue .retail-item-title {
+    align-items: center;
+    white-space: normal;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  #board:not([inert]) .retail-venue .retail-item-title > span { min-width: 0; }
+  #board:not([inert]) .retail-venue .retail-buy { min-width: auto; padding-inline: 6px; }
+  #board:not([inert]) .retail-venue .retail-option { white-space: normal; overflow-wrap: anywhere; }
+}

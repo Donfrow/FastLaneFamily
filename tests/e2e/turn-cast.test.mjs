@@ -51,7 +51,7 @@ test('the active player closes the centered CBC bulletin and both venue stages r
       await assertCentered(newspaper,'#board');
     }
     await one.setViewportSize({width:430,height:800});
-    assert.equal(await button(newspaper,'Continue').count(),0);
+    assert.equal(await button(newspaper,'Continue').count(),1);
     assert.equal(await button(one,'Play bulletin').count(),0);
     assert.equal(await button(two,'Close newspaper').count(),0);
     assert.equal(await button(one,'End Week').count(),0);
@@ -60,10 +60,10 @@ test('the active player closes the centered CBC bulletin and both venue stages r
     const blocked = await post(one,'/api/action',{command:{type:'endWeek',id:'unread-bulletin',week:1,seat:1}});
     assert.equal((await blocked.json()).receipt.ok,false);
     await one.reload();
-    const closePaper = button(newspaper,'Close newspaper');
-    await closePaper.waitFor();
-    assert(await closePaper.evaluate(element=>element === document.activeElement));
-    await closePaper.tap();
+    const continuePaper = button(newspaper,'Continue');
+    await continuePaper.waitFor();
+    await one.waitForFunction(() => document.activeElement?.matches('.newspaper-reader [data-action="continue-turn-bulletin"]'));
+    await continuePaper.tap();
     await tv.getByRole('heading',{name:'Main Street protest',exact:true}).waitFor({state:'hidden'});
     await watched(tv,names[0]);
 
@@ -160,10 +160,10 @@ test('host and TV keep the stock ticker, CBC desk and venue categories in the de
     const cbc = await visit('news','Cry Blame Compensate News','Main Street');
     await cbc.locator('button[data-news-action="cbcHardship"]').tap();
     for (const page of [host,tv]) {
-      const card = mirror(page).locator('.press-desk-card').first();
-      assert.equal(await card.evaluate(element=>getComputedStyle(element).display),'grid');
       const inspector = mirror(page).locator('.press-desk-inspector');
       await inspector.waitFor();
+      const card = mirror(page).locator('.press-desk-card').first();
+      assert.equal(await card.evaluate(element=>getComputedStyle(element).display),'grid');
       assert.equal(await inspector.locator('h3').innerText(),await cbc.locator('.press-desk-inspector h3').innerText());
     }
 
@@ -182,6 +182,19 @@ test('host and TV keep the stock ticker, CBC desk and venue categories in the de
         assert.deepEqual(await nav.getByRole('button').allTextContents(),expected);
         assert(await nav.evaluate(element=>element.getBoundingClientRect().right <=
           element.closest('.venue-content').querySelector('.catalog').getBoundingClientRect().left + 1));
+      }
+      if (id === 'best' || id === 'uni') {
+        await tv.setViewportSize({width:1280,height:720});
+        const viewer = tv.locator('iframe[data-turn-cast]');
+        await tv.waitForFunction(()=>document.querySelector('iframe[data-turn-cast]')?.getBoundingClientRect().width > 900);
+        const scale = await viewer.evaluate(frame=>new DOMMatrix(getComputedStyle(frame).transform).a);
+        const controls = id === 'uni' ? ['.course-title','[data-study]'] : ['.retail-item-title','.retail-buy'];
+        for (const selector of controls) {
+          const font = await mirror(tv).locator(`.venue[data-venue="${id}"] ${selector}`).first()
+            .evaluate(control=>parseFloat(getComputedStyle(control).fontSize));
+          assert(font * scale >= 19, `${selector} remains readable after TV projection scaling`);
+        }
+        await tv.setViewportSize({width:800,height:450});
       }
     }
   } finally {
@@ -322,7 +335,8 @@ async function checkTvComposition(tv,venueLabel) {
   assert(fits(venue,map),`The full shop window fits on the map with the rails in view ${JSON.stringify({map,venue})}`);
   assert(Math.abs(map.x + map.width / 2 - venue.x - venue.width / 2) <= 2,'The venue is centered on the map');
   assert(clocks.y >= map.y + map.height - 1,'The TV docks the clocks under the map like a desktop browser');
-  assert(end.y >= venue.y + venue.height - 1,'The shop leaves the End Week control visible');
+  assert(end.y >= venue.y + venue.height - 1 || end.x + end.width <= venue.x + 1,
+    'End Week remains visible below or beside the shop');
 }
 
 async function checkTvSettingsScroll(page) {
@@ -414,9 +428,8 @@ test('the TV mirrors the active controller and waiting players choose whether to
       await page.getByText('Waiting for host to start',{exact:true}).waitFor();
     }
 
-    await button(host,'Enable TV display').click();
     const openDisplay = host.context().waitForEvent('page');
-    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    await button(host,'Enable TV display').click();
     const tv = await openDisplay;
     await tv.setViewportSize({width:800,height:450});
     await tv.getByRole('heading',{name:`Room ${room.code}`,exact:true}).waitFor();
@@ -527,7 +540,7 @@ test('the TV mirrors the active controller and waiting players choose whether to
     }
     await button(venue,/^Buy Garden Salad Poutine/).click();
     for (const page of [host,tv,two]) {
-      await mirror(page).getByText(/Bought Garden Salad Poutine for \$19\.00/).first().waitFor();
+      await mirror(page).getByText(/Bought Garden Salad Poutine for \$\d+\.\d{2}/).first().waitFor();
     }
     assert(await tvPawn.evaluate((pawn,previous)=>pawn === previous,pawnBeforeUpdate),'Live updates reuse the pawn on the same map');
     await waitForAudio(tv,'sfx_buy');

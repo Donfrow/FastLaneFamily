@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { openBrowser } from './browser.mjs';
+
+const entry = process.env.FASTLANE_LAN_URL;
+const { districts, locations } = JSON.parse(await readFile(
+  new URL('../../packages/game-core/town-data.json', import.meta.url), 'utf8',
+));
+const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+const primary = [
+  '.retail-item-title', '.retail-buy', '.course-title', '[data-study]', '.bank-buttons button',
+  '.treatment-card button', '.press-desk-card button', '.office-business', '.casino-floor button',
+  '.club-services button', '.apartment-info button', '.park-controls button', '.workplace-context',
+  '.venue-actions button', '.catalog > p',
+].join(',');
+
+async function inspectVenue(tv, id) {
+  const iframe = tv.locator('iframe[data-turn-cast][data-tv-projection]');
+  const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]');
+  const venue = mirror.locator(`#board > .venue[data-venue="${id}"]`);
+  await venue.waitFor();
+  const scale = await iframe.evaluate(node => new DOMMatrix(getComputedStyle(node).transform).a);
+  return venue.evaluate((node, { scale, primary }) => {
+    const map = node.ownerDocument.querySelector('.map-frame').getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const pixelSize = element => parseFloat(getComputedStyle(element).fontSize) * scale;
+    const foregrounds = [...node.querySelectorAll(primary)].filter(element =>
+      element.getClientRects().length && element.textContent.trim() && pixelSize(element) > 0,
+    );
+    return {
+      width: box.width / map.width,
+      fits: box.left >= map.left - 1 && box.right <= map.right + 1 &&
+        box.top >= map.top - 1 && box.bottom <= map.bottom + 1,
+      centered: Math.abs(box.left + box.width / 2 - map.left - map.width / 2) <= 2,
+      heading: pixelSize(node.querySelector('h2')),
+      controls: foregrounds.map(element => ({
+        text: element.textContent.trim(), pixels: pixelSize(element),
+      })),
+    };
+  }, { scale, primary });
+}
+
+async function withTurnCast(browser, baseURL, run) {
+  const options = { baseURL, ignoreHTTPSErrors: true, reducedMotion: 'reduce' };
+  const hostContext = await browser.newContext(options);
+  const phoneContext = await browser.newContext({
+    ...options, viewport: { width: 430, height: 800 }, isMobile: true, hasTouch: true,
+  });
+  const peerContext = await browser.newContext(options);
+  try {
+    const host = await hostContext.newPage();
+    const phone = await phoneContext.newPage();
+    const tv = await hostContext.newPage();
+    await tv.setViewportSize({ width: 1280, height: 720 });
+    const post = (context, path, data) => context.request.post(path, { headers: { Origin: baseURL }, data });
+    const created = await post(hostContext, '/api/rooms', {
+      capacity: 2, mode: 'turn-cast', transportProfile: 'career', openingProfile: 'guided', initialScene: 'clear', seed: 42,
+    });
+    assert.equal(created.status(), 201);
+    const { snapshot: { code } } = await created.json();
+    assert.equal((await post(phoneContext, '/api/join', { code, name: 'TV Viewer' })).status(), 201);
+    assert.equal((await post(peerContext, '/api/join', { code, name: 'Peer' })).status(), 201);
+    assert((await post(hostContext, '/api/host/display', {})).ok());
+    await Promise.all([host.goto('/network'), phone.goto('/network'), tv.goto('/display')]);
+    await button(host, 'Start game').click();
+    return await run(phone, tv);
+  } finally {
+    await Promise.all([hostContext.close(), phoneContext.close(), peerContext.close()]);
+  }
+}
+
+async function pick(phone, scope, name, choice) {
+  await button(scope, name).tap();
+  await button(phone.getByRole('dialog', { name, exact: true }), choice).tap();
+}
+
+async function visit(phone, location) {
+  const district = districts.find(candidate => candidate.id === location.district);
+  await pick(phone, phone, 'Map view', district.name);
+  await button(phone, location.name).tap();
+  const venue = phone.getByRole('region', { name: location.name + ' venue', exact: true });
+  const travel = phone.getByRole('dialog', { name: 'Travel review', exact: true });
+  await venue.or(travel).first().waitFor();
+  if (await travel.isVisible()) {
+    await travel.getByRole('radio', { name: 'Chauffeur', exact: true }).check();
+    await button(travel, 'Confirm trip').tap();
+  }
+  await venue.waitFor();
+  return venue;
+}
+
+async function auditDistrict(browser, baseURL, district) {
+  return withTurnCast(browser, baseURL, async (phone, tv) => {
+    const visited = new Set();
+    for (const location of locations.filter(place => place.district === district.id)) {
+      try {
+        const venue = await visit(phone, location);
+        const measured = await inspectVenue(tv, location.id);
+        assert(measured.fits && measured.centered && measured.width >= .9, JSON.stringify(measured));
+        assert(measured.heading >= 23, JSON.stringify(measured));
+        assert(measured.controls.length > 0 && measured.controls.every(control => control.pixels >= 18),
+          JSON.stringify(measured.controls));
+        visited.add(location.id);
+        await button(venue, 'Close venue').tap();
+        await venue.waitFor({ state: 'hidden' });
+      } catch (error) {
+        throw new Error(`${location.name} (${location.id}): ${error.message}`, { cause: error });
+      }
+    }
+    return visited;
+  });
+}
+
+test('every town location uses the readable TV venue layout', {
+  timeout: 240_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    const visits = [];
+    for (let index = 0; index < districts.length; index += 3) {
+      visits.push(...await Promise.all(districts.slice(index, index + 3)
+        .map(district => auditDistrict(browser, new URL(entry).origin, district))));
+    }
+    assert.deepEqual(new Set(visits.flatMap(visited => [...visited])), new Set(locations.map(place => place.id)));
+  } finally {
+    await browser.close();
+  }
+});
+
+async function assertReadableDialog(tv, name, action) {
+  const iframe = tv.locator('iframe[data-turn-cast][data-tv-projection]');
+  const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]');
+  const dialog = mirror.getByRole('dialog', { name, exact: true });
+  await dialog.waitFor();
+  const control = button(dialog, action);
+  await control.waitFor();
+  const scale = await iframe.evaluate(node => new DOMMatrix(getComputedStyle(node).transform).a);
+  const frame = await iframe.boundingBox();
+  const box = await dialog.boundingBox();
+  const map = await mirror.locator('.map-frame').boundingBox();
+  assert(box.x >= frame.x - 1 && box.y >= frame.y - 1 &&
+    box.x + box.width <= frame.x + frame.width + 1 && box.y + box.height <= frame.y + frame.height + 1, name);
+  assert(Math.abs(box.x + box.width / 2 - map.x - map.width / 2) <= 2, `${name} centers on the map`);
+  const size = await control.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  assert(size * scale >= 19, `${name} / ${action} measured ${size * scale}px`);
+  const headingSize = await dialog.getByRole('heading', { name, exact: true })
+    .evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  assert(headingSize * scale >= 23, `${name} heading measured ${headingSize * scale}px`);
+}
+
+test('secondary location screens and a bank confirmation are readable on TV', {
+  timeout: 90_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
+      const location = id => locations.find(place => place.id === id);
+      const library = await visit(phone, location('library'));
+      await pick(phone, library, 'Library services', 'Job Applications');
+      const jobs = phone.getByRole('dialog', { name: 'Job Applications', exact: true });
+      await assertReadableDialog(tv, 'Job Applications', 'Job listings');
+      await button(jobs, 'Applications and offers').tap();
+      await assertReadableDialog(tv, 'Job Applications', 'Applications and offers');
+      await button(jobs, 'Close Job Applications').tap();
+      await library.waitFor();
+      await pick(phone, library, 'Library services', 'Online Payments');
+      const payments = phone.getByRole('dialog', { name: 'Online Payments', exact: true });
+      await assertReadableDialog(tv, 'Online Payments', 'Back to Library');
+      await button(payments, 'Close online payments').tap();
+      await button(library, 'Close venue').tap();
+      await library.waitFor({ state: 'hidden' });
+
+      const bank = await visit(phone, location('bank'));
+      await bank.getByLabel('Amount ($)', { exact: true }).fill('25');
+      await button(bank, 'Deposit').tap();
+      await assertReadableDialog(tv, 'Review deposit', 'Confirm deposit');
+      await button(phone.getByRole('dialog', { name: 'Review deposit' }), 'Cancel').tap();
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+test('phone job search and delivery checkout are readable on TV', {
+  timeout: 90_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
+      phone.setDefaultTimeout(8000);
+      tv.setDefaultTimeout(8000);
+      const store = await visit(phone, locations.find(place => place.id === 'best'));
+      await pick(phone, store, 'Category', 'Phones');
+      await button(store.locator('.catalog'), /^Fewster Smart/).tap();
+      await button(store, /^Buy Fewster Smart for /).tap();
+      await store.getByText(/Bought Fewster Smart/).first().waitFor();
+      await button(store, 'Close venue').tap();
+      await store.waitFor({ state: 'hidden' });
+      await button(phone, 'Phone').tap();
+      const menu = phone.getByRole('dialog', { name: 'Phone', exact: true });
+
+      await button(menu, 'Job Applications').tap();
+      const jobs = phone.getByRole('dialog', { name: 'Job Applications', exact: true });
+      await jobs.getByRole('searchbox', { name: 'Search employers' }).fill('Poutine');
+      const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]');
+      await mirror.locator('input[name="remote-employer"][value="Poutine"]').waitFor();
+      await assertReadableDialog(tv, 'Job Applications', 'Job listings');
+      await button(jobs, 'Close Job Applications').tap();
+
+      for (const { app, item, order, review, confirm } of [
+        { app: 'Puber Eats', item: /^Garden Salad Poutine/, order: 'Order Now',
+          review: 'Review food order', confirm: 'Confirm order' },
+        { app: 'Sherwood Prime', item: /^WallyCool Barely Cool Mini Fridge/, order: 'Place order',
+          review: 'Review package order', confirm: 'Confirm package order' },
+      ]) {
+        await button(menu, app).tap();
+        const delivery = phone.getByRole('dialog', { name: app, exact: true });
+        await delivery.getByRole('button', { name: item }).tap();
+        await assertReadableDialog(tv, app, order);
+        await button(delivery, order).tap();
+        await assertReadableDialog(tv, review, confirm);
+        const checkout = phone.getByRole('dialog', { name: review, exact: true });
+        await button(checkout, 'Cancel').tap();
+        await checkout.waitFor({ state: 'hidden' });
+        await button(delivery, 'Back to Phone').tap();
+      }
+    });
+  } finally {
+    await browser.close();
+  }
+});

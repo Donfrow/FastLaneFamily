@@ -141,7 +141,7 @@ async function usualHunger(page) {
   await HUD(page, '54h');
 }
 
-test('B060 two Classic start gates share the public headline and keep the CBC decision and hunger private', { timeout: 80_000 }, async () => {
+test('B060 the public headline follows the first Classic start gate and private notices stay with their players', { timeout: 80_000 }, async () => {
   const browser = await openBrowser({showActionTimes:true});
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, ignoreHTTPSErrors: true, reducedMotion: 'reduce' });
@@ -150,6 +150,7 @@ test('B060 two Classic start gates share the public headline and keep the CBC de
     const neighbor = 'QA CBC Neighbor';
     const cbc = notice(page, 'CBC News');
     const gate = dialog(page, 'Start Week');
+    const newspaper = dialog(page, 'CBC Town Edition');
     const board = page.locator('main#board');
     await page.goto(localEntry);
     await btn(page, 'Play on one screen').click();
@@ -189,7 +190,7 @@ test('B060 two Classic start gates share the public headline and keep the CBC de
 
     const diner = await travel(page, 'Main Street', 'Poutine Palace');
     await diner.locator('[data-item="garden-poutine"]').click();
-    await btn(diner, 'Buy Garden Salad Poutine for $19.00').click();
+    await diner.getByRole('button',{name:/^Buy Garden Salad Poutine/}).click();
     await HUD(page, '1/1');
     await btn(page, 'End Week').click();
     await see(page, `Pass to ${neighbor}`);
@@ -200,34 +201,39 @@ test('B060 two Classic start gates share the public headline and keep the CBC de
     async function briefing(name) {
       await btn(page, 'End Week').click();
       await localTurnNotice(page, name).waitFor();
-      const brief = page.getByRole('region', { name: /^(Pass the device|Start of week)$/ }).locator('.briefing');
-      await see(brief, 'Main Street protest');
-      const story = await brief.innerText();
+      assert.doesNotMatch(await board.innerText(), /Main Street protest/);
       assert.doesNotMatch(await board.innerText(), /CBC Profiles|hardship interview|Hours Lost|Weekend spending/);
       await btn(page, 'Ready').click();
       await see(gate, `Week 2 - ${name}`);
       assert.equal(await btn(page, 'Phone').count(), 0);
-      return story;
+      assert.equal(await newspaper.count(), 0);
     }
 
-    const firstBrief = await briefing(speaker);
+    await briefing(speaker);
     await afterWeekend(page, cbc);
     await see(cbc, `CBC Profiles ${speaker}`);
-    await see(cbc, 'CBC named you in its local hardship story.');
+    assert(await btn(gate, 'Start Week').isDisabled());
+    await see(cbc, /Nobody was moved|sent donations|harassed you on the street/i);
+    const artwork = cbc.getByRole('img');
+    assert.match(await artwork.getAttribute('src'),/cbc-hardship-/);
+    await artwork.evaluate(image => image.decode());
     assert.equal(await hours(page).count(), 0);
     await btn(cbc, 'Dismiss CBC News').click();
     await gate.waitFor();
-    await page.locator('.map-frame').click({ position: { x: 10, y: 10 } });
+    await btn(gate, 'Start Week').click();
+    await see(newspaper, 'Main Street protest');
+    assert.equal(await btn(page, 'End Week').count(), 0);
+    await btn(newspaper, 'Continue').click();
     await HUD(page, '60h');
 
-    const secondBrief = await briefing(neighbor);
-    assert.equal(secondBrief, firstBrief);
+    await briefing(neighbor);
     assert.equal(await cbc.count(), 0);
     assert.doesNotMatch(await gate.innerText(), /CBC Profiles|hardship interview/);
     await afterWeekend(page, hours(page));
     await see(hours(page), /lost (?:6h|6 hours).*eat enough/i);
     await btn(gate, 'Start Week').click();
     await HUD(page, '54h');
+    assert.equal(await newspaper.count(), 0);
   } finally {
     await browser.close();
   }
@@ -241,6 +247,8 @@ test('B057 the same published employer story gives two tipsters different privat
     const first = 'QA First Tipster';
     const second = 'QA Second Tipster';
     const cbc = notice(page, 'CBC News');
+    const gate = dialog(page, 'Start Week');
+    const newspaper = dialog(page, 'CBC Town Edition');
     const board = page.locator('main#board');
     const published = /CBC published your tip about Poutine Palace/i;
     const passed = /desk passed on your tip in a crowded week/i;
@@ -248,6 +256,7 @@ test('B057 the same published employer story gives two tipsters different privat
     await btn(page, 'Play on one screen').click();
     await page.getByRole('textbox', { name: 'Player 1', exact: true }).fill(first);
     await page.getByRole('textbox', { name: 'Player 2', exact: true }).fill(second);
+    await page.getByRole('combobox', { name: 'Opening profile', exact: true }).selectOption('guided');
     await page.getByLabel('Town seed', { exact: true }).fill('4');
     await btn(page, 'Start game').click();
     await btn(page, 'Ready').click();
@@ -262,28 +271,34 @@ test('B057 the same published employer story gives two tipsters different privat
     await pass(page, second);
     await fileTip();
 
-    async function receive(name) {
+    async function receive(name, opensWeek = false) {
       await btn(page, 'End Week').click();
       await localTurnNotice(page, name).waitFor();
-      const brief = page.getByRole('region', { name: /^(Pass the device|Start of week)$/ }).locator('.briefing');
-      await see(brief, /Poutine Palace.*Protests Erupt/);
-      const publicText = await brief.innerText();
+      assert.doesNotMatch(await board.innerText(), /Poutine Palace.*Protests Erupt/);
       assert.doesNotMatch(await board.innerText(), published);
       assert.doesNotMatch(await board.innerText(), passed);
       await btn(page, 'Ready').click();
-      await HUD(page, 'Week 2');
+      if (opensWeek) await gate.waitFor();
+      else await HUD(page, 'Week 2');
       await afterWeekend(page, cbc);
       const privateText = await cbc.innerText();
       assert.notEqual(published.test(privateText), passed.test(privateText));
       assert.equal(await cbc.locator('li').count(), 1);
-      return { publicText, privateText };
+      assert.equal(await newspaper.count(), 0);
+      if (opensWeek) {
+        await btn(cbc, 'Dismiss CBC News').click();
+        await btn(gate, 'Start Week').click();
+        await see(newspaper, /Poutine Palace.*Protests Erupt/);
+        await btn(newspaper, 'Continue').click();
+        await HUD(page, 'Week 2');
+      }
+      return privateText;
     }
 
-    const owner = await receive(first);
+    const owner = await receive(first, true);
     const other = await receive(second);
-    assert.equal(owner.publicText, other.publicText);
-    assert.notEqual(published.test(owner.privateText), published.test(other.privateText));
-    assert.notEqual(passed.test(owner.privateText), passed.test(other.privateText));
+    assert.notEqual(published.test(owner), published.test(other));
+    assert.notEqual(passed.test(owner), passed.test(other));
   } finally {
     await browser.close();
   }

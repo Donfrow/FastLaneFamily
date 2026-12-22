@@ -28,7 +28,9 @@ async function assertMapHud(page, { name, cash = milestone.start.cash, elapsed =
   assert.equal(await page.locator('.map-player-name').innerText(), name);
   assert.equal(await timeBar(page).evaluate(progress => progress.max), 3600);
   assert.equal(await timeBar(page).evaluate(progress => progress.value), elapsed);
-  assert.match(await timeBar(page).getAttribute('aria-valuetext'), /used this week.*remaining/);
+  const used = await page.locator('[data-map-time]').innerText();
+  assert.match(used, /\/60h$/);
+  assert((await timeBar(page).getAttribute('aria-valuetext')).startsWith(`${used} used this week`));
   if (health === null) {
     assert.equal(await healthBar(page).count(), 0);
   } else {
@@ -78,6 +80,45 @@ async function hitCenter(locator) {
     return { x, y, hit: element.contains(document.elementFromPoint(x, y)) };
   });
 }
+
+test('the travel clock keeps the label, weekly total and progress bar in place as time advances', async () => {
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' });
+    await localSetup(page);
+    for (const viewport of [desktop,{width:320,height:700}]) {
+      await page.setViewportSize(viewport);
+      await timeBar(page).waitFor();
+      const samples = await page.locator('.map-clock-time').evaluate(clock => {
+        const readout = clock.querySelector('[data-map-time]');
+        const bar = clock.querySelector('progress');
+        const initial = readout.textContent;
+        const samples = ['30m/60h','11h 30m/60h','12h/60h','59h 59m/60h'].map(value => {
+          readout.textContent = value;
+          const total = document.createRange();
+          total.setStart(readout.firstChild,value.indexOf('/'));
+          total.setEnd(readout.firstChild,value.length);
+          const labelBounds = readout.parentElement.getBoundingClientRect();
+          const barBounds = bar.getBoundingClientRect();
+          const totalBounds = total.getBoundingClientRect();
+          return {
+            layout:[labelBounds.x,labelBounds.width,barBounds.x,barBounds.width],
+            totalX:totalBounds.x,totalRight:totalBounds.right,labelRight:labelBounds.right,
+          };
+        });
+        readout.textContent = initial;
+        return samples;
+      });
+      for (const sample of samples) {
+        assert.deepEqual(sample.layout,samples[0].layout);
+        assert(Math.abs(sample.totalX-samples[0].totalX) < 0.1,'The weekly total stays anchored');
+        assert(sample.totalRight <= sample.labelRight,'The weekly total fits inside the label');
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
 
 test('local map HUD tracks travel, earnings, health visibility, and the private handoff', { timeout: 50_000 }, async () => {
   const browser = await openBrowser();
@@ -134,6 +175,8 @@ test('map HUD leaves the lower venue, district signs, and End Week reachable on 
     });
     page.setDefaultTimeout(9_000);
     await localSetup(page);
+    assert.equal(await town(page).locator('.map-frame').getAttribute('data-map'), 'west');
+    await button(town(page), 'Show City Map').tap();
     for (const size of [{ width: 320, height: 700 }, { width: 640, height: 320 }, { width: 820, height: 1180 }]) {
       await page.setViewportSize(size);
       await assertMapHud(page, { name: players[0] });
@@ -155,7 +198,7 @@ test('map HUD leaves the lower venue, district signs, and End Week reachable on 
       const showWest = await hitCenter(button(board.locator('.city-district-links'), 'Show West End'));
       await page.touchscreen.tap(showWest.x, showWest.y);
       assert.equal(await board.locator('.map-frame').getAttribute('data-map'), 'west');
-      assert.equal(await page.getByRole('combobox', { name: 'Map view', exact: true }).evaluate(select => document.activeElement === select), false);
+      assert.equal(await board.locator('.camera').evaluate(camera => camera.contains(document.activeElement)), false);
       await button(board, 'Show City Map').tap();
       await button(board, 'Go Home').tap();
       const venue = page.getByRole('region', { name: /Apartments venue/ });

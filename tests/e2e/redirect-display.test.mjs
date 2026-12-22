@@ -69,10 +69,8 @@ test('TV display grants only a public map and touch redirects pause, cancel and 
     await display.goto('/display');
     await display.getByText('Open the TV display from the host controls.', { exact: true }).waitFor();
     assert.equal((await display.request.get('/api/display')).status(), 401);
-    await btn(host, 'Enable TV display').click();
-    const launch = host.getByRole('link', { name: 'Open TV display', exact: true });
     const popupPromise = host.context().waitForEvent('page');
-    await launch.click();
+    await btn(host, 'Enable TV display').click();
     const popup = await popupPromise;
     await popup.getByRole('heading', { name: `Room ${code}`, exact: true }).waitFor();
     const cookies = (await host.context().cookies()).filter(cookie => cookie.name === 'flf_display');
@@ -82,7 +80,7 @@ test('TV display grants only a public map and touch redirects pause, cancel and 
     await display.getByRole('heading', { name: `Room ${code}`, exact: true }).waitFor();
     assert.equal((await display.request.get('/api/session')).status(), 401);
     assert.equal((await display.request.post('/api/host/start', { headers: { Origin: baseURL }, data: {} })).status(), 401);
-    assert.equal(await display.getByRole('button').count(), 0);
+    assert.equal(await display.locator('[data-action="start-tv-game"], [data-action="end-tv-game"], [data-action^="tv-kick:"]').count(), 0);
     let displayPolls = 0;
     display.on('request', request => {
       if (new URL(request.url()).pathname === '/api/display') displayPolls++;

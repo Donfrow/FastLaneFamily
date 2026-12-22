@@ -1,3 +1,4 @@
+import {venueSymbol} from './venue-symbols.ts'
 import './touch-select.css'
 
 const sources = 'select:not([multiple]):not([size])'
@@ -22,7 +23,7 @@ export function installTouchSelects(board:HTMLElement) {
     const label = select.getAttribute('aria-label') || labels.join(' ') || select.name || 'Choose an option'
     const panel = select.closest('.venue, .phone, .overlay, .map-viewport, .hud, .tv-room-panel')
     const key = JSON.stringify([panel?.getAttribute('aria-label'),(panel as HTMLElement|null)?.dataset.venue,
-      label,select.name,select.hasAttribute('data-venue-picker')])
+      label,select.name,select.hasAttribute('data-venue-picker'),select.closest('[data-finder-seat]')?.getAttribute('data-finder-seat')])
     return {label,key}
   }
 
@@ -51,6 +52,7 @@ export function installTouchSelects(board:HTMLElement) {
     opened = {source:select,...describe(select)}
     title.textContent = opened.label
     options.replaceChildren()
+    const finder = select.matches('.map-destination-finder [data-map-icon="destination-list"]')
     let group:HTMLOptGroupElement|undefined
     for (const option of select.options) {
       if (option.hidden || (option.matches(':disabled') && !option.value)) continue
@@ -63,6 +65,10 @@ export function installTouchSelects(board:HTMLElement) {
       const button = document.createElement('button')
       button.type = 'button'
       button.textContent = option.label
+      if (finder && option.value) {
+        button.className = 'touch-destination-row'
+        button.insertAdjacentHTML('afterbegin',venueSymbol(option.value))
+      }
       button.disabled = option.matches(':disabled')
       if (option.selected) button.setAttribute('aria-current','true')
       button.addEventListener('click',()=>commit(option.value))
@@ -103,8 +109,11 @@ export function installTouchSelects(board:HTMLElement) {
       const label = describe(select).label
       if (trigger.getAttribute('aria-label') !== label) trigger.setAttribute('aria-label',label)
       const value = select.selectedOptions[0]?.label ?? 'Choose an option'
-      if (trigger.textContent !== value) {
+      if ((trigger.lastChild?.textContent ?? '') !== value) {
         trigger.textContent = value
+        if (select.dataset.mapIcon === 'destination-list' && select.value) {
+          trigger.insertAdjacentHTML('afterbegin',venueSymbol(select.value))
+        }
         trigger.setAttribute('aria-description',value)
       }
       const disabled = select.matches(':disabled')

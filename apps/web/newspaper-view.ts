@@ -1,5 +1,5 @@
 import {asset,escape} from './ui-assets.ts'
-import {close} from './ui-controls.ts'
+import {action,close} from './ui-controls.ts'
 import type {gameAudio} from './game-audio.ts'
 import './newspaper-view.css'
 
@@ -15,10 +15,12 @@ export function newspaperView(article?:Newspaper|null, view:'private'|'host'|'pl
   const headline = article.headline || quietHeadline
   const wrapper = publicAlert ? 'aside' : 'section'
   return `<${wrapper} class="overlay newspaper-reader ${publicAlert ? 'public-newspaper' : 'private'}"
-    ${publicAlert ? 'aria-label="Public news"' : 'role="dialog" aria-label="CBC Town Edition"'}>
+    ${publicAlert ? 'aria-label="Public news"' : 'role="dialog" aria-label="CBC Town Edition"'}${view === 'player' ? ' aria-modal="true"' : ''}>
     <header class="newspaper-masthead-row">
       <h2>The CBC Town Edition</h2>
-      ${view === 'projection' ? '' : close(closeAction,'Close newspaper')}
+      ${view === 'projection' ? '' : view === 'player'
+        ? `<div class="newspaper-controls">${action(closeAction,'Continue','class="primary"')}${close(closeAction,'Close newspaper')}</div>`
+        : close(closeAction,'Close newspaper')}
     </header>
     <article class="newspaper-page" tabindex="0" aria-label="Newspaper front page">
       <p class="newspaper-folio"><span>Local News</span><span>Week ${escape(article.week)}</span></p>
@@ -37,6 +39,6 @@ export function newspaperView(article?:Newspaper|null, view:'private'|'host'|'pl
 
 export function playTurnBulletin(audio:ReturnType<typeof gameAudio>, bulletin:TurnBulletin, enabled = true) {
   const owner = enabled ? 'bulletin:'+bulletin.key : ''
-  audio.use(owner ? {track:'cbcnews',owner} : undefined)
+  audio.use()
   audio.turnNotices(owner,owner ? ['news'] : [])
 }

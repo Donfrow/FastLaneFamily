@@ -196,6 +196,7 @@ h3 { font-size: 1rem; color: var(--gold); }
 .hud {
   position: relative;
   z-index: 4;
+  font: 16px/1.25 system-ui, sans-serif;
   grid-row: 1;
   margin: 8px 8px 0;
   display: flex;
@@ -765,7 +766,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   .course-row { grid-template-columns: minmax(0,1fr) auto; }
   .course-row .course-title { grid-column: 1 / -1; }
   .portrait-hud { width: 32px; height: 23px; }
-  .hud { margin: 3px 3px 0; padding: 5px; gap: 4px 8px; font-size: 12px; }
+  .hud { margin: 3px 3px 0; padding: 5px; gap: 4px 8px; font-size: 14px; }
   .who, .stats, .shortcuts { gap: 4px 7px; }
   .shortcuts { margin-left: 0; }
   .camera select { max-width: 124px; }
@@ -809,7 +810,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   .catalog-item { display: grid; }
 }
 @media (orientation: landscape) and (max-height: 360px) and (min-width: 521px) {
-  #board > .hud { gap: 3px 6px; font-size: 11px; }
+  #board > .hud { gap: 3px 6px; }
   .hud :is(.who, .stats) { gap: 4px; }
   .hud .hud-vital meter { width: 28px; }
 }
@@ -825,5 +826,26 @@ h3 { font-size: 1rem; color: var(--gold); }
   .hud .portrait-hud { width: 27px; height: 19px; }
   .hud .shortcuts > * { flex: none; }
   .hud .shortcuts :is(button, select) { min-height: 27px; padding-block: 2px; }
+}
+@media (max-width: 720px), (max-height: 520px) {
+  #board:has(> .map-viewport > .map-action-panel) > .hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .hud .who { grid-area: 1 / 1; }
+  .hud .who strong { overflow-wrap: anywhere; }
+  .hud .stats { grid-area: 2 / 1 / auto / -1; }
+  .hud .shortcuts {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+    max-width: 8rem;
+  }
+  .hud .shortcuts button {
+    min-height: 34px;
+    padding: 4px 6px;
+    font-family: inherit;
+  }
 }
 @media (prefers-reduced-motion: reduce) { .mouth { animation: none; opacity: 0; } }
