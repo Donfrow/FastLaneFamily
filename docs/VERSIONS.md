@@ -10,6 +10,21 @@ All four versions share prices and turn rules. The V2.3 grid changes individual 
 
 ## What changed in V2.3
 
+On the V2.3 grid, a random street protest now blocks one of eight roads for a week. Businesses stay open and travel quotes include the detour. The chance of a protest is unchanged. A CBC workplace protest can still close a business. The Protest demo and guided seed 42 still use Corner Stop.
+
+To try a detour, select **Fresh start**, leave the demo event clear and enter a **Town seed** below. Finish week one to see the closure in week two.
+
+| Town seed | Blocked street |
+| --- | --- |
+| 5 | West entrance to Corner Stop |
+| 200 | Employment Office to Lucky Strike Casino |
+| 229 | Threads to CBC |
+| 262 | Pawn Again to Hops and Scotch |
+| 473 | Cinemeh to Trusty Dollars Bank |
+| 525 | Bovine University to Techno Bros |
+| 558 | West approach to Cracker Factory |
+| 1303 | West approach to Bulkco |
+
 Revision r6 fills the space below the player status bar when a location opens on portrait screens up to 720 CSS pixels wide. Phone remains available. Close the location to return to the same map and zoom level. Apartments and parks show the original artwork above a scrollable activity panel. The TV, landscape views and previous versions keep their existing layouts.
 
 New V2.3 games use the r4 street grid. Main Street has three full-width streets with a north-south road on each side. Threads and CBC face the middle street. The cinema and bank face the bottom street. South End has two cross streets. The parks and dispensary have direct street access, and the depot sits on the industrial service road. A warehouse picket still closes its only approach.

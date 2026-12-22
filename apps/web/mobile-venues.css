@@ -69,6 +69,12 @@
   }
 }
 
+/* Speech intercepts taps over venue actions at every controller size. */
+html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 /* The item inspector can shrink the portrait to 36px. Keep the tail at
    the speaker's midline even as the reply wraps or the portrait resizes. */
 @media (orientation: portrait) and (max-width: 720px) {
@@ -84,7 +90,6 @@
     color: #2b1f25;
     background: #fff0c0;
     border: 3px solid #36252a;
-    pointer-events: none;
     &::before, &::after {
       content: "";
       position: absolute;

@@ -112,6 +112,25 @@ const roadScenes = [
   {id:'picket',weight:20},
 ] as const
 
+// Only the street closes. Keep the original scene in the rotation for seed 5, week 2.
+const gridProtests = [
+  {closed:['bank:cinema'],title:'Bank Customers Protest Fee for Complaining',
+    info:'The street between Trusty Dollars Bank and Cinemeh is blocked. Both are open. Detour past Threads and CBC.'},
+  {closed:['techno:uni'],title:'Students Demand an Unsubscribe Button',
+    info:'Protesters block the road between Bovine University and Techno Bros. Both are open. Go via the library and High Ground Coffee.'},
+  {closed:['news:threads'],title:'Garment Workers Demand Better Coverage',
+    info:'The road between Threads and CBC is blocked. Both are open. Go around via Cinemeh and the bank.'},
+  {closed:['liquor:pawn'],title:'Bottle Refund Rally Brings Traffic to a Stop',
+    info:'The street between Pawn Again and Hops and Scotch is blocked. Both are open. Detour past West End Park.'},
+  {closed:['casino:employment'],title:'Dealers Demand a Better Hand',
+    info:'The road between the Employment Office and Lucky Strike Casino is blocked. Both are open. Go around via Knechtel’s Market.'},
+  {closed:['bulk:retail-freight'],title:'Bulkco Workers Want Breaks in Bulk',
+    info:'Bulkco is open, but the west approach is blocked. Come from the east via Discount Dave’s or Budtenders.'},
+  town.scenes.protest,
+  {closed:['cracker-factory:industry-middle-west'],title:'Cracker Workers Rally for More Dough',
+    info:'The Cracker Factory is open, but the west approach is blocked. Come from the east via the lumber yard or Box Factory.'},
+]
+
 const warehouseVenue = 'warehouse'
 export const warehouseClosureChance = 1 - Math.pow(0.90,1 / (50 - 8 + 1))
 const warehouseClosureHeadline = 'Fulfillment #4 Closes After Union Vote'
@@ -136,6 +155,7 @@ export type RoundEvents = {
 }
 
 type EventOptions = {
+  grid?:boolean
   forceRoad?:Exclude<RoadScene,'clear'>
   initialScene?:RoadScene
   random?:Random
@@ -200,9 +220,9 @@ function rollRoadScene(previous:RoadScene, warehouseClosed:boolean, random:Rando
   return chooseWeighted(choices,random()).id
 }
 
-function closures(scene:RoadScene, warehouseClosed:boolean, workplaceRoad?:string) {
+function closures(scene:RoadScene, warehouseClosed:boolean, workplaceRoad?:string, sceneRoads = town.scenes[scene].closed) {
   return [...new Set([
-    ...town.scenes[scene].closed,
+    ...sceneRoads,
     ...(warehouseClosed ? town.scenes.picket.closed : []),
     ...(workplaceRoad ? [workplaceRoad] : []),
   ])]
@@ -229,6 +249,7 @@ function eventWeek(week:number, previous:RoundEvents|undefined, options:EventOpt
   const roadScene = forced ?? (market || warehouseClosedThisWeek ? 'clear' :
     rollRoadScene(previous?.roadScene ?? 'clear',warehouseClosed,random))
   const civic = market || warehouseClosedThisWeek || roadScene !== 'clear' ? null : rollCivicEvent(warehouseClosed,random)
+  const protest = options.grid && !forced && roadScene === 'protest' ? choose(gridProtests,random) : undefined
   let news:News|null = null
   let publicEvent:RoundEvents['publicEvent'] = null
   if (market) {
@@ -240,13 +261,13 @@ function eventWeek(week:number, previous:RoundEvents|undefined, options:EventOpt
     news = {title:warehouseClosureHeadline,info:'Fulfillment Centre #4 and its service road have closed permanently.'}
   } else if (roadScene !== 'clear') {
     publicEvent = 'road'
-    news = roadNews(roadScene)
+    news = protest ? {title:protest.title,info:protest.info} : roadNews(roadScene)
   } else if (civic) {
     publicEvent = 'civic'
     news = {title:civic.headline,info:'jobId' in civic ? 'An emergency job opening followed the scandal.' :
       'Police were reported at Slum Lord Apartments.'}
   }
-  return {week,market,roadScene,civic,warehouseClosed,warehouseClosedThisWeek,closed:closures(roadScene,warehouseClosed),
+  return {week,market,roadScene,civic,warehouseClosed,warehouseClosedThisWeek,closed:closures(roadScene,warehouseClosed,undefined,protest?.closed),
     news,briefing:market && market.startWeek !== week ? null : news,publicEvent}
 }
 
@@ -257,6 +278,7 @@ export function prepareEventWeek(seed:number, week:number, previous?:RoundEvents
   for (let next = (current?.week ?? 0) + 1; next <= week; next++) {
     let draw = 0
     const optionsForWeek = {
+      grid:options.grid,
       initialScene:options.initialScene,
       forceRoad:next === week ? options.forceRoad : undefined,
     }

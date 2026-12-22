@@ -433,6 +433,28 @@ test('Ordinary park scenery and result X dismiss without moving or repeating the
   }
 });
 
+test('Tapping consultation dialogue restores the original speaker and leaves the receipt available', async () => {
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage(options);
+    await startLocal(page, '51');
+    const hospital = await visit(page, hospitalName, 'Campus & Civic');
+    const action = btn(hospital, 'See doctor');
+    await action.click();
+    const bubble = hospital.locator('[data-venue-feedback="consultation"]');
+    await bubble.waitFor();
+    const result = hospital.locator('.right-rail .result');
+    const receipt = await result.innerText();
+    assert(receipt.includes('Paid'));
+    await bubble.locator('span').click();
+    await hospital.locator('[data-employee-portrait="hospital"]').waitFor();
+    assert.equal(await result.innerText(),receipt);
+    assert(await action.evaluate(control=>control === document.activeElement));
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Local venue restores lasting garbage harm through its private consultation', { timeout: 70_000 }, async () => {
   const browser = await openBrowser();
   try {

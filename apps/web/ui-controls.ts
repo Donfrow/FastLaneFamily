@@ -1,4 +1,19 @@
 import {escape} from './ui-assets.ts'
+import {isV23} from './release.ts'
+
+// Route speech taps through the same action and turn checks as the visible X.
+export function boardButton(target:Element) {
+  if (isV23()) {
+    const bubble = target.closest('.greeting')
+    if (bubble) {
+      const dismiss = bubble.querySelector<HTMLButtonElement>('button[data-action="dismiss-greeting"]')
+      // Feedback restoration uses the focused X to find the originating job or treatment.
+      if (bubble.hasAttribute('data-venue-feedback')) dismiss?.focus({preventScroll:true})
+      return dismiss
+    }
+  }
+  return target.closest<HTMLButtonElement>('button')
+}
 
 export const action = (command:string, name:string, extra = '') =>
   `<button type="button" data-action="${command}" ${extra}>${name}</button>`

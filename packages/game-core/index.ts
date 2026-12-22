@@ -257,7 +257,7 @@ function ledger(): Ledger {
 }
 
 function roundTown(week:number, seed:number, previous?:Town, vacancyAvailable = true, guided = true, initialScene?:InitialScene, grid = previous?.grid):Town {
-  const events = prepareEventWeek(seed,week,previous?.events,{initialScene,forceRoad:guided && seed === 42 && week === 2 ? 'protest' : undefined})
+  const events = prepareEventWeek(seed,week,previous?.events,{grid,initialScene,forceRoad:guided && seed === 42 && week === 2 ? 'protest' : undefined})
   return {
     ...(grid ? {grid:true} : {}),
     closed:events.closed, news:events.briefing, warehouseClosed:events.warehouseClosed, marketPercent:events.market?.percent, events,
@@ -455,7 +455,8 @@ export function projectPublic(state: Match) {
   const workplace = events?.workplaceProtest
   const protest = workplace ? {...workplace,road:workplace.road ? currentRoadClosures([workplace.road],workplace,town.grid)[0] : undefined}
     : (scene === 'clear' ? undefined : {
-    road: source.scenes[scene].closed.find(road => closed.includes(road)),
+    road: town.grid && scene === 'protest' ? closed.find(road => !source.scenes.picket.closed.includes(road))
+      : source.scenes[scene].closed.find(road => closed.includes(road)),
   })
   const publicTown:TownView = {
     ...town,closed,protest,parkOccupied:state.seats.some(seat=>inPlay(seat) && seat.home === parkHome),

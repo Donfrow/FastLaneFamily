@@ -118,6 +118,35 @@ async function auditDistrict(browser, baseURL, district) {
       try {
         const venue = await visit(phone, location);
         const measured = await inspectVenue(tv, location.id);
+        const bubble = venue.locator('.greeting');
+        const cast = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]')
+          .locator(`[data-venue="${location.id}"] .greeting`);
+        await cast.waitFor({timeout:4000});
+        assert.equal(await cast.locator('span').innerText(), await bubble.locator('span').innerText());
+        const scale = await tv.locator('iframe[data-turn-cast]').evaluate(frame =>
+          new DOMMatrix(getComputedStyle(frame).transform).a);
+        const readable = await cast.evaluate((el,scale)=>{
+          const box = el.getBoundingClientRect();
+          const venue = el.closest('.venue').getBoundingClientRect();
+          const portrait = el.closest('.portrait')?.getBoundingClientRect();
+          const tail = getComputedStyle(el,'::before');
+          const y = box.top + el.clientTop + parseFloat(tail.top) + parseFloat(tail.height)/2;
+          return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)*scale >= 19.9 &&
+            box.left>=venue.left && box.right<=venue.right && box.top>=venue.top && box.bottom<=venue.bottom &&
+            (!portrait || Math.abs(y-portrait.top-portrait.height/2)*scale <= 3);
+        },scale);
+        assert(readable,'TV bubble should fit the venue and point at the speaker');
+        assert(await bubble.evaluate(el=>{
+          const rect = el.getBoundingClientRect();
+          return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)>=15 &&
+            [[5,5],[rect.width/2,rect.height/2],[5,rect.height-5]].every(([x,y])=>
+              el.contains(document.elementFromPoint(rect.left+x,rect.top+y)));
+        }),'The entire bubble should intercept taps');
+        await button(venue,'Dismiss greeting').waitFor();
+        if (location.id==='slum') await button(venue,'Dismiss greeting').tap();
+        else if (location.id==='corner') await bubble.tap({position:{x:5,y:5}});
+        else await bubble.locator('span').tap();
+        await Promise.all([bubble,cast].map(el=>el.waitFor({state:'hidden',timeout:2500})));
         await checkPortraitVenue(venue);
         assert(measured.fits && measured.centered && measured.width >= .9, JSON.stringify(measured));
         assert(measured.heading >= 23, JSON.stringify(measured));
@@ -145,6 +174,33 @@ test('every town location uses the readable TV venue layout', {
         .map(district => auditDistrict(browser, new URL(entry).origin, district))));
     }
     assert.deepEqual(new Set(visits.flatMap(visited => [...visited])), new Set(locations.map(place => place.id)));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a purchase starts a fresh seven-second bubble on the phone and TV', {
+  timeout: 45_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
+      const venue = await visit(phone, locations.find(place => place.id === 'pizza'));
+      const bubble = venue.locator('.greeting');
+      const cast = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]').locator('.venue .greeting');
+      await cast.waitFor();
+      const welcome = await bubble.locator('span').innerText();
+      await phone.waitForTimeout(2500);
+      await venue.locator('[data-buy-item="high-ground-signature"]').tap();
+      await venue.locator('.purchase').waitFor();
+      const reply = await bubble.locator('span').innerText();
+      assert.notEqual(reply,welcome);
+      await cast.getByText(reply,{exact:true}).waitFor();
+      const started = Date.now();
+      await Promise.all([bubble,cast].map(el=>el.waitFor({state:'hidden',timeout:9000})));
+      assert(Date.now()-started>5500,'The original greeting deadline must not clear a newer reply');
+      assert(await venue.locator('.purchase').isVisible());
+    });
   } finally {
     await browser.close();
   }
@@ -179,6 +235,7 @@ test('secondary location screens and a bank confirmation are readable on TV', {
     await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
       const location = id => locations.find(place => place.id === id);
       const library = await visit(phone, location('library'));
+      await button(library,'Dismiss greeting').tap();
       await pick(phone, library, 'Library services', 'Job Applications');
       const jobs = phone.getByRole('dialog', { name: 'Job Applications', exact: true });
       await assertReadableDialog(tv, 'Job Applications', 'Job listings');
@@ -194,6 +251,7 @@ test('secondary location screens and a bank confirmation are readable on TV', {
       await library.waitFor({ state: 'hidden' });
 
       const bank = await visit(phone, location('bank'));
+      await button(bank,'Dismiss greeting').tap();
       await bank.getByLabel('Amount ($)', { exact: true }).fill('25');
       await button(bank, 'Deposit').tap();
       await assertReadableDialog(tv, 'Review deposit', 'Confirm deposit');
@@ -213,6 +271,7 @@ test('phone job search and delivery checkout are readable on TV', {
       phone.setDefaultTimeout(8000);
       tv.setDefaultTimeout(8000);
       const store = await visit(phone, locations.find(place => place.id === 'best'));
+      await button(store,'Dismiss greeting').tap();
       await pick(phone, store, 'Category', 'Phones');
       await button(store.locator('.catalog'), /^Fewster Smart/).tap();
       await button(store, /^Buy Fewster Smart for /).tap();

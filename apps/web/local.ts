@@ -37,7 +37,7 @@ import {weekendPlayback} from './weekend-view.ts'
 import {visibleTurnNoticeSounds} from './turn-notice-view.ts'
 import {weeklyRecapBody} from './recap-view.ts'
 import {dismissedNoticeKind} from './player-notices.ts'
-import {chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
+import {boardButton,chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
 import {weekStartView} from './week-start-view.ts'
 import {weeklyNoticePage} from './weekly-notice.ts'
 import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view.ts'
@@ -749,7 +749,7 @@ board.addEventListener('click',event => {
       return
     }
   }
-  const button = event.target.closest<HTMLButtonElement>('button')
+  const button = boardButton(event.target)
   if (greeting && !phone && !pending && !deliveryPage && !hiringChannel && pane && isRetailSubview(pane,category,bankOpen) &&
       event.target.closest('.retail-venue') && button?.dataset.action !== 'dismiss-greeting') {
     dismissGreeting()
