@@ -495,7 +495,7 @@ async function api(request, response, path, query) {
       requireValue(isApartment(home) && isInteger(startingCash,0), 'Choose a starting home and cash balance.');
       requireValue(targets === undefined || isTargets(targets), 'Set each victory target from 1 to 100.');
       const name = isPlayerManagedMode(mode) ? playerName(value) : undefined;
-      const { room, token, recoverySecret } = rooms.create({ capacity, seed, mode, name, portrait: value.portrait,
+      const { room, token, recoverySecret } = rooms.create({ gameVersion: value.gameVersion, capacity, seed, mode, name, portrait: value.portrait,
         advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, openingProfile, initialScene, cbcPenalty, targets, hidePlayerTurns }, now);
       return json(response, 201, { snapshot: snapshot(room, rooms.authorize(room, token)), recoverySecret }, [cookie(sessionCookie, room.code, token)]);
     }

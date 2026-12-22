@@ -5,6 +5,7 @@ import {portraitImage} from './portrait-view.ts'
 import {asset,escape} from './ui-assets.ts'
 import {districtLinks} from './district-links.ts'
 import './public-badges.css'
+import {isV21} from './release.ts'
 
 export {asset,escape} from './ui-assets.ts'
 export type BoardView = ReturnType<typeof projectPublic>
@@ -335,26 +336,41 @@ export function placePawns(container: HTMLElement, map: string, view: BoardView,
     if (stack) stack.pawns.push(pawn)
     else stacks.set(position,{point,pawns:[pawn]})
   }
+  const enhanced = publicMap && isV21()
+  const scale = enhanced ? Number(container.style.getPropertyValue('--tv-scale')) || 1 : 1
+  const layer = enhanced ? container.querySelector<HTMLElement>('[data-public-pawns]') : null
+  const anchors = layer ? [...layer.querySelectorAll<HTMLElement>('.public-group-anchor')] : []
   for (const {point,pawns} of stacks.values()) {
+    if (layer && pawns.length > 1) {
+      const marker = anchors.pop() ?? document.createElement('span')
+      if (!marker.parentElement) {
+        marker.className = 'public-group-anchor'
+        layer.append(marker)
+      }
+      marker.style.left = point[0]+'%'
+      marker.style.top = point[1]+'%'
+    }
     for (const [offset,pawn] of pawns.entries()) {
-      if (publicMap) placePublicClusterPawn(pawn,point,offset,pawns.length)
+      if (publicMap) placePublicClusterPawn(pawn,point,offset,pawns.length,scale,enhanced)
       else {
         pawn.style.left = `calc(${point[0]}% + ${offset*18}px)`
         pawn.style.top = point[1] + '%'
       }
     }
   }
+  for (const unused of anchors) unused.remove()
 }
 
-function placePublicClusterPawn(pawn:HTMLElement,point:Point,index:number,count:number) {
+function placePublicClusterPawn(pawn:HTMLElement,point:Point,index:number,count:number,scale:number,enhanced:boolean) {
   const columns = Math.min(3,count)
   const row = Math.floor(index/columns)
   const rowCount = Math.min(columns,count-row*columns)
   // Reserve a 66px cell for the portrait, seat number and END tag.
-  const horizontal = (index%columns-(rowCount-1)/2)*66
-  const edge = columns*33
-  const rowHeight = 43
-  const top = 34+(Math.ceil(count/columns)-1)*rowHeight
+  const horizontal = (index%columns-(rowCount-1)/2)*66*scale
+  const edge = columns*33*scale
+  const rowHeight = 43*scale
+  const top = 34*scale+(Math.ceil(count/columns)-1)*rowHeight
+  const lift = enhanced && count > 1 ? 15*scale : 0
   pawn.style.left = `calc(clamp(${edge}px, ${point[0]}%, calc(100% - ${edge}px)) + ${horizontal}px)`
-  pawn.style.top = `calc(clamp(${top}px, ${point[1]}%, calc(100% - 5px)) - ${row*rowHeight}px)`
+  pawn.style.top = `calc(clamp(${top}px, ${point[1]}% - ${lift}px, calc(100% - ${5*scale}px)) - ${row*rowHeight}px)`
 }

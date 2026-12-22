@@ -10,8 +10,10 @@ import {mapAnimationClock} from './map-animation-clock.ts'
 import {turnCastAudioOutput,turnCastAudioScreen} from './turn-cast-audio.ts'
 import {tvPanelContent,tvPanelScroll} from './tv-panel-scroll.ts'
 import './network.css'
+import {isV21,setRelease,type GameVersion} from './release.ts'
+import {tvMap,tvOptions,tvScales,tvViewControls,updateTvOption} from './tv-view-options.ts'
 
-type DisplaySnapshot = {code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;mode?:string;bulletin?:TurnBulletin|null;
+type DisplaySnapshot = {gameVersion?:GameVersion;code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;mode?:string;bulletin?:TurnBulletin|null;
   seats:{id:number;name:string;presence:string}[]}
 type UnchangedDisplay = Pick<DisplaySnapshot,'code'|'revision'|'serverTime'> & {unchanged:true}
 const board = document.querySelector<HTMLElement>('#board')!
@@ -41,6 +43,9 @@ let animationFrame:number|undefined
 let statusMessage:string|undefined
 let endDialog:HTMLDialogElement|undefined
 let castFrame:CastFrame|null = null
+let settings = tvOptions()
+let displayMap = 'city'
+const arrivals = new Map<number,number>()
 const exitLink = '<a class="tv-launch" data-exit-tv href="/network?from=tv">Exit TV display</a>'
 
 function returnToStart() {
@@ -90,11 +95,18 @@ function render(room:DisplaySnapshot) {
     town?.phase === 'over' ? (winners ? winners+' won' : 'Room closed') : publicWeekLabel(town)
   const canEnd = hostControls && town && town.phase !== 'over'
   const turnCast = room.mode === 'turn-cast'
+  const enhanced = isV21()
+  displayMap = enhanced && turnCast ? tvMap(settings,town) : 'city'
+  if (enhanced) board.style.setProperty('--tv-scale',String(tvScales[settings.scale]))
+  else board.style.removeProperty('--tv-scale')
+  board.toggleAttribute('data-tv-follow',enhanced && turnCast && (settings.follow || settings.district))
+  board.toggleAttribute('data-tv-reduced',enhanced && settings.reduced)
   board.toggleAttribute('data-tv-turns',turnCast)
   const active = room.mode === 'turn-cast' && town?.phase === 'active' ? seats.find(seat=>seat.id === town.active) : undefined
   const activeSeat = active && town?.seats.find(seat=>seat.id === active.id)
   const activeLocation = publicVenueLabel(activeSeat,town?.phase)
   const focused = document.activeElement
+  const optionFocus = focused instanceof HTMLElement ? focused.dataset.tvOption : undefined
   const focusedAction = focused instanceof HTMLButtonElement && board.contains(focused) ? focused.dataset.action : undefined
   const exitFocused = focused?.matches('[data-exit-tv]')
   const focusedSetting = focused instanceof HTMLInputElement && focused.closest('#host-info-controls') ? focused.dataset.setting : undefined
@@ -121,7 +133,7 @@ function render(room:DisplaySnapshot) {
   const controlsScroll = panelScroll.top()
   const controlsLabel = pendingRejoins.length ? `TV controls (${pendingRejoins.length} rejoin)` : 'TV controls'
   for (const node of board.querySelectorAll(':scope > :not([data-turn-cast])')) node.remove()
-  board.insertAdjacentHTML('afterbegin',mapMarkup('city',town ?? undefined,false,undefined,true) +
+  board.insertAdjacentHTML('afterbegin',mapMarkup(displayMap,town ?? undefined,false,undefined,true) +
     `<div class="host-info"><section class="room-banner" aria-label="TV room status"><h1>Room ${escape(code)}</h1>
       <p class="tv-week">${phase} <span>· ${seats.length}/${room.capacity} players</span></p>
       ${active ? `<p class="tv-active-turn"><span>Now playing</span><strong>${escape(active.name)}</strong></p>` : ''}
@@ -134,20 +146,41 @@ function render(room:DisplaySnapshot) {
         ${hostControls && town?.phase === 'over' ? '<a class="tv-launch" href="/network">New game</a>' : ''}
       </div>
       <section class="tv-room-panel" id="host-info-controls" aria-label="${turnCast ? 'TV controls' : 'TV settings'}"${controlsOpen ? '' : ' hidden'}>
-        ${tvPanelContent(`${requests}${kickControls}${status}${publicClosureMarkup(town)}<div class="tv-room-controls">
+        ${tvPanelContent(`${requests}${enhanced ? tvViewControls(settings,turnCast) : ''}${kickControls}${status}${publicClosureMarkup(town)}<div class="tv-room-controls">
         ${turnCast ? action('enable-tv-audio','Enable TV audio') : ''}
         ${turnCast && hostControls && !town ? action('start-tv-game','Start game',seats.length < 2 || managing ? 'disabled' : '') : ''}
         ${audio.musicControl()}${audio.soundControl()}${awake.markup()}${exitLink}${canEnd ? action('end-tv-game','End game') : ''}
         </div>`)}</section></div>` + (turnCast ? newspaperView(room.bulletin,'projection') : news.alert()))
   const roster = board.querySelector<HTMLElement>('.room-roster > ul')
   roster?.scrollTo(rosterLeft,rosterTop)
+  if (enhanced) {
+    for (const seat of town?.seats ?? []) {
+      const row = roster?.querySelector<HTMLElement>(`[data-seat="${seat.id}"]`)
+      const pawn = board.querySelector<HTMLElement>(`[data-pawn="${seat.id}"]`)
+      const current = active?.id === seat.id
+      row?.toggleAttribute('data-current-turn',current)
+      row?.toggleAttribute('data-minimized',settings.minimize && (active ? !current : seat.phase !== 'playing'))
+      if (settings.emphasis) {
+        for (const element of [row,pawn]) {
+          element?.toggleAttribute('data-moving',Boolean(seat.trip && !seat.trip.hold))
+          element?.toggleAttribute('data-arrived',arrivals.has(seat.id))
+        }
+      }
+      if (current && settings.follow && row && roster) {
+        const bounds = row.getBoundingClientRect(), panel = roster.getBoundingClientRect()
+        if (bounds.top < panel.top || bounds.bottom > panel.bottom) roster.scrollTop += bounds.top-panel.top
+        if (bounds.left < panel.left || bounds.right > panel.right) roster.scrollLeft += bounds.left-panel.left
+      }
+    }
+  }
   castViewer.observeStage()
   panelScroll.sync(controlsScroll)
   syncAudio()
   announcePublicTravel(board,room.endedByHost ? undefined : code,town)
   if (bulletin && newBulletin && !endDialog?.open && !controlsOpen) {
     board.querySelector<HTMLElement>('[data-action="close-public-news"]')?.focus({preventScroll:true})
-  } else if (focusedAction || exitFocused) {
+  } else if (optionFocus) board.querySelector<HTMLElement>(`[data-tv-option="${CSS.escape(optionFocus)}"]`)?.focus({preventScroll:true})
+  else if (focusedAction || exitFocused) {
     const target = focusedAction && board.querySelector<HTMLElement>(`[data-action="${CSS.escape(focusedAction)}"]:not(:disabled)`)
     const nextFocus = target || board.querySelector<HTMLElement>(controlsOpen ? '[data-exit-tv]' : '[data-action="tv-controls"]')
     nextFocus?.focus({preventScroll:true})
@@ -237,6 +270,12 @@ board.addEventListener('click',event=>{
 })
 
 board.addEventListener('change',event=>{
+  if (isV21() && snapshot && (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) &&
+      updateTvOption(settings,event.target)) {
+    render(snapshot)
+    castViewer.update(castFrame,snapshot.game,true)
+    return
+  }
   if (event.target instanceof HTMLInputElement && audio.change(event.target)) syncAudio()
 })
 
@@ -312,6 +351,7 @@ async function sync() {
       }
       next = {...cached,serverTime:update.serverTime}
     } else next = update
+    setRelease(next.gameVersion ?? '2')
     if (nextHostControls && next.game?.phase === 'over' && (next.endedByHost || !snapshot)) {
       returnToStart()
       return
@@ -326,10 +366,21 @@ async function sync() {
     if (!hostControls || snapshot?.code !== next.code) approvalStatus = ''
     const changed = snapshot?.revision !== next.revision || snapshot?.code !== next.code
     if (snapshot?.code !== next.code) {
+      settings = tvOptions()
+      arrivals.clear()
+      if (isV21()) hostInfoMinimized = false
       controlsOpen = false
       endDialog?.close()
       castViewer.clear()
       castFrame = null
+    }
+    if (isV21() && changed && snapshot?.code === next.code) {
+      if (snapshot.game?.week !== next.game?.week) arrivals.clear()
+      else for (const seat of next.game?.seats ?? []) {
+        const prior = snapshot.game?.seats.find(player=>player.id === seat.id)
+        if (seat.trip) arrivals.delete(seat.id)
+        else if (prior?.trip && prior.location !== seat.location) arrivals.set(seat.id,performance.now()+3000)
+      }
     }
     const exhausted = snapshot?.code === next.code && next.mode === 'turn-cast' && timeExpiredOnBoard(snapshot.game,next.game)
     snapshot = next
@@ -360,7 +411,11 @@ async function sync() {
 function move() {
   if (stopped) return
   if (snapshot?.game) {
-    placePawns(board,'city',snapshot.game,animationClock.now(),!motion.matches)
+    for (const [id,until] of arrivals) if (performance.now() >= until) {
+      arrivals.delete(id)
+      board.querySelectorAll(`[data-seat="${id}"],[data-pawn="${id}"]`).forEach(node=>node.removeAttribute('data-arrived'))
+    }
+    placePawns(board,displayMap,snapshot.game,animationClock.now(),!motion.matches && !settings.reduced)
     updatePublicTravel(board,snapshot.game,Date.now()+clockOffset)
   }
   animationFrame = window.requestAnimationFrame(move)

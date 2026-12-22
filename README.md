@@ -1,6 +1,8 @@
-# FastLaneFamily V2
+# FastLaneFamily V2.1
 
-FastLaneFamily is the V2 browser edition of Fewsters in the Fast Lane. Play with one to six players on a shared screen, take turns on two separate browsers, or play simultaneously over the network. Simultaneous play uses one device per player and a dedicated nonplaying host who can drive the TV, so three players use four devices. The host keeps the live city map visible and can remove a connected or disconnected player so the others can advance. The network server runs in the `FastLaneFamily` Docker container. The weekly life-sim game stays inside the VGA map, with portrait and landscape layouts for phones.
+**V2.1 is the default for new games and new development.** Select **Game version → V2 (original)** during setup to use the previous interface. For network games the creator chooses once for everyone. Existing rooms keep their version. See [game versions and rollback](docs/VERSIONS.md).
+
+FastLaneFamily is the browser edition of Fewsters in the Fast Lane. Play with one to six players on a shared screen, take turns on two separate browsers, or play simultaneously over the network. Simultaneous play uses one device per player and a dedicated nonplaying host who can drive the TV, so three players use four devices. The host keeps the live city map visible and can remove a connected or disconnected player so the others can advance. The network server runs in the `FastLaneFamily` Docker container. The weekly life-sim game stays inside the VGA map, with portrait and landscape layouts for phones.
 
 ## Read in this order
 

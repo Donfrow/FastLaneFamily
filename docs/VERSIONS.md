@@ -1,0 +1,27 @@
+# Game versions
+
+## Choosing a version
+
+New local games and new network rooms default to **V2.1**. Choose **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.1 again. Cancelling leaves the current game intact.
+
+The creator's choice applies to the room, including the host, joining players, recovered seats and the TV. Refresh open browsers after updating the server so they load the current client. A game cannot switch interfaces midway through play.
+
+V2.1 changes the interface only. Both versions use the same original VGA artwork, prices, travel routes, time costs and turn rules. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+
+## What changed in V2.1
+
+- **Map and keyboard** — Select compact map districts with **Map view**. District labels no longer intercept phone taps on buildings. The topmost picker handles keyboard focus.
+- **Phones** — The compact display shows remaining time in the player bar. Portrait places frequent actions below the map, with two rows of named shortcuts on taller phones and a compact icon strip on shorter screens. Shops leave a strip of the map exposed. In landscape, **Hide actions** folds the action panel and **Actions** reopens it. End Week remains available.
+- **TV** — Open **TV controls** on the dedicated display. Choose Standard, Large or Extra Large. Movement and arrival highlights, compact inactive entries and reduced motion are optional. A diamond marks the shared location of grouped players. Turn-based TV games can follow the active player and show their district automatically. Simultaneous games keep the city overview. Display preferences apply to the current display session.
+
+Planning, repeat actions, tutorials and balance changes are outside this release. See the [phase 4 and 5 proposals](FUTURE-PLAY.md).
+
+## Compatibility and restoration
+
+The server records `gameVersion` on the room. New requests that omit the field use `"2.1"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
+
+The **V2** Git tag points to the original deployed source at `9540739b4cc523e605410d2672284bf588a14b4f`. Selecting V2 in setup uses the original presentation in the shared client. To inspect or rebuild the exact original release separately, run `git worktree add --detach ../FastLaneFamily-V2 V2` and build from that worktree using `npm ci` and `npm run build`. Keep the current worktree and saved-room volume intact.
+
+On the development machine, `backups/V2-9540739/` holds the original source archive, built client and SHA-256 manifest. These local backups exclude live rooms, certificates and deployment credentials. Back up room data separately before a server rollback.
+
+Use `npm run check`, `npm run build`, `npm run test:core` and `npm run test:protocol`. For browser checks point `FASTLANE_LAN_URL` at a disposable local server with its own data directory and run `npm run test:releases`. Keep public services stopped.

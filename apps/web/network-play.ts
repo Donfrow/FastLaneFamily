@@ -1,6 +1,7 @@
 ﻿import {districts,duration,locationById,money,travelDestinationBlock,type Command,type Receipt,type TravelMode} from '../../packages/game-core/index.ts'
 import {defaultTargets,hardshipUpdatePending,portraitForSeat} from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
+import {defaultRelease,isV21,setRelease,type GameVersion} from './release.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
 import {announcePublicTravel,escape,mapMarkup,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,seatColor,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
 import {action,availableHomeSite,faces,heading,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player,type VenueState} from './venue-view.ts'
@@ -57,6 +58,7 @@ type RoomMode = 'simultaneous' | 'turn-based' | 'turn-cast' | 'device-turns'
 type WaitingBoard = Pick<BoardView,'week'|'phase'|'active'|'winners'>
 type Seat = {id:number;name:string;portrait:string;presence:Presence}
 type Snapshot = {
+  gameVersion?:GameVersion;
   type:'snapshot'; role:'host'|'player'; code:string; capacity:number; revision:number; serverTime:number;
   mode?:RoomMode; manager?:boolean; hidePlayerTurns?:boolean;
   endedByHost?:boolean; bulletin?:TurnBulletin|null;
@@ -64,7 +66,7 @@ type Snapshot = {
   game:BoardView|WaitingBoard|null; seats:Seat[]; seat?:number; player?:Player|null; timeExhaustedWeek?:number;
   pending?:PendingRejoin[];
 }
-type Admission = {code:string;capacity:number;open:boolean;ended?:boolean;openSeats:number;mode?:RoomMode;dropped:{id:number;name:string}[];
+type Admission = {gameVersion?:GameVersion;code:string;capacity:number;open:boolean;ended?:boolean;openSeats:number;mode?:RoomMode;dropped:{id:number;name:string}[];
   hidePlayerTurns?:boolean;portraits?:{taken:string[];automatic:string}}
 type Reply = {snapshot?:Snapshot;receipt?:Receipt;recoverySecret?:string;pending?:boolean}
 type Form = 'home'|'devices'|'host'|'host-turn-based'|'host-turn-cast'|'host-device-turns'|'join'|'recover'
@@ -408,6 +410,7 @@ function update(next:Snapshot) {
   revisionTime = next.serverTime - Date.now()
   animationClock.sync(next.serverTime)
   snapshot = next
+  setRelease(next.gameVersion ?? '2')
   if (menuRequested) {
     const normalEntry = new URL(location.href)
     normalEntry.searchParams.delete('menu')
@@ -451,6 +454,7 @@ function update(next:Snapshot) {
 function removed(reason:string) {
   sessionEpoch++
   snapshot = null
+  setRelease(defaultRelease)
   castFrame = null
   watchingTurn = false
   rejected = true
@@ -694,7 +698,7 @@ function roomAdmission() {
     admission.mode === 'device-turns' ? (admission.hidePlayerTurns ? '<p>Players take turns. Waiting devices only show whose turn it is.</p>' :
       '<p>Players take turns. Anyone who chooses to watch can see the active game screen, including cash and inventory.</p>') :
     '<p>Players act at the same time. The host has a separate map screen.</p>'
-  return heading(title+escape(code),'home','Close room lookup')+style+`<section data-dropped-seats>${droppedSeatPicker(admission.dropped)}</section>`+details
+  return heading(title+escape(code),'home','Close room lookup')+`<p>Game version V${escape(admission.gameVersion ?? '2')}</p>`+style+`<section data-dropped-seats>${droppedSeatPicker(admission.dropped)}</section>`+details
 }
 
 function entryView() {
@@ -962,7 +966,7 @@ function controllerView(room:Snapshot,clocks:string,compactPhone?:string) {
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}${sound.toggleControls()}</div>
-    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
+    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>${isV21() ? 'Time left' : 'Hours'} <strong data-hud-time>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${action('recenter','Recenter')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}${managerButton}</div></header>${clocks}
     ${venueView(player,{...venue,
       purchase:venue.pane && isRetailSubview(venue.pane,venue.category,bankOpen) ? venue.retail.receipt : venue.purchase,
@@ -1537,7 +1541,7 @@ board.addEventListener('change',event => {
   } else if (input instanceof HTMLSelectElement && input.name === 'transportProfile' && input.form) {
     setupTransport = readTransport(new FormData(input.form))
   } else if ((input instanceof HTMLSelectElement || input instanceof HTMLInputElement) &&
-      input.form && ['home','startingCash','seed','openingProfile','initialScene','cbcPenalty'].includes(input.name) &&
+      input.form && ['gameVersion','home','startingCash','seed','openingProfile','initialScene','cbcPenalty'].includes(input.name) &&
       input.validity.valid) {
     opening = readStartingRules(new FormData(input.form))
   } else if (input instanceof HTMLInputElement && input.name === 'meal-destination' && prompt?.kind === 'buy') {

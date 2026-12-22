@@ -85,6 +85,7 @@ export function snapshot(room, session, now = Date.now(), publicBoard = projectP
   if (game && hidesPlayerTurns && !hiddenTurn) game.seats = game.seats.filter(seat => seat.id === session.seat);
   const view = {
     type: 'snapshot',
+    gameVersion: room.gameVersion ?? '2',
     role: session.role,
     mode: room.mode ?? 'simultaneous',
     code: room.code,
@@ -167,8 +168,9 @@ export function openRooms(path, { grace, briefing, changed }) {
     };
   }
 
-  function create({ capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
+  function create({ gameVersion = '2.1', capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
     openingProfile, initialScene, cbcPenalty, targets }, now) {
+    requireRoom(gameVersion === '2.1' || gameVersion === '2', 400, 'Choose V2.1 or V2.');
     let code;
     do {
       code = Array.from({ length: 6 }, () => roomAlphabet[randomInt(roomAlphabet.length)]).join('');
@@ -177,7 +179,7 @@ export function openRooms(path, { grace, briefing, changed }) {
     const recoverySecret = newToken();
     const playerManaged = isPlayerManagedMode(mode);
     const room = save({
-      schemaVersion: 1, code, capacity, mode, seed, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
+      schemaVersion: 1, gameVersion, code, capacity, mode, seed, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
       openingProfile, initialScene, cbcPenalty, created: now, revision: 0,
       ...(mode === 'device-turns' ? { hidePlayerTurns } : {}),
       host: playerManaged ? null : verifier(token), hostRecovery: verifier(recoverySecret),
@@ -214,7 +216,7 @@ export function openRooms(path, { grace, briefing, changed }) {
 
   function admission(room) {
     return {
-      code: room.code, capacity: room.capacity, mode: room.mode ?? 'simultaneous', advancedFood: room.advancedFood ?? false, open: !room.match,
+      code: room.code, gameVersion: room.gameVersion ?? '2', capacity: room.capacity, mode: room.mode ?? 'simultaneous', advancedFood: room.advancedFood ?? false, open: !room.match,
       ...(room.mode === 'device-turns' ? { hidePlayerTurns: room.hidePlayerTurns ?? false } : {}),
       ended: room.match?.phase === 'over',
       openSeats: room.match ? 0 : room.capacity - room.seats.length,

@@ -31,6 +31,55 @@
   overflow-wrap: anywhere;
 }
 
+html[data-release="2.1"] .public-group-anchor {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(45deg);
+  width: 11px;
+  height: 11px;
+  background: #ffe672;
+  border: 2px solid #141832;
+  box-shadow: 0 0 0 1px #fff5cf;
+}
+
+html[data-release="2.1"] #board[data-tv-display] {
+  & .tv-view-options {
+    display: grid;
+    gap: 6px;
+    margin: 4px 0 10px;
+    padding: 8px;
+    border: 1px solid var(--vga-frame);
+    min-width: 0;
+  }
+  & .tv-view-options legend { color: var(--vga-amber); }
+  & .tv-view-options label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 32px; }
+  & .tv-view-options input { width: 20px; height: 20px; accent-color: var(--vga-amber); }
+  & .tv-view-options select { color: var(--vga-text); background: var(--vga-control); font: inherit; }
+  & .pawns[data-public-pawns] .pawn {
+    transform-origin: bottom center;
+    transform: translate(-50%, -100%) scale(var(--tv-scale,1));
+  }
+  & .tv-seat {
+    font-size: calc(clamp(13px, 1.1vw, 19px) * var(--tv-scale,1));
+    overflow-wrap: anywhere;
+  }
+  & .tv-seat-name { align-items: start; }
+  & .tv-seat-name strong { white-space: normal; min-width: 0; }
+  & .tv-seat-name .public-seat-number { flex: none; }
+  & .room-roster li[data-current-turn] { background: #383651; }
+  & .room-roster li[data-minimized] .tv-seat > :not(.tv-seat-name) { display: none; }
+  & .room-roster li[data-minimized] .tv-seat { font-size: .85em; }
+  & .room-roster li[data-moving] { box-shadow: inset 0 -3px var(--pawn); }
+  & .room-roster li[data-arrived] { background: #175342; }
+  & .pawn[data-moving] .public-pawn-number { box-shadow: 0 0 0 2px white; }
+  & .pawn[data-arrived] .public-pawn-number { box-shadow: 0 0 0 3px #72ffa4, 0 0 0 5px #14253a; }
+  & .tv-seat :is([data-public-location], .public-route-name), & .tv-active-location {
+    font-size: calc(clamp(16px, 1.35vw, 28px) * var(--tv-scale,1));
+  }
+  @media (min-width: 760px) and (min-height: 400px) and (orientation: landscape) {
+    &:has(.host-info) { grid-template-columns: minmax(0, 1fr) min(36vw, calc(clamp(190px, 19vw, 320px) * var(--tv-scale,1))); }
+  }
+}
+
 @media (min-width: 760px) and (min-height: 400px) and (orientation: landscape) {
   [data-tv-display] .host-info .tv-seat {
     width: 100%;

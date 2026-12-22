@@ -1,3 +1,5 @@
+import {isV21} from './release.ts'
+
 const modalSelector = '.overlay.confirm[role="dialog"]'
 const privatePanelSelector = '.overlay:is(.phone,.hiring)[role="dialog"]'
 type NestedPanel = 'delivery' | 'hiring'
@@ -96,6 +98,8 @@ export function reviewFocus(board:HTMLElement) {
 
   document.addEventListener('keydown',event=>{
     if (event.key !== 'Tab' || board.querySelector('.setup-draft')) return
+    // A nested touch picker lives in the browser's top layer, outside the board.
+    if (isV21() && document.querySelector('dialog:modal')) return
     const modal = board.querySelector<HTMLElement>(modalSelector) ?? board.querySelector<HTMLElement>(privatePanelSelector)
     if (!modal) return
     const controls = modalControls(modal)
@@ -174,6 +178,7 @@ export function reviewFocus(board:HTMLElement) {
         if (target) {
           target.tabIndex = -1
           target.focus({preventScroll:true})
+          if (isV21()) target.scrollIntoView({block:'nearest',inline:'nearest'})
         } else recover()
         committedReceipt = undefined
         origin = undefined

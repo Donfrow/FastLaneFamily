@@ -1,4 +1,5 @@
 import {venueSymbol} from './venue-symbols.ts'
+import {isV21} from './release.ts'
 import './touch-select.css'
 
 const sources = 'select:not([multiple]):not([size])'
@@ -15,6 +16,7 @@ export function installTouchSelects(board:HTMLElement) {
   const options = dialog.querySelector<HTMLElement>('.touch-select-options')!
   const buttons = new WeakMap<HTMLSelectElement,HTMLButtonElement>()
   let opened:{source:HTMLSelectElement; key:string; label:string}|undefined
+  let focusedFinder:{trigger:HTMLButtonElement;key:string}|undefined
 
   function describe(select:HTMLSelectElement) {
     const labels = [...(select.labels ?? [])].map(label=>[...label.childNodes]
@@ -96,6 +98,11 @@ export function installTouchSelects(board:HTMLElement) {
         trigger.className = `${select.className} touch-select-trigger`.trim()
         trigger.setAttribute('data-touch-select-trigger','')
         trigger.setAttribute('aria-haspopup','dialog')
+        trigger.addEventListener('focus',()=>{
+          if (isV21() && select.dataset.mapIcon === 'destination-list') {
+            focusedFinder = {trigger:buttons.get(select)!,key:describe(select).key}
+          }
+        })
         trigger.addEventListener('click',event=>{
           // A picker nested inside a label owns the click, including its default label action.
           event.preventDefault()
@@ -108,6 +115,11 @@ export function installTouchSelects(board:HTMLElement) {
       }
       const label = describe(select).label
       if (trigger.getAttribute('aria-label') !== label) trigger.setAttribute('aria-label',label)
+      if (isV21()) {
+        const help = select.getAttribute('aria-describedby')
+        if (help) trigger.setAttribute('aria-describedby',help)
+        else trigger.removeAttribute('aria-describedby')
+      }
       const value = select.selectedOptions[0]?.label ?? 'Choose an option'
       if ((trigger.lastChild?.textContent ?? '') !== value) {
         trigger.textContent = value
@@ -123,12 +135,24 @@ export function installTouchSelects(board:HTMLElement) {
       const {key,source} = opened
       const replacement = selects.find(select=>describe(select).key === key)
       // A network refresh can redraw the same control while its dialog is open.
-      const optionValues = (select:HTMLSelectElement)=>JSON.stringify([...select.options].map(option=>[option.value,option.label,option.matches(':disabled')]))
+      const optionValues = (select:HTMLSelectElement)=>JSON.stringify([...select.options].map(option=>
+        [option.value,option.label,option.matches(':disabled'),isV21() && option.hidden,isV21() && option.selected]))
       if (replacement && !replacement.matches(':disabled') && optionValues(source) === optionValues(replacement)) opened.source = replacement
       else close()
     }
+    if (focusedFinder && !focusedFinder.trigger.isConnected) {
+      const {key} = focusedFinder
+      focusedFinder = undefined
+      if (isV21() && !opened && document.activeElement === document.body && !document.querySelector('dialog:modal')) {
+        const replacement = selects.find(select=>select.dataset.mapIcon === 'destination-list' && describe(select).key === key)
+        if (replacement && !replacement.closest('[inert]')) buttons.get(replacement)?.focus({preventScroll:true})
+      }
+    }
   }
 
+  document.addEventListener('focusin',event=>{
+    if (focusedFinder && event.target !== focusedFinder.trigger) focusedFinder = undefined
+  })
   dialog.querySelector('header button')!.addEventListener('click',close)
   dialog.addEventListener('keydown',event=>{ if (event.key === 'Escape') event.stopPropagation() })
   dialog.addEventListener('cancel',event=>{ event.preventDefault(); close() })

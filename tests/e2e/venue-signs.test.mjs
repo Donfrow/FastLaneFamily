@@ -105,6 +105,11 @@ test('TV preserves the original city artwork and separates six public badges',{
     await button(controllers[0],'End Week').click();
     await tv.locator('.public-pawn-end').first().waitFor();
     await checkStorefronts(tv,34);
+    await tv.locator('.public-group-anchor').waitFor();
+    await button(tv,'TV controls').click();
+    await tv.locator('[data-tv-option="scale"]').selectOption({label:'Extra Large'});
+    await tv.keyboard.press('Escape');
+    await tv.waitForFunction(()=>document.querySelector('.public-pawn-number')?.getBoundingClientRect().width > 28);
     await screenshot(tv,'tv-six.png');
     assert.equal(await tv.locator('[data-selected]').count(),0);
     const badges = tv.locator('.public-pawn-number,.public-pawn-end');

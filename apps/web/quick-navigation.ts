@@ -8,8 +8,11 @@ import {escape} from './ui-assets.ts'
 import {portraitImage} from './portrait-view.ts'
 import {formatHealth} from './score-view.ts'
 import {weeklyTime} from './week-time.ts'
+import {isV21} from './release.ts'
+import {venueSymbol} from './venue-symbols.ts'
 import './quick-navigation.css'
 import './destination-finder.css'
+import './compact-map.css'
 
 const finderSelector = '.map-destination-finder'
 const finderChoices = 'select[data-map-icon="destination-list"]'
@@ -52,8 +55,11 @@ function destinationFinder(player:Player,town:BoardView['town'],disabled:boolean
     }).join('')
     return `<optgroup label="${escape(district.name)}">${choices}</optgroup>`
   }).join('')
+  const here = isV21() && current && !player.trip
+    ? `<span>Current Location</span><strong class="current-venue" aria-hidden="true">${venueSymbol(current.id)}${escape(current.name)}</strong>`
+    : 'Current Location'
   return `<div class="map-destination-finder" role="group" aria-label="Destination finder" data-finder-seat="${player.id}">
-    ${action('current-location','Current Location',`data-map-icon="current-location"${current ? ` data-go="${escape(current.id)}" title="Open ${escape(current.name)}"` : ''}${disabled || player.trip || !current ? ' disabled' : ''}`)}
+    ${action('current-location',here,`data-map-icon="current-location"${current ? ` data-go="${escape(current.id)}" title="Open ${escape(current.name)}"` : ''}${disabled || player.trip || !current ? ' disabled' : ''}`)}
     <select data-map-icon="destination-list" aria-label="Destination"${disabled ? ' disabled' : ''}>
       <option value="" selected>Choose a destination</option>${groups}
     </select>
@@ -76,6 +82,7 @@ export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
   if (!player || !trip) return
   const timeBar = board.querySelector<HTMLProgressElement>('.map-clock-time progress')
   const timeText = board.querySelector<HTMLElement>('[data-map-time]')
+  const hudTime = isV21() ? board.querySelector<HTMLElement>('.hud [data-hud-time]') : null
   if (!timeBar) return
   return (now:number) => {
     const progress = tripProgress(trip,now)
@@ -86,6 +93,7 @@ export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
     timeBar.value = elapsed
     timeBar.setAttribute('aria-valuetext',mapTimeLabel(remaining))
     if (timeText) timeText.textContent = weeklyTime(elapsed)
+    if (hudTime) hudTime.textContent = duration(remaining)
   }
 }
 
@@ -112,7 +120,8 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
     ${phone}
     ${mapShortcut('city-map','city','Show City Map',`title="Show City Map" data-camera="city" aria-pressed="${options.map === 'city'}"${options.cityDisabled ? ' disabled' : ''}`)}
     </div>`
-  const endWeek = action('end','End Week',options.endDisabled ? 'disabled' : 'class="primary"')
+  const panelToggle = isV21() ? '<button type="button" class="map-panel-toggle" aria-expanded="true">Hide actions</button>' : ''
+  const endWeek = panelToggle + action('end','End Week',options.endDisabled ? 'disabled' : 'class="primary"')
   const status = `<div class="map-status private"><span class="map-week">Week: ${options.week}</span>
     <span class="map-cash">Cash ${money(options.cash,{grouped:true})}</span></div>`
   const name = escape(player.name)
@@ -140,8 +149,25 @@ export function preserveMapShortcutFocus(board:HTMLElement) {
   const seat = previous?.dataset.finderSeat
   const value = previous?.querySelector<HTMLSelectElement>(finderChoices)?.value ?? ''
   const panelScroll = previous?.closest('.map-action-content')?.scrollTop ?? 0
+  const collapsed = Boolean(previous?.closest('.map-action-panel[data-collapsed]'))
+  const toggleFocused = active?.matches('.map-panel-toggle')
   return () => {
     const finder = board.querySelector<HTMLElement>(finderSelector)
+    const rail = finder?.closest<HTMLElement>('.map-action-panel')
+    const toggle = rail?.querySelector<HTMLButtonElement>('.map-panel-toggle')
+    if (rail && toggle) {
+      const setFolded = (folded:boolean) => {
+        rail.toggleAttribute('data-collapsed',folded)
+        toggle.setAttribute('aria-expanded',String(!folded))
+        toggle.textContent = folded ? 'Actions' : 'Hide actions'
+      }
+      setFolded(collapsed && seat === finder?.dataset.finderSeat)
+      toggle.onclick = event => {
+        event.stopPropagation()
+        setFolded(!rail.hasAttribute('data-collapsed'))
+      }
+      if (toggleFocused) toggle.focus({preventScroll:true})
+    }
     const panel = finder?.closest('.map-action-content')
     if (panel && seat === finder?.dataset.finderSeat) panel.scrollTop = panelScroll
     const choices = finder?.querySelector<HTMLSelectElement>(finderChoices)

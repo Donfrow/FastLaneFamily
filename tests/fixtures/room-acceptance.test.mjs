@@ -16,6 +16,31 @@ function roomFixture(count = 3, targets) {
   return {rooms,room:rooms.get(room.code,500),tokens};
 }
 
+test('game versions belong to rooms, including legacy rooms without a version',()=>{
+  const rooms = openRooms(':memory:',{grace:500,briefing:300,changed:()=>{}});
+  for (const version of [undefined,'2','2.1','legacy']) {
+    const gameVersion = version === 'legacy' ? undefined : version;
+    const expected = version === 'legacy' ? '2' : version ?? '2.1';
+    const {room,token} = rooms.create({gameVersion,capacity:2,mode:'simultaneous',seed:42},100);
+    if (version === 'legacy') delete room.gameVersion;
+    const display = rooms.displayCredential(room);
+    const player = rooms.join(room,'Cedar',undefined,110);
+    rooms.setPresence(room,1,true,120);
+    rooms.start(room,200);
+    rooms.tick(501);
+    const loaded = rooms.get(room.code,502);
+    assert.equal(rooms.admission(loaded).gameVersion,expected);
+    assert.equal(rooms.displaySnapshot(loaded,display).gameVersion,expected);
+    for (const credential of [token,player.token]) {
+      assert.equal(snapshot(loaded,rooms.authorize(loaded,credential)).gameVersion,expected);
+    }
+    assert.equal(loaded.match.economyVersion,2);
+  }
+  for (const gameVersion of [null,'3',2,'']) {
+    assert.throws(()=>rooms.create({gameVersion,capacity:2},100),e=>e.status===400);
+  }
+});
+
 test('one broadcast shares the public board across six seats and the host while keeping private views separate',()=>{
   const {room,rooms,tokens} = roomFixture(6);
   const view = broadcastSnapshots(room);

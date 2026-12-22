@@ -2,7 +2,8 @@
   apply, createMatch, defaultTargets, districts, duration, locationById, money, projectLocalResults, projectPlayer,
   projectPublic, portraits, portraitForSeat, hardshipUpdatePending, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
 } from '../../packages/game-core/index.ts'
-import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
+import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls,versionPicker} from './setup-view.ts'
+import {defaultRelease,isV21,setRelease} from './release.ts'
 import {escape, mapMarkup, needsCityRoute, placePawns} from './map-view.ts'
 import {action,availableHomeSite,close,heading,faces,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
@@ -329,8 +330,8 @@ function setupView() {
   })
   const title = state ? 'New Game' : 'Play on one screen'
   return `<section class="overlay lobby${state ? ' setup-draft' : ''}" role="dialog" aria-label="${title}"${state ? ' aria-modal="true"' : ''}>${heading(title,'cancel-setup','Close setup')}
-    <form id="setup"><div class="setup-controls"><label>Players <select name="count" aria-label="Players">${options.join('')}</select></label></div>
-      ${startingRules(opening)}<div class="setup-names">${names.join('')}</div>
+    <form id="setup"><div class="setup-controls"><label>Players <select name="count" aria-label="Players">${options.join('')}</select></label>${versionPicker(opening)}</div>
+      ${startingRules(opening,false)}<div class="setup-names">${names.join('')}</div>
       ${advancedFoodControl(setupAdvancedFood)}
       ${transportSettings(setupTransport)}
       ${learningControls(learningOptions)}
@@ -411,7 +412,7 @@ function hud(player: Player,compactPhone?:string) {
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
-    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>Hours <strong>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
+    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>${isV21() ? 'Time left' : 'Hours'} <strong data-hud-time>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${action('recenter','Recenter',recenter ? '' : 'disabled')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}</div>
   </header>`
 }
@@ -784,6 +785,7 @@ board.addEventListener('click',event => {
     return
   }
   if (name === 'new-game' && (state?.phase === 'over' || (phone === 'menu' && !pending))) {
+    opening.gameVersion = defaultRelease
     setup = true
     render()
     board.querySelector<HTMLSelectElement>('#setup [name="count"]')?.focus()
@@ -881,7 +883,10 @@ board.addEventListener('click',event => {
     selection = button.matches('.retail-item-title,.workplace-role-title') && selection === item ? null : item ?? owned ?? null
     result = ''
     resultArt = ''
-  } else if (name === 'setup') setup = true
+  } else if (name === 'setup') {
+    opening.gameVersion = defaultRelease
+    setup = true
+  }
   else if (name === 'intro-music') intro = button.textContent === 'Play intro music'
   else if (name === 'ready') {
     audio.stop()
@@ -1599,8 +1604,10 @@ board.addEventListener('submit',event => {
   const form = new FormData(event.target)
   const names = Array.from({length:setupCount},(_,index) => String(form.get('player-'+index) ?? ''))
   const selections = Array.from({length:setupCount},(_,index) => String(form.get('portrait-'+index) ?? ''))
-  state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,...readStartingRules(form),targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
+  const {gameVersion,...rules} = readStartingRules(form)
+  state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,...rules,targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
     advancedFood:form.get('advanced-food') === 'on',transportProfile:readTransport(form),...readLearning(form)})
+  setRelease(gameVersion)
   newsSeenWeek = 0
   committedSetup = form
   readSetupDraft(form,setupCount)

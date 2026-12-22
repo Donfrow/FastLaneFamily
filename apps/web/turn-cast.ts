@@ -1,4 +1,5 @@
 import {placePawns,type BoardView} from './map-view.ts'
+import {isV21} from './release.ts'
 import {drawCourseLinks} from './career-view.ts'
 import {compactControllerQuery} from './quick-navigation.ts'
 import type {CastAudioFrame} from './turn-cast-audio.ts'
@@ -146,8 +147,9 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     const map = mirror?.querySelector<HTMLElement>('.map-frame')?.dataset.map
     if (!mirror || !map) return
     const now = animationTime()
-    placePawns(mirror,map,game,now,!motion.matches)
-    if (motion.matches || !game.seats.some(({trip})=>trip && !trip.hold && now < trip.endsAt)) {
+    const reduced = motion.matches || board.hasAttribute('data-tv-reduced')
+    placePawns(mirror,map,game,now,!reduced)
+    if (reduced || !game.seats.some(({trip})=>trip && !trip.hold && now < trip.endsAt)) {
       stopAnimation()
     } else if (animation === undefined) {
       animation = requestAnimationFrame(()=>{
@@ -251,7 +253,10 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
       if (area.scrollTop !== top || area.scrollLeft !== left) area.scrollTo(left,top)
     })
     paintPawns()
-    screen.style.visibility = ''
+    // Follow the public map only between decisions. Keep shops and prompts mirrored.
+    const mapOnly = isV21() && board.hasAttribute('data-tv-follow') &&
+      mirror.querySelector('.map-frame') && !mirror.querySelector('.venue,.phone,.overlay,[role="dialog"],.newspaper-reader,.private-notices:not(:empty)')
+    screen.style.visibility = mapOnly ? 'hidden' : ''
     drawCourseLinks(mirror,false)
   }
 
@@ -374,7 +379,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         }
         ${projectedVenueStyles}
       </style>` : ''
-      screen.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
+      screen.srcdoc = `<!doctype html><html data-release="${isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
       rendered = undefined
       screen.addEventListener('load',draw,{once:true})
       board.prepend(screen)

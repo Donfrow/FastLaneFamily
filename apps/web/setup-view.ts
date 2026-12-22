@@ -1,19 +1,29 @@
 import {defaultTargets,isOpeningProfile,isTargets,money,newMatchOpening,type OpeningProfile,type Targets} from '../../packages/game-core/index.ts'
 import {balancedApartmentRent} from '../../packages/game-core/housing.ts'
 import {isNewsPenalty,type Penalty} from '../../packages/game-core/news.ts'
+import {defaultRelease,type GameVersion} from './release.ts'
 
 const goals = (['money','comfort','education','career'] as const)
 type Opening = {
+  gameVersion:GameVersion;
   startingCash:number;home:string;seed:number;
   openingProfile:OpeningProfile;
   initialScene:'clear'|'protest'|'bridge'|'picket';
   cbcPenalty:Penalty;
 }
-export const defaultOpening:Opening = newMatchOpening
+export const defaultOpening:Opening = {...newMatchOpening,gameVersion:defaultRelease}
 const scenes:Record<Opening['initialScene'],string> = {clear:'Clear',protest:'Protest',bridge:'Bridge closure',picket:'Picket'}
 
-export function startingRules(options:Opening) {
-  return `<div class="setup-controls"><label>Starting home <select name="home">
+export function versionPicker(options:Opening) {
+  return `<label>Game version <select name="gameVersion" aria-label="Game version">
+    <option value="2.1"${options.gameVersion === '2.1' ? ' selected' : ''}>V2.1 (default)</option>
+    <option value="2"${options.gameVersion === '2' ? ' selected' : ''}>V2 (original)</option>
+    </select></label>`
+}
+
+export function startingRules(options:Opening,includeVersion = true) {
+  return `${includeVersion ? versionPicker(options) : ''}<div class="setup-controls">
+    <label class="setup-home">Starting home <select name="home">
     <option value="slum">Slum Lord Apartments · ${money(balancedApartmentRent.slum,{grouped:true})} per 4 weeks</option>
     <option value="gated" ${options.home === 'gated' ? 'selected' : ''}>Gated Community · ${money(balancedApartmentRent.gated,{grouped:true})} per 4 weeks</option>
     </select></label>
@@ -37,6 +47,7 @@ export function readStartingRules(fields:FormData):Opening {
   const penalty = fields.get('cbcPenalty')
   const openingProfile = fields.get('openingProfile')
   return {startingCash:Number.isSafeInteger(dollars*100) && dollars >= 0 ? dollars*100 : defaultOpening.startingCash,
+    gameVersion:fields.get('gameVersion') === '2' ? '2' : defaultRelease,
     home:fields.get('home') === 'gated' ? 'gated' : 'slum',
     seed:Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295 ? seed : defaultOpening.seed,
     openingProfile:isOpeningProfile(openingProfile) ? openingProfile : defaultOpening.openingProfile,

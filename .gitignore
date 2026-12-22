@@ -1,6 +1,7 @@
 /node_modules/
 /dist/
 /backups/art-*/
+/backups/V2-9540739/
 /.flf-data/
 /deploy/docker/.env
 /deploy/docker/tls/

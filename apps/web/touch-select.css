@@ -46,6 +46,11 @@ select[data-touch-select] { display: none !important; }
 }
 .touch-select-dialog h2 { margin: 0; font-size: 1rem; }
 .touch-select-dialog button { min-height: 44px; }
+html[data-release="2.1"] .touch-select-dialog header button { min-width: 44px; }
+html[data-release="2.1"] .touch-select-dialog button:focus-visible {
+  outline: 2px solid var(--vga-amber);
+  outline-offset: -3px;
+}
 .touch-select-options { display: grid; gap: 4px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
 .touch-select-options h3 { font-size: .875rem; margin: 8px 4px 2px; }
 .touch-select-options button { text-align: left; }

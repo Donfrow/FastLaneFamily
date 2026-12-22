@@ -5,6 +5,9 @@ import './retail-store.css'
 import './vga-chrome.css'
 import './mobile-venues.css'
 import {installTouchSelects} from './touch-select.ts'
+import {defaultRelease,setRelease} from './release.ts'
+
+setRelease(defaultRelease)
 
 if (location.pathname === '/display' || location.pathname === '/display/') {
   void import('./display.ts')
