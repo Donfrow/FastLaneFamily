@@ -90,6 +90,27 @@ async function visit(phone, location) {
   return venue;
 }
 
+async function checkPortraitVenue(venue) {
+  const layout = await venue.evaluate(node => {
+    const board = node.closest('#board');
+    const hud = board.querySelector(':scope > .hud').getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const reachable = element => {
+      const r = element.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 &&
+        element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    };
+    return {
+      gaps: [box.top - hud.bottom, innerHeight - box.bottom, box.left, innerWidth - box.right],
+      phone: reachable(board.querySelector('.hud .map-hud-phone button')),
+      close: reachable(node.querySelector('.panel-header .close')),
+      exposed: [...board.querySelectorAll('.map-viewport button')].filter(reachable).length,
+    };
+  });
+  assert(layout.gaps.every(gap => Math.abs(gap) <= 1) && layout.phone && layout.close &&
+    layout.exposed === 0, JSON.stringify(layout));
+}
+
 async function auditDistrict(browser, baseURL, district) {
   return withTurnCast(browser, baseURL, async (phone, tv) => {
     const visited = new Set();
@@ -97,6 +118,7 @@ async function auditDistrict(browser, baseURL, district) {
       try {
         const venue = await visit(phone, location);
         const measured = await inspectVenue(tv, location.id);
+        await checkPortraitVenue(venue);
         assert(measured.fits && measured.centered && measured.width >= .9, JSON.stringify(measured));
         assert(measured.heading >= 23, JSON.stringify(measured));
         assert(measured.controls.length > 0 && measured.controls.every(control => control.pixels >= 18),

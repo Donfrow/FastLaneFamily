@@ -640,3 +640,44 @@
     max-width: calc(100% - 2 * var(--window-margin));
   }
 }
+
+@media (orientation: portrait) and (max-width: 720px) {
+  html[data-release="2.3"] #board:not([inert]):has(> .map-viewport > .map-shell > .portrait-camera)
+    > .venue.apartment > .apartment-scene {
+    /* Keep the whole 3:2 scene and the equipment's percentage anchors together.
+       Reserve the rest of the window for a separately scrollable action list. */
+    --art-height: min(100cqw * 2 / 3, 58cqh);
+    background: var(--rail);
+    > .scenery-art {
+      inset: 0 0 auto;
+      width: calc(1.5 * var(--art-height));
+      height: var(--art-height);
+      margin-inline: auto;
+    }
+    > .portrait-worker {
+      bottom: calc(100% - var(--art-height));
+      right: calc(50% - .75 * var(--art-height));
+      width: min(42%, .63 * var(--art-height));
+    }
+    > :is(.apartment-info, .park-controls) {
+      inset: var(--art-height) 0 0;
+      width: auto;
+      max-width: none;
+      max-height: none;
+      align-content: start;
+      padding: 10px;
+      gap: 8px;
+    }
+    > .home-inspector {
+      width: calc(100% - 16px);
+      inset: 8px 8px auto;
+      max-height: calc(100% - 16px);
+    }
+    .home-inspector-header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--rail);
+    }
+  }
+}

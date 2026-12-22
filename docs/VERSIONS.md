@@ -10,6 +10,8 @@ All four versions share prices and turn rules. The V2.3 grid changes individual 
 
 ## What changed in V2.3
 
+Revision r6 fills the space below the player status bar when a location opens on portrait screens up to 720 CSS pixels wide. Phone remains available. Close the location to return to the same map and zoom level. Apartments and parks show the original artwork above a scrollable activity panel. The TV, landscape views and previous versions keep their existing layouts.
+
 New V2.3 games use the r4 street grid. Main Street has three full-width streets with a north-south road on each side. Threads and CBC face the middle street. The cinema and bank face the bottom street. South End has two cross streets. The parks and dispensary have direct street access, and the depot sits on the industrial service road. A warehouse picket still closes its only approach.
 
 The district maps, city overview and TV use the same 88 road segments. New V2.3 rooms store the grid choice at creation. Older rooms, including V2.3 lobbies and saved trips from before r4, retain the previous routes and maps. The previous build is tagged V2.3-r3 at 240eeea.
