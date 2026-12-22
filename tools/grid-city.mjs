@@ -4,7 +4,7 @@ import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import original from '../apps/web/map-data.json' with {type:'json'}
 import {gridRoads} from '../packages/game-core/grid.ts'
-import {sheet,save} from './draw-districts.mjs'
+import {sheet,save,markStreets} from './draw-districts.mjs'
 
 const [width,height]=original.city.size
 const terrain=sheet('city-map-terrain','')
@@ -14,6 +14,7 @@ const coords=Object.fromEntries(Object.entries(original.city.points).map(([k,[x,
   [k,[Math.round(x*width/100),Math.round(y*height/100)]]))
 
 Object.assign(coords,{
+  wally:[836,341],best:[926,341],
   'west-bw':[33,625],'west-park':[119,625],'west-be':[206,625],
   'main-mw':[302,401],threads:[397,401],news:[620,401],'main-me':[718,401],
   cinema:[397,481],bank:[620,481],
@@ -40,15 +41,10 @@ const moved={
 }
 for(const piece of original.city.pieces) {
   const key=piece.sprite.split('/').at(-1).replace(/^city-/,'').replace(/\.png$/,'')
-  const scale=moved[key]
-  if(!scale) {
-    pieces.push(piece)
-    lots[key]=original.city.lots[key]
-    continue
-  }
+  const scale=moved[key]??1
   const [x,y]=coords[key]
   const w=piece.box[2]*scale,h=piece.box[3]*scale
-  const [cx,base]=percent(x,y-10)
+  const [cx,base]=percent(x,y-(moved[key]?10:14))
   lots[key]=[cx,base-h/2,w,h]
   pieces.push({sprite:piece.sprite,box:[cx-w/2,base-h,w,h]})
 }
@@ -96,6 +92,20 @@ for(const radius of [10,6]) for(const [a,b,c,d] of segments) {
     pixels[y*width+x]=color
   }
 }
+// Remove the old sampled paint on both retained roads and new tiles before
+// marking the continuous grid. Keep the sidewalks and bridge rails intact.
+const streets=[...existing,...segments]
+for(const [a,b,c,d] of streets) {
+  const vertical=a===c
+  for(let i=vertical?b:a;i<=(vertical?d:c);i++) {
+    const center=vertical ? i*width+a : b*width+i
+    for(let j=-3;j<=3;j++) {
+      const p=center+j*(vertical?1:width)
+      if((pixels[p]>>16)>105) pixels[p]=terrain(520+i%30,477)
+    }
+  }
+}
+markStreets(pixels,width,streets,8)
 assert.equal(Object.keys(lots).length,34)
 for(const key of Object.keys(lots)) assert(points[key],key)
 const frame={size:[width,height],background:'grid/city.png',points,lots,pieces}

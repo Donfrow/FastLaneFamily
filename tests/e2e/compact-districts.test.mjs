@@ -54,6 +54,7 @@ test('Every grid road is drawn, crossings are real junctions and all stops face 
   const drawn = new Set();
   for (const {points,lots,paths} of Object.values(atlas)) {
     for (const [id,[x,center,,height]] of Object.entries(lots)) {
+      assert.equal(city.lots[id][0],city.points[id][0],id+' on city map');
       const gap = points[id][1]-center-height/2;
       assert.equal(points[id][0],x,id);
       assert(gap>0 && gap<3,id+' should face its own road stop');
@@ -64,6 +65,9 @@ test('Every grid road is drawn, crossings are real junctions and all stops face 
       drawn.add(id);
       assert.deepEqual(paths?.[id] ?? [],[],id);
       const [x,y] = points[a], [u,v] = points[b];
+      const [cx,cy] = city.points[a], [cu,cv] = city.points[b];
+      assert.deepEqual([Math.sign(u-x),Math.sign(v-y)],[Math.sign(cu-cx),Math.sign(cv-cy)],
+        id+' must run in the same direction on the district and city maps');
       assert((x===u)!==(y===v),id);
       const l = Math.min(x,u), r = Math.max(x,u), t = Math.min(y,v), bottom = Math.max(y,v);
       for (const other of segments) {

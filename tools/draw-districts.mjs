@@ -105,6 +105,27 @@ const shrubs=[
   [south,689,130,36,28],[main,210,10,33,25],[park,740,328,27,30],
 ]
 
+// All streets use the same dash phase through storefront stops. Only leave
+// gaps where streets actually meet, including the corners at the outer roads.
+export function markStreets(data,width,streets,clearance) {
+  const ends=new Map()
+  for(const [a,b,c,d] of streets) {
+    for(const key of [b*width+a,d*width+c])
+      ends.set(key,(ends.get(key)??0) | (a===c ? 1 : 2))
+  }
+  for(const [a,b,c,d] of streets) {
+    const vertical=a===c
+    const low=vertical?b:a, high=vertical?d:c
+    const start=low+(ends.get(b*width+a)===3 ? clearance : 0)
+    const end=high-(ends.get(d*width+c)===3 ? clearance : 0)
+    for(let i=start;i<=end;i++) {
+      if(i%22>=12) continue
+      const index=vertical ? i*width+a : b*width+i
+      for(let j=-2;j<2;j++) data[index+j*(vertical?1:width)]=curb[1]
+    }
+  }
+}
+
 export function drawDistrict(id,frame,segments,walks=[]) {
   const [size,height]=frame.size
   if(size!==height) throw Error('District must be square')
@@ -178,14 +199,13 @@ export function drawDistrict(id,frame,segments,walks=[]) {
       }
   }
   // Paint the union of the roads in layers so intersections have open asphalt.
-  for(const radius of [15,10,0]) for(const [a,b,c,d] of streets) {
+  for(const radius of [15,10]) for(const [a,b,c,d] of streets) {
     for(let y=Math.max(0,b-radius);y<=Math.min(size-1,d+radius);y++)
       for(let x=Math.max(0,a-radius);x<=Math.min(size-1,c+radius);x++){
         const along=a===c ? y:x
         const edge=Math.max(a-x,x-c,b-y,y-d)
         if(radius===15) data[y*size+x]=curb[edge===15?4:edge===11?0:along%10===0?5:edge===14?6:1+rnd(3)]
-        else if(radius===10) data[y*size+x]=asphalt[(a===c?Math.abs(x-a):Math.abs(y-b))===10?0:1+rnd(6)]
-        else if(along%18<8) data[y*size+x]=asphalt[7]
+        else data[y*size+x]=asphalt[(a===c?Math.abs(x-a):Math.abs(y-b))===10?0:1+rnd(6)]
       }
   }
   if(water && id!=='campus') {
@@ -196,5 +216,6 @@ export function drawDistrict(id,frame,segments,walks=[]) {
       data[(px(bridge)+j)*size+x]=main(943+depth+9-i,218+j)
     }
   }
+  markStreets(data,size,streets,12)
   save(id,size,data)
 }
