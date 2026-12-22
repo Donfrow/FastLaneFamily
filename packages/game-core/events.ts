@@ -1,4 +1,5 @@
 import town from './town-data.json' with {type:'json'}
+import {gridRoads} from './grid.ts'
 
 type RoadScene = keyof typeof town.scenes
 type MarketKind = 'inflation' | 'deflation' | 'market crash'
@@ -10,20 +11,23 @@ type SlumStory = {headline:string; venue:'slum'; residentDelayMinutes?:number}
 type CivicEvent = CompanyScandal | SlumStory
 
 const roadIds = new Set(town.roads.map(road => road.id))
+const gridRoadIds = new Set(gridRoads.map(road => road.id))
 const legacyBridges:Record<string,string> = {
   'ring-east:wally':'retail-nw:ring-east',
   'retail-freight:ring-se':'industry-corner:south-se',
 }
 
-function workplaceApproach(venue:string) {
-  return (town.roads.find(road => road.b === venue) ?? town.roads.find(road => road.a === venue))?.id
+function workplaceApproach(venue:string, grid = false) {
+  const roads = grid ? gridRoads : town.roads
+  return (roads.find(road => road.b === venue) ?? roads.find(road => road.a === venue))?.id
 }
 
 // In saved weeks, close the actual bridge or the current approach to the protested venue.
-export function currentRoadClosures(closed:string[], protest?:Partial<NonNullable<RoundEvents['workplaceProtest']>>) {
+export function currentRoadClosures(closed:string[], protest?:Partial<NonNullable<RoundEvents['workplaceProtest']>>, grid = false) {
+  const ids = grid ? gridRoadIds : roadIds
   return [...new Set(closed.flatMap(road => {
-    if (roadIds.has(road)) return [road]
-    const current = road === protest?.road && protest.venue ? workplaceApproach(protest.venue)
+    if (ids.has(road)) return [road]
+    const current = road === protest?.road && protest.venue ? workplaceApproach(protest.venue,grid)
       : Object.hasOwn(legacyBridges,road) ? legacyBridges[road] : undefined
     return current ? [current] : []
   }))]
@@ -304,10 +308,10 @@ export function venueEventBlock(events:RoundEvents|undefined, venue:string) {
   }
 }
 
-export function withWorkplaceProtest(events:RoundEvents, venue:string, headline:string, previous?:RoundEvents) {
+export function withWorkplaceProtest(events:RoundEvents, venue:string, headline:string, previous?:RoundEvents, grid = false) {
   if (events.week < 2 || events.news || events.roadScene !== 'clear' || (previous && previous.roadScene !== 'clear') ||
       venueEventBlock(events,venue) || !town.locations.some(location => location.id === venue)) return events
-  const road = workplaceApproach(venue)
+  const road = workplaceApproach(venue,grid)
   const news = {title:headline,info:'A protest has closed the workplace and its approach this week.'}
   return {...events,workplaceProtest:{venue,road},news,briefing:news,publicEvent:'civic' as const,
     closed:closures(events.roadScene,events.warehouseClosed,road)}

@@ -1,4 +1,5 @@
 import source from './town-data.json' with { type: 'json' }
+import {gridRoads} from './grid.ts'
 import {canCook, catalog, foodProjection, hasHomeComputer, inventoryFor, isGroceryPack, isShopQuantity, loseParkBelongings, pantryCapacity, prepareInventory, productById,quickGroceryPackSizes,
   repairAppliance, selectBreakdown, settleApplianceRepair, shopQuantityLimit, storageOf, storageUsed, storeAppliance, storeFood, storePurchasedAppliances,
   trimColdStock, useStock, type GroceryPack, type Inventory, type Product} from './inventory.ts'
@@ -181,7 +182,7 @@ type Seat = {
   trip?: Trip
   lastWorkedVenue?: string // Legacy saves may still carry the last shift location.
 }
-type TownView = {closed: string[]; news: {title:string; info:string} | null; vacancy: {version:number; available:boolean};
+type TownView = {grid?:boolean; closed: string[]; news: {title:string; info:string} | null; vacancy: {version:number; available:boolean};
   exchange?:ExchangeQuotes; warehouseClosed?:boolean; marketPercent?:number; protest?:{venue?:string;road?:string}; parkOccupied?:boolean}
 type Town = TownView & {events?:RoundEvents}
 export type Match = {
@@ -255,9 +256,10 @@ function ledger(): Ledger {
   return {purchases:0, fares:0, wages:0, minutesWorked:0, meals:[]}
 }
 
-function roundTown(week:number, seed:number, previous?:Town, vacancyAvailable = true, guided = true, initialScene?:InitialScene):Town {
+function roundTown(week:number, seed:number, previous?:Town, vacancyAvailable = true, guided = true, initialScene?:InitialScene, grid = previous?.grid):Town {
   const events = prepareEventWeek(seed,week,previous?.events,{initialScene,forceRoad:guided && seed === 42 && week === 2 ? 'protest' : undefined})
   return {
+    ...(grid ? {grid:true} : {}),
     closed:events.closed, news:events.briefing, warehouseClosed:events.warehouseClosed, marketPercent:events.market?.percent, events,
     vacancy:{version:(previous?.vacancy.version ?? 0) + 1, available:vacancyAvailable},
     exchange:prepareQuotes(seed,week,previous?.exchange,venue=>exchangeEventAdjustment(events,venue)),
@@ -266,7 +268,7 @@ function roundTown(week:number, seed:number, previous?:Town, vacancyAvailable = 
 
 export function createMatch(options: {names:string[]; mode:Mode; seed?:number; startingCash?:number; home?:string; targets?:Targets[]; portraits?:string[];
   advancedFood?:boolean; studyPercent?:number; careerTime?:CareerTime; transportProfile?:TransportProfile; starterRideshare?:boolean;
-  openingProfile?:OpeningProfile; initialScene?:InitialScene; cbcPenalty?:Penalty; economyVersion?:EconomyVersion}) {
+  openingProfile?:OpeningProfile; initialScene?:InitialScene; cbcPenalty?:Penalty; economyVersion?:EconomyVersion; grid?:boolean}) {
   const {names, mode, seed=42, startingCash=200000, home='slum', targets=[], portraits:choices=[],
     advancedFood=false, studyPercent=100, careerTime='fast', transportProfile='starter', starterRideshare=true,
     openingProfile='guided',initialScene='clear',cbcPenalty='standard'} = options
@@ -298,7 +300,7 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
       version:0, randomDraw:0, inventory:inventoryFor({home}), housing:initialHousing(home,1,options.economyVersion === 2),
       education:initialEducation(), workHistory:[], bank:newBankAccount(), retail:initialRetail(), transport:initialTransport(transportProfile), ledger:ledger(),
     })),
-    town:roundTown(1,seed,undefined,true,guided,initialScene),
+    town:roundTown(1,seed,undefined,true,guided,initialScene,options.grid),
     winners:[],
     receipts:{},
   }
@@ -448,10 +450,10 @@ function openingHeadlineUpdates(state:Match, opener:Seat|undefined) {
 export function projectPublic(state: Match) {
   const {events,...town} = state.town
   const opener = state.seats.find(inPlay)
-  const closed = currentRoadClosures(town.closed,events?.workplaceProtest)
+  const closed = currentRoadClosures(town.closed,events?.workplaceProtest,town.grid)
   const scene = events?.roadScene ?? 'clear'
   const workplace = events?.workplaceProtest
-  const protest = workplace ? {...workplace,road:workplace.road ? currentRoadClosures([workplace.road],workplace)[0] : undefined}
+  const protest = workplace ? {...workplace,road:workplace.road ? currentRoadClosures([workplace.road],workplace,town.grid)[0] : undefined}
     : (scene === 'clear' ? undefined : {
     road: source.scenes[scene].closed.find(road => closed.includes(road)),
   })
@@ -568,16 +570,27 @@ const legacyStops:Record<string,string> = {
 }
 
 // Only the topology is static. Apply current closures on every quote and redirect.
-const roadLinks = new Map<string, {neighbor:string; id:string; ticks:number}[]>()
-for (const {a,b,id,ticks} of roads) {
-  for (const [node,neighbor] of [[a,b],[b,a]]) {
-    const links = roadLinks.get(node) ?? []
-    links.push({neighbor,id,ticks})
-    roadLinks.set(node,links)
+function buildLinks(streets:readonly (typeof roads)[number][]) {
+  const roadLinks = new Map<string, {neighbor:string; id:string; ticks:number}[]>()
+  for (const {a,b,id,ticks} of streets) {
+    for (const [node,neighbor] of [[a,b],[b,a]]) {
+      const links = roadLinks.get(node) ?? []
+      links.push({neighbor,id,ticks})
+      roadLinks.set(node,links)
+    }
   }
+  return roadLinks
+}
+const originalLinks = buildLinks(roads)
+const gridLinks = buildLinks(gridRoads)
+
+function townRoutes(town:Town) {
+  const closed = currentRoadClosures(town.closed,town.events?.workplaceProtest ?? town.protest,town.grid)
+  const links = town.grid ? gridLinks : originalLinks
+  return (from:string,to:string)=>shortestRoute(from,to,closed,links)
 }
 
-function shortestRoute(origin: string, to: string, closed: string[]) {
+function shortestRoute(origin: string, to: string, closed: string[], roadLinks:typeof originalLinks) {
   const from = Object.hasOwn(legacyStops,origin) ? legacyStops[origin] : origin
   const pending = new Map([[from, 0]])
   const via = new Map<string, {node:string; ticks:number}>()
@@ -622,8 +635,7 @@ const rideshareQuoteOffsets:Record<RideshareTip,number> = {0:100_000_000,10:200_
 
 export function nearestFastFood(seat:Pick<Seat,'location'|'trip'>,town:TownView,now:number,blocked:readonly string[] = []) {
   const anchor = seat.trip && tripProgress(seat.trip,now).anchor
-  const closed = currentRoadClosures(town.closed,town.protest)
-  const route = (from:string,to:string) => shortestRoute(from,to,closed)
+  const route = townRoutes(town)
   let best:{id:string;ticks:number}|undefined
   for (const id of fastFoodVenues) {
     if (blocked.includes(id) || travelDestinationBlock(town,id)) continue
@@ -661,7 +673,7 @@ export function travelQuote(seat: Pick<Seat,'phase' | 'trip' | 'minutes' | 'loca
   if (seat.phase !== 'playing' || seat.trip || !seat.minutes || !locationById.has(destination)) return null
   if (travelDestinationBlock(town,destination)) return null
   if (!isTravelMode(mode)) return null
-  const route = shortestRoute(seat.location,destination,currentRoadClosures(town.closed,town.events?.workplaceProtest ?? town.protest))
+  const route = townRoutes(town)(seat.location,destination)
   if (!route) return null
   const rideshareTip = balanced && mode === 'rideshare' ? tip : undefined
   const {factor,fare:baseFare} = travelRules(mode,town,balanced,rideshareTip)
@@ -1156,7 +1168,7 @@ function prepareNews(match:Match,previous:Town,seats:Seat[],bankHeadline?:string
     incident:eventNewsIncident(events,bankHeadline),occupiedHeadline:Boolean(match.town.news || events.news),
     canProtest:previous.events?.roadScene === 'clear',
   })
-  const revised = applyNewsPublication(events,publication,previous.events)
+  const revised = applyNewsPublication(events,publication,previous.events,match.town.grid)
   match.town.events = revised
   match.town.closed = revised.closed
   if (revised.briefing) match.town.news = revised.briefing
@@ -1495,7 +1507,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
       const destinationBlock = travelDestinationBlock(match.town,action.destination)
       if (destinationBlock) return rejected(destinationBlock)
       const redirect = holdRedirect(trip,action.destination,now,action.id,{...rules,cash:seat.cash,minutes:seat.minutes,
-        duration:tripDuration,shortestRoute:(from,to)=>shortestRoute(from,to,currentRoadClosures(match.town.closed,match.town.events?.workplaceProtest))})
+        duration:tripDuration,shortestRoute:townRoutes(match.town)})
       if (!redirect.ok) return rejected(redirect.reason)
       if (action.type === 'redirectTravel') {
         const updated = resolveRedirect(redirect.trip,action.id,'confirm',now,{cash:seat.cash})

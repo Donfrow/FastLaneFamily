@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import atlas from '../../apps/web/districts-v23.json' with {type:'json'};
+import city from '../../apps/web/city-grid.json' with {type:'json'};
+import atlas from '../../apps/web/districts-grid.json' with {type:'json'};
+import {gridRoads} from '../../packages/game-core/grid.ts';
 import {travelQuote} from '../../packages/game-core/index.ts';
 import {browserDiagnostics,openBrowser,screenshot} from './browser.mjs';
 
@@ -12,46 +14,118 @@ const counts = {west:5,main:7,campus:7,night:4,retail:6,industry:5};
 const circuit = ['west','main','campus','main','night','main','retail','industry',
   'night','industry','retail','main','night','main','west'];
 
-test('Main Street and South End each have one two-way U serving four storefronts',()=>{
-  for (const [district,nodes,ticks] of [
-    ['main',['threads','cinema','bank','news'],3],
-    ['night',['south-market','employment','casino','bare'],7],
+const edgeId = (a,b)=>[a,b].sort().join(':');
+const edges = new Map(gridRoads.map(road=>[road.id,road]));
+function walk(location,destination,closed=[]) {
+  const seat = {location,phase:'playing',minutes:3600,cash:200,version:1};
+  return travelQuote(seat,{closed,grid:true},destination,'walk');
+}
+
+test('Main Street and South End cross streets run all the way between outer roads',()=>{
+  for (const [district,upper,lower] of [
+    ['main',['main-mw','threads','news','main-me'],['main-sw','cinema','bank','main-se']],
+    ['night',['south-mw','south-market','bare','south-me'],['south-sw','employment','casino','south-se']],
   ]) {
-    const {points,paths,lots} = atlas[district];
-    const [[left,top],[a,bottom],[b,y],[right,end]] = nodes.map(id=>points[id]);
-    assert(left<a && a<b && b<right && top<bottom,district);
-    assert.equal(y,bottom,district);
-    assert.equal(end,top,district);
-    for (const id of nodes) {
-      const [x,center,,height] = lots[id];
-      const gap = points[id][1] - center - height/2;
-      assert.equal(x,points[id][0],id);
-      assert(gap>0 && gap<3,id+' should face its own road stop');
-    }
-    for (const stops of [nodes,nodes.toReversed()]) {
-      const seat = {location:stops[0],phase:'playing',minutes:3600,cash:200,version:1};
-      const trip = travelQuote(seat,{closed:[]},stops.at(-1),'walk');
-      assert.deepEqual(trip.nodes,stops);
-      assert.equal(trip.ticks,ticks);
-      for (const [i,to] of stops.slice(1).entries()) {
-        const from = stops[i];
-        const edge = [from,to].sort().join(':');
-        const x = points[i===0 ? from : to][0];
-        assert.deepEqual(paths[edge] ?? [],i===1 ? [] : [[x,bottom]],edge);
+    const {points} = atlas[district];
+    for (const row of [upper,lower]) {
+      for (const [i,b] of row.slice(1).entries()) {
+        const a = row[i];
+        assert(edges.has(edgeId(a,b)),edgeId(a,b));
+        assert(points[a][0]<points[b][0] && points[a][1]===points[b][1],edgeId(a,b));
       }
+      const [,left,right] = row;
+      for (const [a,b] of [[left,right],[right,left]]) {
+        assert.deepEqual(walk(a,b).nodes,[a,b]);
+        assert(walk(a,b,[edgeId(a,b)]).nodes.length>2,'The closure should force an outer-road detour');
+      }
+    }
+    for (const side of [0,3]) {
+      const a = upper[side], b = lower[side];
+      assert.equal(points[a][0],points[b][0]);
+      assert(points[a][1]<points[b][1] && edges.has(edgeId(a,b)),edgeId(a,b));
+    }
+    for (const a of upper.slice(1,-1)) for (const b of lower.slice(1,-1)) {
+      assert(!edges.has(edgeId(a,b)),'Unexpected inner shortcut '+edgeId(a,b));
     }
   }
 });
 
-test('Retail Park keeps its straight shopping street',()=>{
-  const {points,paths} = atlas.retail;
-  const nodes = ['tom','retail-freight','bulk','bud'];
-  for (const [i,to] of nodes.slice(1).entries()) {
-    const from = nodes[i];
-    assert(points[from][0]<points[to][0]);
-    assert.equal(points[from][1],points[to][1]);
-    assert.deepEqual(paths[[from,to].sort().join(':')] ?? [],[]);
+test('Every grid road is drawn, crossings are real junctions and all stops face their doors',()=>{
+  const drawn = new Set();
+  for (const {points,lots,paths} of Object.values(atlas)) {
+    for (const [id,[x,center,,height]] of Object.entries(lots)) {
+      const gap = points[id][1]-center-height/2;
+      assert.equal(points[id][0],x,id);
+      assert(gap>0 && gap<3,id+' should face its own road stop');
+    }
+    const segments = [];
+    for (const {a,b,id} of gridRoads) {
+      if (!points[a] || !points[b]) continue;
+      drawn.add(id);
+      assert.deepEqual(paths?.[id] ?? [],[],id);
+      const [x,y] = points[a], [u,v] = points[b];
+      assert((x===u)!==(y===v),id);
+      const l = Math.min(x,u), r = Math.max(x,u), t = Math.min(y,v), bottom = Math.max(y,v);
+      for (const other of segments) {
+        const dx = Math.min(r,other.r)-Math.max(l,other.l);
+        const dy = Math.min(bottom,other.bottom)-Math.max(t,other.t);
+        if (dx<0 || dy<0) continue;
+        assert(dx===0 && dy===0 && (other.nodes.includes(a) || other.nodes.includes(b)),
+          id+' overlaps or crosses '+other.id+' without a junction');
+      }
+      segments.push({id,nodes:[a,b],l,r,t,bottom});
+    }
   }
+  assert.equal(edges.size,gridRoads.length);
+  assert.deepEqual(drawn,new Set(edges.keys()));
+});
+
+test('City and TV routes clear the buildings and keep aggregate walking cost within one percent',()=>{
+  for (const {a,b,id} of gridRoads) {
+    const [x,y]=city.points[a], [u,v]=city.points[b];
+    assert((x===u)!==(y===v),id);
+    for (const {sprite,box:[l,t,w,h]} of city.pieces) {
+      assert(Math.min(x,u)>=l+w || Math.max(x,u)<=l || Math.min(y,v)>=t+h || Math.max(y,v)<=t,
+        id+' crosses '+sprite);
+    }
+  }
+  const venues=Object.keys(city.lots);
+  assert.equal(venues.length,34);
+  let previous=0,current=0;
+  for (const [i,location] of venues.entries()) for (const to of venues.slice(i+1)) {
+    const seat={location,phase:'playing',minutes:3600,cash:200,version:1};
+    const before=travelQuote(seat,{closed:[]},to,'walk').ticks;
+    const after=walk(location,to).ticks;
+    assert(Math.abs(after-before)<=3,location+' to '+to);
+    previous+=before;
+    current+=after;
+  }
+  assert(Math.abs(current/previous-1)<.01);
+});
+
+test('Walks between every pair of grid venues are reversible and avoid closed roads',()=>{
+  const venues = Object.values(atlas).flatMap(frame=>Object.keys(frame.lots));
+  assert.equal(new Set(venues).size,34);
+  const checked = new Set();
+  const isolated = [];
+  for (const [index,from] of venues.entries()) for (const to of venues.slice(index+1)) {
+    const trip = walk(from,to);
+    assert.equal(trip.ticks,walk(to,from).ticks,from+' to '+to);
+    for (const [i,b] of trip.nodes.slice(1).entries()) {
+      const id = edgeId(trip.nodes[i],b);
+      assert.equal(edges.get(id)?.ticks,trip.weights[i],id);
+      if (checked.has(id)) continue;
+      checked.add(id);
+      const alternative = walk(from,to,[id]);
+      if (!alternative) {
+        isolated.push(id);
+        continue;
+      }
+      assert(alternative.nodes.slice(1).every((node,k)=>edgeId(alternative.nodes[k],node)!==id),id);
+    }
+  }
+  assert.deepEqual(checked,new Set(edges.keys()));
+  assert.deepEqual(isolated.sort(),['campus-bottom:main-campus','industry-lower-east:warehouse','ring-west:west-ne']);
 });
 
 async function start(browser,width,height,picket=false) {
@@ -109,14 +183,9 @@ async function layout(frame) {
     const art = images.map(img=>{
       const r = img.getBoundingClientRect();
       return {ratio:r.width/r.height,x:(r.left+r.width/2-map.left)/map.width,
-        y:(r.top+r.height/2-map.top)/map.height};
+        base:(r.bottom-map.top)/map.height};
     });
-    const middle = [...el.querySelectorAll('.destination')].filter(lot=>{
-      const r = lot.getBoundingClientRect();
-      const y = (r.top+r.height/2-map.top)/map.height;
-      return y>=.35 && y<=.65;
-    }).map(lot=>lot.dataset.go);
-    return {missed,art,middle,exits:[...el.querySelectorAll('.district-sign')].map(sign=>sign.dataset.camera)};
+    return {missed,art,exits:[...el.querySelectorAll('.district-sign')].map(sign=>sign.dataset.camera)};
   });
 }
 
@@ -134,11 +203,13 @@ test('V2.3 storefronts and reciprocal road signs are reachable at Fit', {timeout
         await frame.waitFor();
         if (!visited.has(map)) {
           const label = width+'x'+height+'-'+map;
-          const {missed,art,middle,exits} = await layout(frame);
+          const {missed,art,exits} = await layout(frame);
           assert.equal(art.length,counts[map],label);
-          if (middle.length<2) failures.push([label,'too few middle row destinations',middle]);
-          for (const [k,{ratio}] of art.entries()) {
+          for (const [k,{ratio,x,base}] of art.entries()) {
             const {sprite,box} = atlas[map].pieces[k];
+            // Portrait scaling preserves the bottom center, even on a short screen.
+            const door = [(box[0]+box[2]/2)/100,(box[1]+box[3])/100];
+            if (Math.hypot(x-door[0],base-door[1])>.005) failures.push([label,sprite,'wrong grid position',x,base,door]);
             if (Math.abs(ratio*box[3]/box[2]-1)>.02) failures.push([label,sprite,ratio,box[2]/box[3]]);
           }
           assert.equal(await frame.locator('.destination').count(),counts[map],label);
@@ -161,7 +232,7 @@ test('V2.3 storefronts and reciprocal road signs are reachable at Fit', {timeout
   } finally {await browser.close();}
 });
 
-test('West End Park preview follows the walking path bend after the last road junction',async()=>{
+test('West End Park preview follows the connected lower street',async()=>{
   const browser = await openBrowser();
   try {
     const {page,errors} = await start(browser,390,844);
@@ -169,14 +240,9 @@ test('West End Park preview follows the walking path bend after the last road ju
     await button(page.getByRole('dialog',{name:'Destination',exact:true}),'West End Park').tap();
     const path = page.locator('.portrait-route path');
     const d = await path.getAttribute('d');
-    const nodes = ['slum','dollar','west-ne','west-se','west-park'];
-    assert(atlas.west.paths['west-park:west-se']?.length);
-    const expected = [atlas.west.points.slum];
-    for (const [i,b] of nodes.slice(1).entries()) {
-      const a = nodes[i];
-      const via = atlas.west.paths?.[[a,b].sort().join(':')] ?? [];
-      expected.push(...(a<b ? via : via.toReversed()),atlas.west.points[b]);
-    }
+    const {nodes} = walk('slum','west-park');
+    assert(['west-bw','west-be'].includes(nodes.at(-2)));
+    const expected = nodes.map(id=>atlas.west.points[id]);
     const actual = d.split(' M').map(leg=>leg.split(' L')[1].split(',').map(Number));
     assert.equal(actual.length,expected.length-1);
     for (const [i,[x,y]] of actual.entries()) {

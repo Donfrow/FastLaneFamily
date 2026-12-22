@@ -181,6 +181,7 @@ export function openRooms(path, { grace, briefing, changed }) {
     const room = save({
       schemaVersion: 1, gameVersion, code, capacity, mode, seed, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
       openingProfile, initialScene, cbcPenalty, created: now, revision: 0,
+      ...(gameVersion === '2.3' ? {grid:true} : {}),
       ...(mode === 'device-turns' ? { hidePlayerTurns } : {}),
       host: playerManaged ? null : verifier(token), hostRecovery: verifier(recoverySecret),
       seats: playerManaged ? [makeSeat(1, name, portrait, token, now,targets)] : [],
@@ -309,6 +310,7 @@ export function openRooms(path, { grace, briefing, changed }) {
     room.match = createMatch({ names: room.seats.map(({ name }) => name), portraits: room.seats.map(({ id, portrait }) => portrait ?? portraitForSeat(id)),
       mode: isPlayerManagedMode(room.mode) || room.mode === 'turn-cast' ? 'turn-based' : room.mode ?? 'simultaneous', seed: room.seed, advancedFood: room.advancedFood ?? false,
       studyPercent: room.studyPercent, careerTime: room.careerTime, transportProfile:room.transportProfile, economyVersion:2,
+      grid:room.gameVersion === '2.3' && room.grid === true,
       startingCash:room.startingCash, home:room.home, openingProfile:room.openingProfile, initialScene:room.initialScene, cbcPenalty:room.cbcPenalty,
       targets:room.seats.map(seat=>seat.targets) });
     room.briefingUntil = now + briefing;

@@ -2,7 +2,8 @@
 export type GameVersion = '2' | '2.1' | '2.2' | '2.3'
 export const defaultRelease:GameVersion = '2.3'
 
-export function setRelease(version:GameVersion) {
+export function setRelease(version:GameVersion, grid=false) {
+  document.documentElement.toggleAttribute("data-grid", version === "2.3" && grid)
   if (document.documentElement.dataset.release !== version) document.documentElement.dataset.release = version
 }
 

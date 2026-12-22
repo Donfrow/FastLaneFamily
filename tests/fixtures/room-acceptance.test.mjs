@@ -18,11 +18,13 @@ function roomFixture(count = 3, targets) {
 
 test('game versions belong to rooms, including legacy rooms without a version',()=>{
   const rooms = openRooms(':memory:',{grace:500,briefing:300,changed:()=>{}});
-  for (const version of [undefined,'2','2.1','2.2','2.3','legacy']) {
-    const gameVersion = version === 'legacy' ? undefined : version;
-    const expected = version === 'legacy' ? '2' : version ?? '2.3';
+  for (const version of [undefined,'2','2.1','2.2','2.3','legacy','pre-grid']) {
+    const gameVersion = version === 'legacy' ? undefined : version === 'pre-grid' ? '2.3' : version;
+    const expected = version === 'legacy' ? '2' : gameVersion ?? '2.3';
+    const grid = expected === '2.3' && version !== 'pre-grid';
     const {room,token} = rooms.create({gameVersion,capacity:2,mode:'simultaneous',seed:42},100);
     if (version === 'legacy') delete room.gameVersion;
+    if (version === 'pre-grid') delete room.grid;
     const display = rooms.displayCredential(room);
     const player = rooms.join(room,'Cedar',undefined,110);
     rooms.setPresence(room,1,true,120);
@@ -31,8 +33,11 @@ test('game versions belong to rooms, including legacy rooms without a version',(
     const loaded = rooms.get(room.code,502);
     assert.equal(rooms.admission(loaded).gameVersion,expected);
     assert.equal(rooms.displaySnapshot(loaded,display).gameVersion,expected);
+    assert.equal(rooms.displaySnapshot(loaded,display).game.town.grid ?? false,grid);
     for (const credential of [token,player.token]) {
-      assert.equal(snapshot(loaded,rooms.authorize(loaded,credential)).gameVersion,expected);
+      const view = snapshot(loaded,rooms.authorize(loaded,credential));
+      assert.equal(view.gameVersion,expected);
+      assert.equal(view.game.town.grid ?? false,grid);
     }
     assert.equal(loaded.match.economyVersion,2);
   }

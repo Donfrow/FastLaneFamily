@@ -10,6 +10,45 @@ import { tripProgress, tripRevision } from '../../packages/game-core/travel-redi
 import { weekendOutcome } from '../../packages/game-core/weekend.ts';
 import { prepareEventWeek, withWorkplaceProtest } from '../../packages/game-core/events.ts';
 
+test('Grid matches, projections and redirects use the same cross streets while legacy routes stay intact', () => {
+  function play(grid) {
+    const game = beginWeek(createMatch({names:['Cedar'],mode:'simultaneous',grid}));
+    game.seats[0].location = 'threads';
+    return game;
+  }
+  const original = play();
+  assert.deepEqual(quoteTravel(original,1,'news','walk').nodes,['threads','cinema','bank','news']);
+  const game = play(true);
+  const town = projectPublic(game).town;
+  const quote = quoteTravel(game,1,'news','walk');
+  assert.deepEqual(quote.nodes,['threads','news']);
+  assert.deepEqual(travelQuote(projectPlayer(game,1),town,'news','walk').nodes,quote.nodes);
+  const detour = travelQuote(projectPlayer(game,1),{...town,closed:['news:threads']},'news','walk');
+  assert(detour.ticks>quote.ticks);
+  assert(detour.nodes.includes('main-mw'));
+  const departure = apply(game,{id:'go',seat:1,week:1,type:'travel',destination:'news',mode:'walk',quoteVersion:quote.version},0);
+  assert(departure.receipt.ok,departure.receipt.message);
+  const saved = JSON.parse(JSON.stringify(departure.state));
+  const redirect = apply(saved,{id:'turn',seat:1,week:1,type:'reviewRedirect',tripId:'go',routeRevision:0,destination:'cinema'},1);
+  assert(redirect.receipt.ok,redirect.receipt.message);
+  assert.deepEqual(redirect.state.seats[0].trip.hold.quote.nodes.slice(-3),['main-mw','main-sw','cinema']);
+  const next = apply(game,{id:'end',seat:1,week:1,type:'endWeek'},0).state;
+  assert.equal(next.week,2);
+  assert.equal(projectPublic(next).town.grid,true);
+  assert.deepEqual(quoteTravel(original,1,'news','walk').nodes,['threads','cinema','bank','news']);
+});
+
+test('Grid pickets block warehouse access and workplace protests affect the new street', () => {
+  const picket = beginWeek(createMatch({names:['Cedar'],mode:'simultaneous',grid:true,initialScene:'picket'}));
+  assert.equal(quoteTravel(picket,1,'warehouse','walk'),null);
+  const game = beginWeek(createMatch({names:['Cedar'],mode:'simultaneous',grid:true}));
+  const events = withWorkplaceProtest({...game.town.events,week:2},'news','CBC protest',undefined,true);
+  game.town.events = events;
+  game.town.closed = events.closed;
+  assert.deepEqual(projectPublic(game).town.closed,['news:threads']);
+  assert.equal(quoteTravel(game,1,'news','walk'),null);
+});
+
 test('Fresh simultaneous rooms roll normal road events and scripted opening protests become news', () => {
   function play(openingProfile, seed, initialScene) {
     return createMatch({names:['Cedar','Maple'],mode:'simultaneous',openingProfile,seed,initialScene});

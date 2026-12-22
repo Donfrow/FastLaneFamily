@@ -374,9 +374,9 @@ export function resolveNewsWeek(desk:NewsDesk, players:readonly NewsOwner[], wee
     kind:'followup',venue:active.venue,briefing:false}
 }
 
-export function applyNewsPublication(events:RoundEvents, publication:NewsPublication|undefined, previous?:RoundEvents):RoundEvents {
+export function applyNewsPublication(events:RoundEvents, publication:NewsPublication|undefined, previous?:RoundEvents, grid = false):RoundEvents {
   if (!publication || events.news) return events
-  if (publication.protest && publication.venue) return withWorkplaceProtest(events,publication.venue,publication.title,previous)
+  if (publication.protest && publication.venue) return withWorkplaceProtest(events,publication.venue,publication.title,previous,grid)
   const news = {title:publication.title,info:publication.info}
   const civic = publication.jobId && publication.venue
     ? {venue:publication.venue,headline:publication.title,jobId:publication.jobId,relatedJobs:publication.relatedJobs ?? []}

@@ -411,7 +411,7 @@ function update(next:Snapshot) {
   revisionTime = next.serverTime - Date.now()
   animationClock.sync(next.serverTime)
   snapshot = next
-  setRelease(next.gameVersion ?? '2')
+  setRelease(next.gameVersion ?? '2', next.game && 'town' in next.game ? next.game.town.grid : false)
   if (menuRequested) {
     const normalEntry = new URL(location.href)
     normalEntry.searchParams.delete('menu')

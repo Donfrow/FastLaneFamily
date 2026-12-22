@@ -1,4 +1,5 @@
-﻿import {mapAtlas,type Frame} from './map-atlas.ts'
+﻿import {gridRoads} from '../../packages/game-core/grid.ts'
+import {mapAtlas,type Frame} from './map-atlas.ts'
 import {locationById, locations, roads, projectPublic, travelDestinationBlock, travelQuote} from '../../packages/game-core/index.ts'
 import {tripProgress} from '../../packages/game-core/travel-redirect.ts'
 import {portraitImage} from './portrait-view.ts'
@@ -218,7 +219,7 @@ function protestMarkup(map:string, frame:Frame, view?:BoardView) {
   const protest = view?.town.protest
   if (!protest) return ''
   const lot = protest.venue ? frame.lots[protest.venue] : undefined
-  const road = roads.find(road => road.id === protest.road)
+  const road = (view?.town.grid ? gridRoads : roads).find(road => road.id === protest.road)
   let position:Point | undefined
   let below = false
   if (lot) {
@@ -303,7 +304,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
       data-go="${location.id}" ${markers} aria-label="${escape(location.name)}" title="${escape(location.name)}"${workingHere ? ' data-workplace' : ''}${description ? ` aria-description="${escape(description)}"` : ''}>
       <span>${escape(location.label)}</span>${sign}${workingHere ? '<span class="workplace-marker" aria-hidden="true">Work</span>' : ''}</button>`
   }) : []
-  const closures = roads.filter(road => view?.town.closed.includes(road.id)).flatMap(road => {
+  const closures = (view?.town.grid ? gridRoads : roads).filter(road => view?.town.closed.includes(road.id)).flatMap(road => {
     // Clear the open streets at each junction, as on the VGA map.
     const corner = road.id === 'corner:ring-west'
     const approach = corner || road.id === 'industry-lower-east:warehouse'

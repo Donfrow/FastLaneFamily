@@ -6,15 +6,17 @@ New local games and new network rooms default to **V2.3**. Choose **V2.2**, **V2
 
 The creator's choice applies to the room, including the host, joining players, recovered seats and the TV. Refresh open browsers after updating the server so they load the current client. A game cannot switch interfaces midway through play.
 
-All four versions share prices, road connections, time costs and turn rules. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+All four versions share prices and turn rules. The V2.3 grid changes individual travel routes and their costs. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
 
 ## What changed in V2.3
 
-Each of the six districts uses a new street layout and larger original building sprites. Main Street follows a two-way U from Threads past the cinema and bank to CBC. South End follows the same layout from the market past the jobs office and casino to Bare Necessities. West End moves the pawn shop and liquor store onto the middle street. The library and coffee shop share the middle row on campus. Retail Park and Industrial put Bulkco and the cracker factory in the middle.
+New V2.3 games use the r4 street grid. Main Street has three full-width streets with a north-south road on each side. Threads and CBC face the middle street. The cinema and bank face the bottom street. South End has two cross streets. The parks and dispensary have direct street access, and the depot sits on the industrial service road. A warehouse picket still closes its only approach.
 
-The city overview keeps the original positions of all 34 venues. District views keep the original connections and travel costs. All eight stops on the two U-shaped streets sit directly outside their storefronts. Other districts retain paths to parks, the dispensary and the loading depot. Movement, route previews, closure markers and the TV use the room's map. Existing games retain their version.
+The district maps, city overview and TV use the same 88 road segments. New V2.3 rooms store the grid choice at creation. Older rooms, including V2.3 lobbies and saved trips from before r4, retain the previous routes and maps. The previous build is tagged V2.3-r3 at 240eeea.
 
-Run `npm run map:generate` with Node 24 from the repository root to reproduce the six terrain PNGs and district coordinates. The layout lives in `tools/compact-town.mjs`. The terrain generator uses original scenery, a shared 256-color palette and the same road segments used by the player markers. It leaves the earlier assets unchanged.
+Walking speed is unchanged. Across all 561 unordered pairs of venues with open roads, total walking cost changed from 6,998 to 6,958 half-hour ticks. Individual routes range from three ticks shorter to two ticks longer. The comparison weights every pair equally.
+
+Run `npm run map:generate` with Node 24 from the repository root to reproduce the seven terrain PNGs and both coordinate files. Road connections and costs live in `packages/game-core/grid.ts`. The district and city layouts live in `tools/compact-town.mjs` and `tools/grid-city.mjs`. The generator leaves earlier assets unchanged.
 
 The tag `V2.2-backup` at `b95ea9f` captures the latest V2.2 source before this redesign, including the hourly clock and full-height terrain. The original `V2.2` release tag still points to `068d99f`. On this machine, `backups/V2.2-b95ea9f/` contains source.zip, dist.zip and SHA256.txt. These archives exclude live room data and private deployment credentials.
 

@@ -1610,9 +1610,9 @@ board.addEventListener('submit',event => {
   const names = Array.from({length:setupCount},(_,index) => String(form.get('player-'+index) ?? ''))
   const selections = Array.from({length:setupCount},(_,index) => String(form.get('portrait-'+index) ?? ''))
   const {gameVersion,...rules} = readStartingRules(form)
-  state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,...rules,targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
+  state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,grid:gameVersion === '2.3',...rules,targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
     advancedFood:form.get('advanced-food') === 'on',transportProfile:readTransport(form),...readLearning(form)})
-  setRelease(gameVersion)
+  setRelease(gameVersion,state.town.grid)
   clearPortraitPreferences()
   newsSeenWeek = 0
   committedSetup = form

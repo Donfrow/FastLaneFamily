@@ -12,8 +12,8 @@ function chunk(kind,bytes) {
 }
 
 // All source tile sheets in this repository use 1080x710 non-interlaced RGBA.
-function sheet(name) {
-  const b=readFileSync(root+'district-backgrounds/'+name+'.png')
+export function sheet(name,folder='district-backgrounds/') {
+  const b=readFileSync(root+folder+name+'.png')
   if (b.readUInt32BE(16)!==1080 || b.readUInt32BE(20)!==710 ||
       b[24]!==8 || b[25]!==6 || b[28]!==0) throw Error('Unexpected sheet '+name)
   const blocks=[]
@@ -81,13 +81,13 @@ function index(c) {
   cached.set(c,best)
   return best
 }
-function save(id,size,pixels) {
-  const lines=Buffer.alloc((size+1)*size)
+export function save(id,size,pixels,height=size) {
+  const lines=Buffer.alloc((size+1)*height)
   for(let i=0;i<pixels.length;i++) lines[i+1+Math.floor(i/size)]=index(pixels[i])
-  mkdirSync(root+'v23',{recursive:true})
-  writeFileSync(root+'v23/'+id+'.png',Buffer.concat([
+  mkdirSync(root+'grid',{recursive:true})
+  writeFileSync(root+'grid/'+id+'.png',Buffer.concat([
     Buffer.from('89504e470d0a1a0a','hex'),
-    chunk('IHDR',Buffer.concat([u32(size),u32(size),Buffer.from([8,3,0,0,0])])),
+    chunk('IHDR',Buffer.concat([u32(size),u32(height),Buffer.from([8,3,0,0,0])])),
     chunk('PLTE',Buffer.from(colors.flat())),
     chunk('IDAT',deflateSync(lines,{level:9})),chunk('IEND',Buffer.alloc(0))
   ]))

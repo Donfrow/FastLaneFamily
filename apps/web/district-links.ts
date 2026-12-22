@@ -13,6 +13,10 @@ const exits:Readonly<Record<string,readonly Exit[]>> = {
   retail:[['main','ring-east','west'],['industry','industry-upper-west','south']],
   industry:[['retail','retail-freight','north'],['night','south-se','west']],
 }
+const gridExits:Record<string,string> = {
+  'campus-link':'campus-bottom', 'retail-freight':'retail-bottom',
+  'south-sw':'south-mw', 'south-se':'south-me',
+}
 const names = new Map(districts.map(({id,name}) => [id,name]))
 const compactNames:Readonly<Record<string,string>> = {
   west:'West',main:'Main',night:'South',campus:'Campus',retail:'Retail',industry:'Industrial',
@@ -26,7 +30,7 @@ const arrows:Record<Edge,string> = {north:'↑',east:'→',south:'↓',west:'←
 export function districtLinks(map:string, points:Readonly<Record<string,readonly number[]>>) {
   if (map === 'city') {
     const links = districts.map(({id,name}) => {
-      const [x,y] = cityTitles[id]
+      const [x,y] = points['main-mw'] && id==='retail' ? [86.5,31] : cityTitles[id]
       return `<button type="button" data-camera="${id}" aria-label="Show ${escape(name)}"
         title="${escape(name)}" style="--district-x:${x}%;--district-y:${y}%">
         <span class="district-sign-name">${escape(name)}</span><span class="district-sign-short">${compactNames[id]}</span></button>`
@@ -36,7 +40,7 @@ export function districtLinks(map:string, points:Readonly<Record<string,readonly
   const roads = exits[map]
   if (!roads) return ''
   const links = roads.map(([district,road,edge,approach]) => {
-    const [x,y] = points[road]
+    const [x,y] = points[road] ?? points[gridExits[road]]
     const lateral = edge === 'east' || edge === 'west'
     const position = lateral ? y : x
     const name = names.get(district)!

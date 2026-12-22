@@ -351,7 +351,7 @@ async function sync() {
       }
       next = {...cached,serverTime:update.serverTime}
     } else next = update
-    setRelease(next.gameVersion ?? '2')
+    setRelease(next.gameVersion ?? '2', next.game?.town.grid)
     if (nextHostControls && next.game?.phase === 'over' && (next.endedByHost || !snapshot)) {
       returnToStart()
       return
