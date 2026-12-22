@@ -10,9 +10,9 @@ All three versions use the same original VGA artwork, prices, travel routes, tim
 
 ## What changed in V2.2
 
-Portrait phone maps up to 720 CSS pixels wide open with closer district framing. Drag the map or pinch to zoom. Use the plus and minus buttons for one-handed zoom, **Fit** for the whole district, and **Recenter** to return to your location. **Names** displays short storefront signs and zooms in when needed. **Hide actions** expands the available map area. End Week stays accessible.
+Portrait phone maps up to 720 CSS pixels wide open in **Fit** so the entire district is visible. Each district uses its own terrain from edge to edge. The clock shows whole hours remaining, then **<1h** until time runs out. Travel calculations still use minutes. Pinch to zoom and drag to pan. Tap **Fit** to restore the full view or **Recenter** to return to your location. Opening a building swaps Recenter for Phone in the same space. Closing it restores Recenter without resizing the map. **Names** displays short storefront signs and zooms in when needed. **Hide actions** expands the available map area. End Week stays accessible.
 
-A gold outline marks your location. A house marks home and a briefcase marks work. Select a destination in the finder to preview the road when the current map contains the route. For trips between districts, use **City Map**. The city opens at full extent and includes six district buttons when the screen has enough space. Travel still requires confirmation.
+A gold outline marks your location. A house marks home and a briefcase marks work. Select a destination in the finder to preview the road when the current map contains the route. For trips between districts, use **City Map**. The city opens at full extent and includes six district buttons when the screen has enough space. Those buttons stay visible when you zoom. Within a district, road signs follow the visible edges as you pan. Tap a sign to switch districts without moving your player. Travel still requires confirmation.
 
 The camera follows moving players while motion is enabled. Zoom and names are remembered per player and district in the current page session. Reloading resets them. Camera positions and gestures stay on the device. The TV keeps its independent V2.1 display options. The same artwork, road coordinates and game state are used throughout.
 

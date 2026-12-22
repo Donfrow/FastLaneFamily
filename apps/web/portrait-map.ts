@@ -5,9 +5,6 @@ type Point = {x:number;y:number}
 type View = Point & {zoom:number;names:boolean}
 const portrait = matchMedia('(orientation: portrait) and (max-width: 720px)')
 const clamp = (v:number,min:number,max:number)=>Math.min(max,Math.max(min,v))
-// Use the centre of each district's storefronts rather than the full grass border.
-const centres:Record<string,number> = {west:.525,main:.49,night:.49,campus:.516,retail:.493,industry:.57}
-const districtZoom:Record<string,number> = {campus:1.24,retail:1.42}
 const preferences = new Map<string,Pick<View,'zoom'|'names'>>()
 let current:{frame:HTMLElement;owner:string;map:string;view:View;seat:number;moving:boolean;
   dispose:()=>void;paint:()=>void;follow:(point:number[])=>void}|undefined
@@ -16,7 +13,7 @@ let resetOwner:string|undefined
 
 function startingView(map:string,owner:string):View {
   const saved=preferences.get(owner+'|'+map)
-  return {x:centres[map] ?? .5,y:.5,zoom:map==='city'?1:saved?.zoom ?? districtZoom[map] ?? 1.5,names:saved?.names ?? true}
+  return {x:.5,y:.5,zoom:map==='city'?1:saved?.zoom ?? 1,names:saved?.names ?? true}
 }
 
 export function clearPortraitPreferences() {
@@ -28,7 +25,7 @@ export function resetPortrait() {
   if (!current) return
   const {view,map,owner,paint} = current
   resetOwner=owner
-  Object.assign(view,startingView(map,owner),{zoom:map==='city'?1:Math.max(1.5,view.zoom)})
+  Object.assign(view,startingView(map,owner),{zoom:map==='city'?1:view.zoom})
   const here=current.frame.querySelector<HTMLElement>('.destination[data-here]')
   if (here && map!=='city') {
     view.x=parseFloat(here.style.left)/100
@@ -66,21 +63,36 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
   const max = map==='city'?6:3
   const readable = map==='city'?1400:360
   const tools = board.querySelectorAll<HTMLButtonElement>('.portrait-tools [data-zoom]')
-  let width=0,height=0,fit=0,left=0,top=0
+  const exits = [...frame.querySelectorAll<HTMLElement>('.district-sign')].map(button=>({
+    button,
+    lateral:button.dataset.edge==='east' || button.dataset.edge==='west',
+    fraction:parseFloat(button.style.getPropertyValue('--exit-position'))/100,
+  }))
+  let width=0,height=0,fit=0,fitHeight=0,left=0,top=0
   let lastWidth=0,lastNames=false
   function paint() {
     if (!fit) return
-    const fw=fit*view.zoom, fh=fw*h/w
+    const fw=fit*view.zoom, fh=fitHeight*view.zoom
     const offset = (viewport:number,size:number,centre:number)=>size<=viewport ?
       (viewport-size)/2 : clamp(viewport/2-centre*size,viewport-size,0)
     left=offset(width,fw,view.x)
-    top=offset(height,fh,view.y)
+    const jumps=map==='city' && height-fitHeight>=104
+    const inset=jumps ? 52 : 0
+    top=inset+offset(height-2*inset,fh,view.y)
     view.x=(width/2-left)/fw
-    view.y=(height/2-top)/fh
+    view.y=fh<=height-2*inset ? .5 : (height/2-top)/fh
     frame!.style.setProperty('--camera-x',left+'px')
     frame!.style.setProperty('--camera-y',top+'px')
-    camera.classList.toggle('city-jumps',map==='city' && fw<=width+1 && height-fh>=104)
-    camera.classList.toggle('district-overflow',map!=='city' && fw>width+1)
+    camera.classList.toggle('city-jumps',jumps)
+    // Keep exits on the visible edge, following their road as the map pans.
+    const clipped = map!=='city' && (fw>width+.01 || fh>height+.01)
+    camera.classList.toggle('district-overflow',clipped)
+    if (clipped) {
+      for (const {button,lateral,fraction} of exits) {
+        const position = lateral ? fraction*fh+Math.min(0,top) : fraction*fw+Math.min(0,left)
+        button.style.setProperty('--visible-exit',position+'px')
+      }
+    }
     if (lastWidth===fw && lastNames===view.names) return
     lastWidth=fw
     lastNames=view.names
@@ -91,21 +103,20 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
     for (const button of tools) {
       const action=button.dataset.zoom
       if (action==='names') button.setAttribute('aria-pressed',String(view.names && fw>=readable))
-      if (action==='in' || action==='out') button.disabled = action==='in' ? view.zoom>=max : view.zoom<=1
     }
   }
   function resize() {
-    const wasShort=height>0 && width<=330 && fit*view.zoom*h/w>height*1.25
     width=camera.clientWidth
     height=camera.clientHeight
-    fit=Math.min(width,height*w/h)
-    if (!wasShort && map!=='city' && !moving && height && (width<=330 || window.innerHeight<690) &&
-        fit*view.zoom*h/w>height*1.25 && Math.abs(view.y-.5)<.02) {
-      const row=camera.querySelector<HTMLElement>('.destination[data-selected]') ??
-        camera.querySelector<HTMLElement>('.destination[data-here]') ??
-        camera.querySelector<HTMLElement>('.destination')
-      view.y=row ? parseFloat(row.style.top)/100 : .18
-    }
+    camera.style.setProperty('--viewport-width',width+'px')
+    camera.style.setProperty('--viewport-height',height+'px')
+    if (!width || !height) return
+    // District terrain and road coordinates fill the viewport together.
+    // Keep the city overview at its original ratio with room for jump rows.
+    fit=map==='city' ? Math.min(width,height*w/h) : width
+    fitHeight=map==='city' ? fit*h/w : height
+    camera.style.setProperty('--sprite-scale',String(Math.min(1,fit*h/w/fitHeight)))
+    lastWidth=0
     paint()
   }
   function remember() {
@@ -122,8 +133,6 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
         } else view.names=!view.names
         break
       case 'fit': view.x=view.y=.5;view.zoom=1;break
-      case 'in': view.zoom=Math.min(max,view.zoom*1.25);break
-      case 'out': view.zoom=Math.max(1,view.zoom/1.25);break
     }
     remember()
     paint()
@@ -163,7 +172,7 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
     view.zoom=span ? clamp(zoom*g.distance/span,1,max) : zoom
     const scale=view.zoom/zoom
     view.x=(width/2+rect.x-g.x+(start.x-origin.x)*scale)/(fit*view.zoom)
-    view.y=(height/2+rect.y-g.y+(start.y-origin.y)*scale)/(fit*view.zoom*h/w)
+    view.y=(height/2+rect.y-g.y+(start.y-origin.y)*scale)/(fitHeight*view.zoom)
     paint()
   },options)
   function end(event:PointerEvent) {

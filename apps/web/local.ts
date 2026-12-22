@@ -1,5 +1,5 @@
 ﻿import {
-  apply, createMatch, defaultTargets, districts, duration, locationById, money, projectLocalResults, projectPlayer,
+  apply, createMatch, defaultTargets, districts, locationById, money, projectLocalResults, projectPlayer,
   projectPublic, portraits, portraitForSeat, hardshipUpdatePending, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
 } from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls,versionPicker} from './setup-view.ts'
@@ -15,7 +15,7 @@ import {clearRetailInspection,focusRetailAction,focusRetailRow,newRetailVisit,re
 import {housingCommand,housingConfirmation,housingPhone,housingReview,type HousingReview} from './housing-view.ts'
 import {courseInspectionCategory,defaultLearning,defaultUniversityCategory,drawCourseLinks,focusInspectedCourse,focusOfficeJob,focusStudyButton,hudAdvancement,learningControls,officeApplication,phoneJobAlerts,readLearning,studyCommand,universityEntryCategory,universityPreferences} from './career-view.ts'
 import {hudVitals,phoneScores} from './score-view.ts'
-import {compactControllerQuery,dockMapClocks,focusMapShortcut,mapControls,mapShortcutPlacement,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
+import {compactControllerQuery,dockMapClocks,focusMapShortcut,hudDuration,mapControls,mapShortcutPlacement,mapTimeUpdater,preserveMapShortcutFocus,quickTarget,workplace} from './quick-navigation.ts'
 import {bankConfirmation,bankReview,defaultBankDraft,isBankActionType,setBankTickerPaused,updateBankDraft,type BankReview} from './bank-view.ts'
 import {focusPawnTitle,pawnConfirmation,pawnReview,repairReview,type PawnReview} from './pawn-view.ts'
 import {deliveryConfirmation,deliveryPanel,deliveryPurchaseMessage,deliveryReceipt,deliveryReview,deliveryTipCategory,foodOfferVisible,isDeliveryCategory,isDeliveryMenu,isDeliveryPage,isDeliveryPurchase,isPrimeCategory,newDeliveryDraft,phoneAppLinks,type DeliveryPage,type DeliveryReview} from './delivery-view.ts'
@@ -413,7 +413,7 @@ function hud(player: Player,compactPhone?:string) {
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
-    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>${isV21() ? 'Time left' : 'Hours'} <strong data-hud-time>${duration(player.minutes)}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
+    <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>${isV21() ? 'Time left' : 'Hours'} <strong data-hud-time>${escape(hudDuration(player.minutes))}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${action('recenter','Recenter',recenter ? '' : 'disabled')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}</div>
   </header>`
 }

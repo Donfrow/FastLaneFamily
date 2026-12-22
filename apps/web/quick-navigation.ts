@@ -8,7 +8,7 @@ import {escape} from './ui-assets.ts'
 import {portraitImage} from './portrait-view.ts'
 import {formatHealth} from './score-view.ts'
 import {weeklyTime} from './week-time.ts'
-import {isV21} from './release.ts'
+import {isV21,isV22} from './release.ts'
 import {venueSymbol} from './venue-symbols.ts'
 import './quick-navigation.css'
 import './destination-finder.css'
@@ -77,6 +77,11 @@ function mapTimeLabel(remaining:number) {
   return `${weeklyTime(elapsedMapTime(remaining))} used this week, ${duration(remaining)} remaining`
 }
 
+export function hudDuration(minutes:number) {
+  if (!isV22()) return duration(minutes)
+  return minutes > 0 && minutes < 60 ? '<1h' : Math.floor(minutes/60)+'h'
+}
+
 export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
   const trip = player?.trip
   if (!player || !trip) return
@@ -93,7 +98,10 @@ export function mapTimeUpdater(board:HTMLElement,player:Player|null|undefined) {
     timeBar.value = elapsed
     timeBar.setAttribute('aria-valuetext',mapTimeLabel(remaining))
     if (timeText) timeText.textContent = weeklyTime(elapsed)
-    if (hudTime) hudTime.textContent = duration(remaining)
+    if (hudTime) {
+      const label = hudDuration(remaining)
+      if (hudTime.textContent !== label) hudTime.textContent = label
+    }
   }
 }
 

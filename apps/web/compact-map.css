@@ -1,6 +1,20 @@
 /* The local and network controllers share the same compact layout. */
 .map-panel-toggle, .current-venue { display: none; }
 
+/* Keep the meal counter stationary at 10h, 9h, <1h and 0h. */
+html[data-release="2.2"] .hud [data-hud-time] {
+  display: inline-block;
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  inline-size: 3ch;
+}
+
+@media (max-width: 380px) {
+  html[data-release="2.2"] .hud .stats {
+    --hud-stat-gap: 4px;
+  }
+}
+
 @media (max-width: 720px), (max-height: 520px) {
   html:is([data-release="2.1"],[data-release="2.2"]) #board:has(> .map-viewport > .map-action-panel) {
     --map-clock-height: 0px;
@@ -11,7 +25,7 @@
     .map-clocks, .map-status, .map-shell:has(.map-week-controls)::before { display: none; }
     .city-district-links { display: none; }
     > .hud { margin: 2px 3px 0; padding: 2px 5px; gap: 2px 5px; }
-    .hud :is(.who,.stats,.shortcuts) { gap: 3px 6px; }
+    .hud :is(.who,.stats,.shortcuts) { gap: 3px var(--hud-stat-gap, 6px); }
     .hud :is(.audio-toggle, .shortcuts button), .camera :is(select,button), .map-end-actions button {
       min-width: 44px;
       min-height: 44px;

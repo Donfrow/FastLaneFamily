@@ -262,7 +262,7 @@ export function previewPortraitRoute(board:HTMLElement,player:Parameters<typeof 
 }
 
 const streetNames:Record<string,string> = {
-  slum:'Slum Lord',pawn:'Pawn Again',liquor:'Hops', 'west-park':'Park',corner:'Corner Stop',
+  slum:'Slum Lord',pawn:'Pawn',liquor:'Hops', 'west-park':'Park',corner:'Corner Stop',
   poutine:'Poutine',tavern:'BJ\u2019s',bank:'Bank',news:'CBC', 'south-market':'Knechtel\u2019s',
   employment:'Jobs',casino:'Casino',bare:'Bare',gated:'Gated',uni:'University',techno:'Techno',
   hospital:'Hospital',library:'Library',pizza:'Coffee','river-park':'Park',best:'Best Buyish',
@@ -270,10 +270,8 @@ const streetNames:Record<string,string> = {
   'hernias-lumber':'Lumber',warehouse:'Warehouse'
 }
 const cameraTools = `<div class="portrait-tools" role="group" aria-label="Map controls">
-  <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
   <button type="button" data-zoom="fit" aria-label="Fit map">Fit</button>
   <button type="button" data-zoom="names" aria-pressed="true">Names</button>
-  <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
 </div>`
 
 export function mapMarkup(map: string, view?: BoardView, interactive = false, workplace?:string, showPublicRoutes = false,
@@ -292,6 +290,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const [x,y,w,h] = lot
     const workingHere = location.id === workplace
     const blocked = view && travelDestinationBlock(view.town,location.id)
+    const anchor = detail && map !== 'city' ? `;--lot-base:${y+h/2}%;--lot-height:${h}%` : ''
     const markers = detail ? [
       active && !active.trip && active.location === location.id ? 'data-here' : '',
       active?.trip?.nodes.at(-1) === location.id ? 'data-arriving' : '',
@@ -299,7 +298,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     ].join(' ') : ''
     const sign = detail ? '<span class="portrait-name" aria-hidden="true">'+escape(streetNames[location.id] ?? location.label)+'</span>' : ''
     const description = [blocked,workingHere ? 'Your workplace' : ''].filter(Boolean).join(' ')
-    return `<button type="button" class="destination" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"
+    return `<button type="button" class="destination" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%${anchor}"
       data-go="${location.id}" ${markers} aria-label="${escape(location.name)}" title="${escape(location.name)}"${workingHere ? ' data-workplace' : ''}${description ? ` aria-description="${escape(description)}"` : ''}>
       <span>${escape(location.label)}</span>${sign}${workingHere ? '<span class="workplace-marker" aria-hidden="true">Work</span>' : ''}</button>`
   }) : []
@@ -343,10 +342,10 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     <div class="map-frame" data-map="${map}" style="background-image:var(--map-art-image)">
     <div class="map-art" aria-hidden="true">${pieces.join('')}</div>${closures.join('')}${protestMarkup(map,frame,view)}${targets.join('')}${interactive ? districtLinks(map,frame.points) : ''}<div class="pawns" aria-hidden="true"${showPublicRoutes ? ' data-public-pawns' : ''}>
       ${routeMarkup(routeSeats,frame)}${paws.join('')}</div>
-    ${detail ? '' : controls?.notices ?? ''}</div>${detail ? cameraTools + (controls?.notices ?? '') : ''}${controls?.clocks ?? ''}
+    ${detail ? '' : controls?.notices ?? ''}</div>${detail ? controls?.notices ?? '' : ''}${controls?.clocks ?? ''}
   </div>${controls ? `<aside class="map-action-panel private" aria-label="Map actions">
     <div class="map-action-content">${controls.camera ?? ''}${controls.finder}${controls.shortcutsOnMap ? '' : controls.shortcuts}</div>
-    <div class="map-end-actions">${controls.endWeek}</div>
+    <div class="map-end-actions">${detail ? cameraTools : ''}${controls.endWeek}</div>
   </aside>` : ''}</section>`
 }
 

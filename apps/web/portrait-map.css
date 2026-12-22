@@ -35,6 +35,16 @@
       cursor: grab;
     }
     .portrait-camera:active { cursor: grabbing; }
+    /* Anchor storefronts and tap targets to the same sidewalk. */
+    .portrait-camera .map-frame:not([data-map=city]) .building-art {
+      transform-origin: bottom center;
+      transform: scaleY(var(--sprite-scale));
+    }
+    .portrait-camera .map-frame:not([data-map=city]) .destination {
+      top: var(--lot-base) !important;
+      height: calc(var(--lot-height) * var(--sprite-scale)) !important;
+      transform: translate(-50%, -100%);
+    }
     .portrait-route {
       display: block;
       position: absolute;
@@ -50,10 +60,36 @@
         animation: road-guide 1.2s linear infinite;
       }
     }
-    .district-overflow .district-signs { display: none; }
+    .district-overflow .district-signs {
+      inset: max(0px, -1 * var(--camera-y)) auto auto max(0px, -1 * var(--camera-x));
+      width: min(100%, var(--viewport-width));
+      height: min(100%, var(--viewport-height));
+      z-index: 4;
+      .district-sign {
+        width: max-content;
+        white-space: nowrap;
+        max-width: none;
+        min-height: 44px;
+        padding: 2px 5px;
+        font: 700 12px/1 system-ui, sans-serif;
+      }
+      .district-sign-name { display: none; }
+      .district-sign-short { display: inline; }
+      .district-sign:is([data-edge=east],[data-edge=west]) {
+        top: clamp(min(70px, 50%), var(--visible-exit), max(50%, 100% - 70px));
+        bottom: auto;
+        transform: translateY(-50%);
+      }
+      .district-sign:is([data-edge=north],[data-edge=south]) {
+        left: clamp(46px, var(--visible-exit), calc(100% - 46px));
+      }
+    }
     .city-jumps .city-district-links {
       display: grid;
-      inset: -50px 0;
+      inset: calc(2px - var(--camera-y)) auto auto calc(-1 * var(--camera-x));
+      width: var(--viewport-width);
+      height: calc(var(--viewport-height) - 4px);
+      z-index: 4;
       grid-template: 44px 44px / repeat(3, 1fr);
       align-content: space-between;
       gap: 4px;
@@ -78,7 +114,8 @@
     }
     .portrait-tools {
       display: grid;
-      grid-template-columns: 1fr 1.4fr 1.6fr 1fr;
+      grid-template-columns: minmax(44px, .7fr) minmax(60px, 1fr);
+      flex: 1.55;
       gap: 4px;
     }
     .portrait-tools button, .map-end-actions button {
@@ -86,7 +123,7 @@
       padding: 2px 4px;
       font: 700 14px/1.1 system-ui, sans-serif;
     }
-    .portrait-tools :is([data-zoom=in], [data-zoom=out]) { font-size: 22px; }
+
     .portrait-tools button[aria-pressed=true] {
       color: var(--vga-ink);
       background: var(--vga-amber);
@@ -134,7 +171,20 @@
     .map-action-panel :is(button, select) { min-height: 44px; }
     .map-end-actions { gap: 4px; padding-top: 0; border: 0; }
     .map-end-actions button { display: block; flex: 1; }
-    .map-end-actions [data-action=end] { min-height: 44px; }
+    .map-end-actions [data-action=end] { min-height: 44px; min-width: 0; }
+    /* Indoor phone access uses the outdoor Recenter slot. Keep both the
+       HUD and the shortcut grid the same size behind a venue. */
+    > .hud .shortcuts [data-action=recenter],
+    > .hud .shortcuts .map-hud-phone button {
+      width: 84px;
+      height: 44px;
+      padding: 2px 4px;
+    }
+    &:has(> .venue) > .hud [data-action=recenter] { display: none; }
+    &:has(> .venue) .map-shortcuts [data-map-icon=phone] {
+      display: flex;
+      visibility: hidden;
+    }
     .map-action-panel[data-collapsed] .map-action-content { display: none; }
 
     .portrait-camera .destination { touch-action: none; }

@@ -33,6 +33,48 @@ async function centered(lot) {
   });
 }
 
+test('Travel clock updates leave meals, other stats and the map in place',async()=>{
+  const browser = await openBrowser();
+  try {
+    const {page} = await start(browser);
+    for (const [width,height] of [[320,568],[360,800],[390,844],[430,932],[844,390],[1280,720]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(()=>document.fonts.ready);
+      const layouts = await page.locator('.hud [data-hud-time]').evaluate(clock=>{
+        const original = clock.textContent;
+        const elements = [...document.querySelectorAll('.hud .stats > span,.map-viewport'),clock];
+        const results = ['60h','59h','10h','9h','1h','<1h','0h'].map(time=>{
+          clock.textContent = time;
+          if (clock.scrollWidth > clock.clientWidth) throw Error('Clipped time '+time);
+          return elements.map(el=>{
+            const {x,y,width,height} = el.getBoundingClientRect();
+            return [x,y,width,height];
+          });
+        });
+        clock.textContent = original;
+        return results;
+      });
+      for (const layout of layouts) assert.deepEqual(layout,layouts[0],'clock shifted the HUD at '+width);
+    }
+    await page.setViewportSize(phone.viewport);
+    await button(page,'Show Main Street').tap();
+    await button(page,'Poutine Palace').tap();
+    // Watch the live clock across rerenders as well as in-place updates.
+    await page.evaluate(()=>{
+      window.tripHours = new Set();
+      const sample = ()=>{
+        const label = document.querySelector('[data-hud-time]')?.textContent;
+        if (label) window.tripHours.add(label);
+      };
+      sample();
+      new MutationObserver(sample).observe(document.querySelector('#board'),{childList:true,subtree:true});
+    });
+    await button(page,'Confirm trip').tap();
+    await page.waitForFunction(()=>window.tripHours.size>=3);
+    for (const label of await page.evaluate(()=>[...window.tripHours])) assert.match(label,/^(?:\d+|<1)h$/);
+  } finally {await browser.close();}
+});
+
 test('Portrait camera exposes all districts, focus targets and city overview through rotation',async()=>{
   const browser = await openBrowser();
   try {
@@ -55,6 +97,11 @@ test('Portrait camera exposes all districts, focus targets and city overview thr
       }
       const lots = page.locator(frame+' .destination');
       assert.equal(await lots.count(),count);
+      const camera = await page.locator('.portrait-camera').boundingBox();
+      const terrain = await page.locator(frame).boundingBox();
+      for (const key of ['x','y','width','height']) {
+        assert(Math.abs(camera[key]-terrain[key])<1,district+' fitted terrain '+key);
+      }
       for (const lot of await lots.all()) assert(await centered(lot),district+' initial '+await lot.getAttribute('aria-label'));
       await screenshot(page,'portrait-'+await page.locator(frame).getAttribute('data-map')+'.png');
       await page.keyboard.press('Tab');
@@ -86,6 +133,98 @@ test('Portrait camera exposes all districts, focus targets and city overview thr
   } finally {await browser.close();}
 });
 
+test('Zoomed district exits stay tappable while panning and switch maps in both directions',async()=>{
+  const browser = await openBrowser();
+  try {
+    const {page,errors} = await start(browser);
+    const session = await page.context().newCDPSession(page);
+    const signs = page.locator(frame+' .district-sign');
+    const touch = (type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints});
+    for (const [map,next,count] of [
+      ['west','main',1], ['main','campus',5], ['campus','main',1], ['main','retail',5],
+      ['retail','industry',2], ['industry','night',2], ['night','main',3], ['main','west',5],
+    ]) {
+      await page.locator(frame+'[data-map='+map+']').waitFor();
+      await button(page,'Fit map').tap();
+      const fit = await page.locator(frame).boundingBox();
+      const y = Math.round(fit.y+fit.height/2);
+      for (const dx of [38,65,95,125]) {
+        await touch(dx===38?'touchStart':'touchMove',[{x:195-dx,y,id:1},{x:195+dx,y,id:2}]);
+      }
+      await touch('touchEnd',[]);
+      assert((await page.locator(frame).boundingBox()).width>fit.width*2);
+      assert.equal(await signs.count(),count);
+      for (const direction of [-1,1]) {
+        await page.mouse.move(195,y);
+        await page.mouse.down();
+        await page.mouse.move(195+direction*175,y+direction*110,{steps:4});
+        await page.mouse.up();
+        for (const sign of await signs.all()) {
+          assert(await centered(sign),map+' '+await sign.getAttribute('aria-label'));
+        }
+      }
+      if (map==='main') await screenshot(page,'zoomed-exits.png');
+      await page.locator(frame+' .district-sign[data-camera='+next+']').first().tap();
+    }
+    await page.locator(frame+'[data-map=west]').waitFor();
+    await button(page,'Fit map').tap();
+    assert(await centered(button(page,'Show Main Street')));
+    await button(page,'Show City Map').tap();
+    const city = page.locator(frame+'[data-map=city]');
+    const initial = await city.boundingBox();
+    const y = Math.round(initial.y+initial.height/2);
+    for (const dx of [38,65,95,125]) {
+      await touch(dx===38?'touchStart':'touchMove',[{x:195-dx,y,id:1},{x:195+dx,y,id:2}]);
+    }
+    await touch('touchEnd',[]);
+    await session.detach();
+    assert((await city.boundingBox()).width>initial.width*2);
+    for (const link of await city.locator('.city-district-links button').all()) assert(await centered(link));
+    await page.waitForTimeout(400);
+    await button(page,'Show Campus & Civic').tap();
+    await page.locator(frame+'[data-map=campus]').waitFor();
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+});
+
+test('A fitted or pinched map stays in place through venue entry and exit',async()=>{
+  const browser = await openBrowser();
+  try {
+    const {page,errors} = await start(browser);
+    const bounds = ()=>page.locator(frame).boundingBox();
+    const fit = await bounds();
+    await button(page,'Dollarish').tap();
+    await button(page,'Confirm trip').tap();
+    const shop = page.locator('.retail-venue');
+    await shop.waitFor();
+    assert.deepEqual(await bounds(),fit);
+    if (await button(page,'Dismiss greeting').isVisible()) await button(page,'Dismiss greeting').tap();
+    await button(shop,'Close venue').tap();
+    assert.deepEqual(await bounds(),fit);
+    const session = await page.context().newCDPSession(page);
+    const y = Math.round(fit.y+fit.height/2);
+    for (const dx of [40,55,70]) {
+      await session.send('Input.dispatchTouchEvent',{type:dx===40?'touchStart':'touchMove',
+        touchPoints:[{x:195-dx,y,id:1},{x:195+dx,y,id:2}]});
+    }
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await session.detach();
+    const zoomed = await bounds();
+    assert(zoomed.width>fit.width);
+    // Chromium suppresses immediate taps at the end of a synthetic pinch.
+    await page.waitForTimeout(400);
+    await button(page,'Current Location').tap();
+    await shop.waitFor();
+    assert.deepEqual(await bounds(),zoomed);
+    if (await button(page,'Dismiss greeting').isVisible()) await button(page,'Dismiss greeting').tap();
+    await button(shop,'Close venue').tap();
+    assert.deepEqual(await bounds(),zoomed);
+    await button(page,'Fit map').tap();
+    assert.deepEqual(await bounds(),fit);
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+});
+
 test('Pinch and drag do not travel, taps still work and handoff clears the camera',async()=>{
   const browser = await openBrowser();
   try {
@@ -98,9 +237,8 @@ test('Pinch and drag do not travel, taps still work and handoff clears the camer
     assert.equal(await tool('names').getAttribute('aria-pressed'),'false');
     await tool('names').tap();
     assert.equal(await tool('names').getAttribute('aria-pressed'),'true');
-    await tool('in').tap();
-    assert((await bounds()).width>initial.width);
-    await tool('out').tap();
+    assert.equal(await page.locator('[data-zoom=in],[data-zoom=out]').count(),0);
+    assert.equal(initial.width,(await page.locator('.portrait-camera').boundingBox()).width);
     await tool('fit').tap();
     const fit = await bounds();
     assert(fit.width<=phone.viewport.width);
@@ -135,7 +273,7 @@ test('Pinch and drag do not travel, taps still work and handoff clears the camer
     await button(page,'Dollarish').tap();
     await review.waitFor();
     await button(review,'Cancel').tap();
-    await tool('in').tap();
+    await tool('names').tap();
     await button(page,'End Week').tap();
     await localTurnNotice(page,'Maple').waitFor();
     assert.equal(await page.locator('.portrait-camera').count(),0);
