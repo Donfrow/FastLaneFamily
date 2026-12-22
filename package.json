@@ -1,6 +1,6 @@
 {
   "name": "fastlanefamily",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,8 @@
     "preview": "vite preview --host 127.0.0.1 --strictPort",
     "check": "tsc --noEmit",
     "test:local": "node --test tests/e2e/local.test.mjs",
-    "test:releases": "node --test tests/e2e/portrait-map.test.mjs tests/e2e/releases.test.mjs tests/e2e/venue-signs.test.mjs",
+    "map:generate": "node tools/compact-town.mjs",
+    "test:releases": "node --test --test-concurrency=2 tests/e2e/compact-districts.test.mjs tests/e2e/portrait-map.test.mjs tests/e2e/releases.test.mjs tests/e2e/venue-signs.test.mjs",
     "test:reference": "node --test tests/e2e/reference.test.mjs",
     "test:core": "node --test --test-isolation=none tests/fixtures/game-core.test.mjs tests/fixtures/career-plan.test.mjs tests/fixtures/economy-balance.test.mjs tests/fixtures/delivery-edge.test.mjs tests/fixtures/venue-quip-data.test.mjs tests/fixtures/navigation-scores.test.mjs tests/fixtures/retail-quantity.test.mjs tests/fixtures/cbc-notices.test.mjs tests/fixtures/recap-accounting.test.mjs tests/fixtures/recap-activities.test.mjs tests/fixtures/food-notices.test.mjs tests/fixtures/boundary-wave.test.mjs tests/fixtures/career-boundaries.test.mjs tests/fixtures/family-boundaries.test.mjs tests/fixtures/finance-boundaries.test.mjs tests/fixtures/transport-boundaries.test.mjs tests/fixtures/visual-registries.test.mjs tests/fixtures/weekly-boundaries.test.mjs tests/fixtures/employment-club-boundaries.test.mjs tests/fixtures/equipment-delivery-boundaries.test.mjs tests/fixtures/office-banking-boundaries.test.mjs tests/fixtures/president-path.test.mjs tests/fixtures/senior-hiring-race.test.mjs tests/fixtures/phone-life-boundaries.test.mjs tests/fixtures/employment-events.test.mjs",
     "test:snapshot": "node tests/e2e/v1-reference.mjs",

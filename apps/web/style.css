@@ -70,7 +70,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   image-rendering: pixelated;
 }
 .map-frame :is(.map-art, .pawns, .road-protesters) img { display: block; position: absolute; pointer-events: none; }
-.map-frame[data-map=industry]::before {
+html:not([data-release="2.3"]) .map-frame[data-map=industry]::before {
   /* Extend the straight warehouse frontage with the existing road and curb tiles. */
   content: "";
   position: absolute;

@@ -1,5 +1,5 @@
-﻿import maps from './map-data.json'
-import {isV22} from './release.ts'
+﻿import {mapAtlas} from './map-atlas.ts'
+import {isV22,isV23} from './release.ts'
 
 type Point = {x:number;y:number}
 type View = Point & {zoom:number;names:boolean}
@@ -43,11 +43,12 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
   resetOwner=undefined
   resizeListener?.abort()
   const frame = owner && isV22() ? board.querySelector<HTMLElement>('.map-shell .map-frame') : null
-  const map = frame?.dataset.map as keyof typeof maps
+  const maps = mapAtlas()
+  const map = frame?.dataset.map
   const previous = current
   current = undefined
   previous?.dispose()
-  if (!frame || !maps[map]) return
+  if (!frame || !map || !maps[map]) return
   resizeListener = new AbortController()
   portrait.addEventListener('change',()=>mountPortrait(board,owner,moving),{signal:resizeListener.signal})
   if (!portrait.matches) return
@@ -61,7 +62,7 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
   const options = {signal:events.signal}
   const [w,h] = maps[map].size
   const max = map==='city'?6:3
-  const readable = map==='city'?1400:360
+  const readable = map==='city'?1400:isV23()?280:360
   const tools = board.querySelectorAll<HTMLButtonElement>('.portrait-tools [data-zoom]')
   const exits = [...frame.querySelectorAll<HTMLElement>('.district-sign')].map(button=>({
     button,
@@ -116,6 +117,8 @@ export function mountPortrait(board:HTMLElement,owner:string,moving:boolean) {
     fit=map==='city' ? Math.min(width,height*w/h) : width
     fitHeight=map==='city' ? fit*h/w : height
     camera.style.setProperty('--sprite-scale',String(Math.min(1,fit*h/w/fitHeight)))
+    camera.style.setProperty('--sprite-width',String(Math.min(1,fitHeight*w/h/fit)))
+    camera.style.setProperty('--terrain-ratio',String(fitHeight/fit))
     lastWidth=0
     paint()
   }

@@ -41,7 +41,7 @@ export function districtLinks(map:string, points:Readonly<Record<string,readonly
     const position = lateral ? y : x
     const name = names.get(district)!
     const label = `Show ${name}${approach ? ` via the ${approach} road` : ''}`
-    return `<button type="button" class="district-sign" data-camera="${district}" data-edge="${edge}" ${lateral && y >= 80 ? 'data-lower-exit' : ''} style="--exit-position:${position}%"
+    return `<button type="button" class="district-sign" data-camera="${district}" data-edge="${edge}"${approach ? ` data-approach="${approach}"` : ''} ${lateral && y >= 80 ? 'data-lower-exit' : ''} style="--exit-position:${position}%"
       aria-label="${escape(label)}" title="${escape(label)}"><span aria-hidden="true">${arrows[edge]}</span>
       <span class="district-sign-name">${escape(name)}</span><span class="district-sign-short">${compactNames[district]}</span></button>`
   })

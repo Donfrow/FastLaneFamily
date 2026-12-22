@@ -1,6 +1,6 @@
 // The UI release is independent of the economy and opening profile.
-export type GameVersion = '2' | '2.1' | '2.2'
-export const defaultRelease:GameVersion = '2.2'
+export type GameVersion = '2' | '2.1' | '2.2' | '2.3'
+export const defaultRelease:GameVersion = '2.3'
 
 export function setRelease(version:GameVersion) {
   if (document.documentElement.dataset.release !== version) document.documentElement.dataset.release = version
@@ -11,5 +11,9 @@ export function isV21() {
 }
 
 export function isV22() {
-  return document.documentElement.dataset.release === '2.2'
+  return document.documentElement.dataset.release === '2.2' || isV23()
+}
+
+export function isV23() {
+  return document.documentElement.dataset.release === '2.3'
 }

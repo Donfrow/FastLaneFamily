@@ -1,5 +1,5 @@
 import {placePawns,type BoardView} from './map-view.ts'
-import {isV21,isV22} from './release.ts'
+import {isV21,isV22,isV23} from './release.ts'
 import {drawCourseLinks} from './career-view.ts'
 import {compactControllerQuery} from './quick-navigation.ts'
 import type {CastAudioFrame} from './turn-cast-audio.ts'
@@ -400,7 +400,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         }
         ${projectedVenueStyles}
       </style>` : ''
-      screen.srcdoc = `<!doctype html><html data-release="${isV22() ? '2.2' : isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
+      screen.srcdoc = `<!doctype html><html data-release="${isV23() ? '2.3' : isV22() ? '2.2' : isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
       rendered = undefined
       screen.addEventListener('load',draw,{once:true})
       board.prepend(screen)

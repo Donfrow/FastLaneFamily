@@ -14,10 +14,10 @@ async function start(browser,version) {
   await page.goto(home);
   await button(page,'Play on one screen').tap();
   const select = page.locator('select[name=gameVersion]');
-  assert.equal(await select.inputValue(),'2.2');
+  assert.equal(await select.inputValue(),'2.3');
   if (version) {
     await button(page,'Game version').tap();
-    await button(page.getByRole('dialog',{name:'Game version'}),version==='2'?'V2 (original)':'V2.1').tap();
+    await button(page.getByRole('dialog',{name:'Game version'}),version==='2'?'V2 (original)':'V'+version).tap();
   }
   await page.getByLabel('Player 2',{exact:true}).fill('Maple');
   await button(page,'Start game').tap();
@@ -285,13 +285,16 @@ test('Pinch and drag do not travel, taps still work and handoff clears the camer
   } finally {await browser.close();}
 });
 
-test('V2 and V2.1 keep the original phone map',async()=>{
+test('V2, V2.1 and V2.2 keep their original district layouts',async()=>{
   const browser = await openBrowser();
   try {
-    for (const version of ['2','2.1']) {
+    for (const version of ['2','2.1','2.2']) {
       const {page,errors} = await start(browser,version);
       assert.equal(await page.locator('html').getAttribute('data-release'),version);
-      assert.equal(await page.locator('.portrait-camera,.portrait-tools').count(),0);
+      assert.equal(await page.locator('.portrait-camera').count(),version==='2.2'?1:0);
+      const park = page.locator('.destination[data-go="west-park"]');
+      assert((await park.evaluate(el=>parseFloat(el.style.left)))>75);
+      if (version==='2.2') await screenshot(page,'v22-west.png');
       await button(page,'Dollarish').tap();
       await page.getByRole('dialog',{name:'Travel review'}).waitFor();
       assert.deepEqual(errors,[]);

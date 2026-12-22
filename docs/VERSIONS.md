@@ -2,11 +2,21 @@
 
 ## Choosing a version
 
-New local games and new network rooms default to **V2.2**. Choose **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.2 again. Cancelling leaves the current game intact.
+New local games and new network rooms default to **V2.3**. Choose **V2.2**, **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.3 again. Cancelling leaves the current game intact.
 
 The creator's choice applies to the room, including the host, joining players, recovered seats and the TV. Refresh open browsers after updating the server so they load the current client. A game cannot switch interfaces midway through play.
 
-All three versions use the same original VGA artwork, prices, travel routes, time costs and turn rules. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+All four versions share prices, road connections, time costs and turn rules. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+
+## What changed in V2.3
+
+Each of the six districts uses a new street layout and larger original building sprites. Main Street brings the cinema and bank to the center. South End winds past the market and jobs office. West End moves the pawn shop and liquor store onto the middle street. The university district connects to a central park. Retail Park and Industrial put Bulkco and the cracker factory in the middle.
+
+The city overview keeps the original positions of all 34 venues. The district views use the same road connections with new bends. Movement, route previews, closure markers and the TV use the room's map. Existing games retain their version.
+
+Run `npm run map:generate` with Node 24 from the repository root to reproduce the six terrain PNGs and district coordinates. The layout lives in `tools/compact-town.mjs`. The terrain generator uses original scenery, a shared 256-color palette and the same road segments used by the player markers. It leaves the earlier assets unchanged.
+
+The tag `V2.2-backup` at `b95ea9f` captures the latest V2.2 source before this redesign, including the hourly clock and full-height terrain. The original `V2.2` release tag still points to `068d99f`. On this machine, `backups/V2.2-b95ea9f/` contains source.zip, dist.zip and SHA256.txt. These archives exclude live room data and private deployment credentials.
 
 ## What changed in V2.2
 
@@ -28,7 +38,7 @@ Planning, repeat actions, tutorials and balance changes are outside this release
 
 ## Compatibility and restoration
 
-The server records `gameVersion` on the room. New requests that omit the field use `"2.2"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
+The server records `gameVersion` on the room. New requests that omit the field use `"2.3"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
 
 The **V2** Git tag points to the original deployed source at `9540739b4cc523e605410d2672284bf588a14b4f`. Selecting V2 in setup uses the original presentation in the shared client. To inspect or rebuild the exact original release separately, run `git worktree add --detach ../FastLaneFamily-V2 V2` and build from that worktree using `npm ci` and `npm run build`. Keep the current worktree and saved-room volume intact.
 

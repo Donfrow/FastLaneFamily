@@ -1,4 +1,4 @@
-﻿import maps from './map-data.json'
+﻿import {mapAtlas,type Frame} from './map-atlas.ts'
 import {locationById, locations, roads, projectPublic, travelDestinationBlock, travelQuote} from '../../packages/game-core/index.ts'
 import {tripProgress} from '../../packages/game-core/travel-redirect.ts'
 import {portraitImage} from './portrait-view.ts'
@@ -7,7 +7,7 @@ import {districtLinks} from './district-links.ts'
 import './public-badges.css'
 import {followPortrait} from './portrait-map.ts'
 import './portrait-map.css'
-import {isV21,isV22} from './release.ts'
+import {isV21,isV22,isV23} from './release.ts'
 
 export {asset,escape} from './ui-assets.ts'
 export type BoardView = ReturnType<typeof projectPublic>
@@ -17,19 +17,13 @@ export function timeExpiredOnBoard(previous:BoardView|null|undefined,next:BoardV
 }
 type PublicSeat = BoardView['seats'][number]
 type Point = number[]
-type Frame = {
-  size:number[];background:string;points:Record<string,Point>;lots:Record<string,number[]>;
-  paths?:Record<string,Point[]>;
-  pieces:{sprite:string;box:number[]}[];
-}
-const atlas:Record<string,Frame> = maps
 const seatColors = ['#e85647','#53b4e2','#fddb6d','#b783db','#87bf4a','#f395bf']
 export const seatColor = (id:number) => seatColors[(id-1)%seatColors.length]
 
 const roadSummary = (count:number) => count === 1 ? '1 road closed' : `${count} roads closed`
 
 export function needsCityRoute(map:string,nodes:readonly string[]) {
-  const frame = atlas[map]
+  const frame = mapAtlas()[map]
   return map !== 'city' && nodes.some(node=>{
     const location = locationById.get(node)
     return !frame?.points[node] || Boolean(location && location.district !== map)
@@ -253,6 +247,7 @@ export function previewPortraitRoute(board:HTMLElement,player:Parameters<typeof 
     const map = frame.dataset.map!
     const quote = travelQuote(player,town,choices.value,'walk')
     if (!quote || needsCityRoute(map,quote.nodes)) return
+    const atlas = mapAtlas()
     const segments = quote.nodes.slice(1).flatMap((to,i)=>roadSegments(atlas[map],quote.nodes[i],to,0,1))
     const path = segments.map(({start,end})=>'M'+start.join(',')+' L'+end.join(',')).join(' ')
     if (path) frame.insertAdjacentHTML('beforeend','<svg class="portrait-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="'+path+'"/></svg>')
@@ -269,6 +264,10 @@ const streetNames:Record<string,string> = {
   dave:'Dave\u2019s',tom:'Tom\u2019s',leaky:'Leaky Valve','box-factory':'Box Plant','cracker-factory':'Crackers',
   'hernias-lumber':'Lumber',warehouse:'Warehouse'
 }
+const compactNames:Record<string,string> = {
+  ...streetNames,slum:'Slum Apts',corner:'Corner',uni:'Bovine U',best:'Buyish',
+  leaky:'Leaky',warehouse:'Depot', 'south-market':'Market','box-factory':'Boxes',
+}
 const cameraTools = `<div class="portrait-tools" role="group" aria-label="Map controls">
   <button type="button" data-zoom="fit" aria-label="Fit map">Fit</button>
   <button type="button" data-zoom="names" aria-pressed="true">Names</button>
@@ -279,11 +278,13 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     privatePawn?:{seatId:number;clubOutfit?:string;home?:string}) {
   const detail = interactive && privatePawn && isV22()
   const active = detail ? view?.seats.find(s=>s.id===privatePawn.seatId) : undefined
+  const atlas = mapAtlas()
   const frame = atlas[map] ?? atlas.city
   const [width,height] = frame.size
   const pieces = frame.pieces.map(({sprite,box:[x,y,w,h]}) => (
     `<img class="building-art" src="${asset('graphics/map/'+sprite)}" alt="" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">`
   ))
+  const names = isV23() && map !== 'city' ? compactNames : streetNames
   const targets = interactive ? locations.filter(location => map === 'city' || location.district === map).flatMap(location => {
     const lot = frame.lots[location.id]
     if (!lot) return []
@@ -296,7 +297,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
       active?.trip?.nodes.at(-1) === location.id ? 'data-arriving' : '',
       privatePawn.home === location.id ? 'data-home' : '', blocked ? 'data-closed' : ''
     ].join(' ') : ''
-    const sign = detail ? '<span class="portrait-name" aria-hidden="true">'+escape(streetNames[location.id] ?? location.label)+'</span>' : ''
+    const sign = detail ? '<span class="portrait-name" aria-hidden="true">'+escape(names[location.id] ?? location.label)+'</span>' : ''
     const description = [blocked,workingHere ? 'Your workplace' : ''].filter(Boolean).join(' ')
     return `<button type="button" class="destination" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%${anchor}"
       data-go="${location.id}" ${markers} aria-label="${escape(location.name)}" title="${escape(location.name)}"${workingHere ? ' data-workplace' : ''}${description ? ` aria-description="${escape(description)}"` : ''}>
@@ -322,7 +323,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const {start,end} = marker
     const x = end[0] - start[0], y = (end[1] - start[1]) * height/width
     const angle = Math.atan2(y,x) * 180/Math.PI
-    return `<span class="closure" data-closed-road="${road.id}" role="img" aria-label="Road closed" style="left:${start[0]}%;top:${start[1]}%;width:${Math.hypot(x,y)}%;transform:rotate(${angle}deg)"></span>`
+    return `<span class="closure" data-closed-road="${road.id}" role="img" aria-label="Road closed" style="left:${start[0]}%;top:${start[1]}%;--road-dx:${x};--road-dy:${y};width:${Math.hypot(x,y)}%;transform:rotate(${angle}deg)"></span>`
   })
   const visibleSeats = view?.active != null
     ? view.seats.filter(seat=>view.phase === 'active' && seat.id === view.active && seat.phase === 'playing')
@@ -351,6 +352,7 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
 
 export function placePawns(container: HTMLElement, map: string, view: BoardView, now: number, motion: boolean) {
   container.querySelector('.road-protesters')?.toggleAttribute('data-still',!motion)
+  const atlas = mapAtlas()
   const frame = atlas[map] ?? atlas.city
   const publicMap = Boolean(container.querySelector('[data-public-pawns]'))
   const stacks = new Map<string,{point:Point;pawns:HTMLElement[]}>()

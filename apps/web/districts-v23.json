@@ -1,0 +1,970 @@
+{
+  "west": {
+    "size": [
+      720,
+      720
+    ],
+    "background": "v23/west.png",
+    "points": {
+      "west-nw": [
+        8,
+        32
+      ],
+      "slum": [
+        28,
+        32
+      ],
+      "dollar": [
+        64,
+        32
+      ],
+      "west-ne": [
+        83,
+        32
+      ],
+      "ring-west": [
+        100,
+        32
+      ],
+      "west-sw": [
+        8,
+        61
+      ],
+      "pawn": [
+        27,
+        61
+      ],
+      "liquor": [
+        62,
+        61
+      ],
+      "west-se": [
+        83,
+        61
+      ],
+      "west-park": [
+        49,
+        89
+      ]
+    },
+    "paths": {
+      "west-park:west-se": [
+        [
+          83,
+          89
+        ]
+      ]
+    },
+    "lots": {
+      "slum": [
+        28,
+        19.2376,
+        31,
+        21.3248
+      ],
+      "dollar": [
+        64,
+        20.0732,
+        31,
+        19.6536
+      ],
+      "pawn": [
+        27,
+        48.54495,
+        28,
+        20.7101
+      ],
+      "liquor": [
+        62,
+        48.754549999999995,
+        27,
+        20.2909
+      ],
+      "west-park": [
+        49,
+        77.01375,
+        26,
+        19.7725
+      ]
+    },
+    "pieces": [
+      {
+        "sprite": "blended-sprites/west-slum.png",
+        "box": [
+          12.5,
+          8.575199999999999,
+          31,
+          21.3248
+        ]
+      },
+      {
+        "sprite": "blended-sprites/west-dollar.png",
+        "box": [
+          48.5,
+          10.246399999999998,
+          31,
+          19.6536
+        ]
+      },
+      {
+        "sprite": "blended-sprites/west-pawn.png",
+        "box": [
+          13,
+          38.189899999999994,
+          28,
+          20.7101
+        ]
+      },
+      {
+        "sprite": "blended-sprites/west-liquor.png",
+        "box": [
+          48.5,
+          38.6091,
+          27,
+          20.2909
+        ]
+      },
+      {
+        "sprite": "blended-sprites/west-west-park.png",
+        "box": [
+          36,
+          67.1275,
+          26,
+          19.7725
+        ]
+      }
+    ]
+  },
+  "main": {
+    "size": [
+      720,
+      720
+    ],
+    "background": "v23/main.png",
+    "points": {
+      "west-ne": [
+        0,
+        31
+      ],
+      "ring-west": [
+        7,
+        31
+      ],
+      "corner": [
+        22,
+        31
+      ],
+      "main-campus": [
+        36,
+        31
+      ],
+      "campus-link": [
+        36,
+        0
+      ],
+      "poutine": [
+        49,
+        31
+      ],
+      "tavern": [
+        71,
+        31
+      ],
+      "main-ne": [
+        83,
+        31
+      ],
+      "ring-east": [
+        83,
+        34
+      ],
+      "retail-nw": [
+        100,
+        34
+      ],
+      "main-sw": [
+        7,
+        90
+      ],
+      "threads": [
+        20,
+        90
+      ],
+      "cinema": [
+        34,
+        60
+      ],
+      "bank": [
+        58,
+        60
+      ],
+      "news": [
+        71,
+        90
+      ],
+      "main-se": [
+        83,
+        90
+      ],
+      "south-sw": [
+        7,
+        100
+      ],
+      "south-se": [
+        83,
+        100
+      ]
+    },
+    "paths": {
+      "cinema:threads": [
+        [
+          32,
+          60
+        ],
+        [
+          32,
+          90
+        ]
+      ],
+      "bank:news": [
+        [
+          60,
+          60
+        ],
+        [
+          60,
+          90
+        ]
+      ]
+    },
+    "lots": {
+      "corner": [
+        22,
+        17.932249999999996,
+        20,
+        21.9355
+      ],
+      "poutine": [
+        49,
+        18.382749999999998,
+        20,
+        21.0345
+      ],
+      "tavern": [
+        71,
+        18.042849999999998,
+        19,
+        21.7143
+      ],
+      "threads": [
+        20,
+        80.177,
+        19,
+        15.446
+      ],
+      "cinema": [
+        34,
+        47.29715,
+        23,
+        21.2057
+      ],
+      "bank": [
+        58,
+        48.066649999999996,
+        23,
+        19.6667
+      ],
+      "news": [
+        71,
+        78.34630000000001,
+        17,
+        19.1074
+      ]
+    },
+    "pieces": [
+      {
+        "sprite": "blended-sprites/main-corner.png",
+        "box": [
+          12,
+          6.9644999999999975,
+          20,
+          21.9355
+        ]
+      },
+      {
+        "sprite": "blended-sprites/main-poutine.png",
+        "box": [
+          39,
+          7.865499999999997,
+          20,
+          21.0345
+        ]
+      },
+      {
+        "sprite": "blended-sprites/main-tavern.png",
+        "box": [
+          61.5,
+          7.185699999999997,
+          19,
+          21.7143
+        ]
+      },
+      {
+        "sprite": "blended-sprites/main-threads.png",
+        "box": [
+          10.5,
+          72.45400000000001,
+          19,
+          15.446
+        ]
+      },
+      {
+        "sprite": "blended-sprites/main-cinema.png",
+        "box": [
+          22.5,
+          36.6943,
+          23,
+          21.2057
+        ]
+      },
+      {
+        "sprite": "blended-sprites/main-bank.png",
+        "box": [
+          46.5,
+          38.2333,
+          23,
+          19.6667
+        ]
+      },
+      {
+        "sprite": "blended-sprites/main-news.png",
+        "box": [
+          62.5,
+          68.79260000000001,
+          17,
+          19.1074
+        ]
+      }
+    ]
+  },
+  "night": {
+    "size": [
+      720,
+      720
+    ],
+    "background": "v23/night.png",
+    "points": {
+      "main-sw": [
+        10,
+        0
+      ],
+      "main-se": [
+        82,
+        0
+      ],
+      "south-sw": [
+        10,
+        33
+      ],
+      "south-market": [
+        43,
+        33
+      ],
+      "employment": [
+        41,
+        62
+      ],
+      "casino": [
+        29,
+        91
+      ],
+      "bare": [
+        63,
+        91
+      ],
+      "south-se": [
+        82,
+        91
+      ],
+      "industry-corner": [
+        100,
+        91
+      ]
+    },
+    "paths": {
+      "employment:south-market": [
+        [
+          66,
+          62
+        ],
+        [
+          66,
+          33
+        ]
+      ],
+      "casino:employment": [
+        [
+          10,
+          91
+        ],
+        [
+          10,
+          62
+        ]
+      ]
+    },
+    "lots": {
+      "south-market": [
+        43,
+        18.797649999999997,
+        29,
+        24.2047
+      ],
+      "employment": [
+        41,
+        48.19685,
+        28,
+        23.4063
+      ],
+      "casino": [
+        29,
+        77.84565,
+        27,
+        22.1087
+      ],
+      "bare": [
+        63,
+        77.80665,
+        26,
+        22.1867
+      ]
+    },
+    "pieces": [
+      {
+        "sprite": "blended-sprites/night-south-market.png",
+        "box": [
+          28.5,
+          6.6953,
+          29,
+          24.2047
+        ]
+      },
+      {
+        "sprite": "blended-sprites/night-employment.png",
+        "box": [
+          27,
+          36.4937,
+          28,
+          23.4063
+        ]
+      },
+      {
+        "sprite": "blended-sprites/night-casino.png",
+        "box": [
+          15.5,
+          66.7913,
+          27,
+          22.1087
+        ]
+      },
+      {
+        "sprite": "blended-sprites/night-bare.png",
+        "box": [
+          50,
+          66.7133,
+          26,
+          22.1867
+        ]
+      }
+    ]
+  },
+  "campus": {
+    "size": [
+      720,
+      720
+    ],
+    "background": "v23/campus.png",
+    "points": {
+      "campus-nw": [
+        5,
+        32
+      ],
+      "gated": [
+        17,
+        32
+      ],
+      "uni": [
+        37,
+        32
+      ],
+      "techno": [
+        58,
+        32
+      ],
+      "hospital": [
+        78,
+        32
+      ],
+      "campus-ne": [
+        90,
+        32
+      ],
+      "campus-park-junction": [
+        90,
+        61
+      ],
+      "river-park": [
+        49,
+        61
+      ],
+      "campus-sw": [
+        5,
+        90
+      ],
+      "library": [
+        25,
+        90
+      ],
+      "campus-link": [
+        47,
+        90
+      ],
+      "pizza": [
+        68,
+        90
+      ],
+      "campus-se": [
+        90,
+        90
+      ],
+      "main-campus": [
+        47,
+        100
+      ]
+    },
+    "paths": {},
+    "lots": {
+      "gated": [
+        17,
+        20.659999999999997,
+        18,
+        18.48
+      ],
+      "uni": [
+        37,
+        19.87315,
+        18,
+        20.0537
+      ],
+      "techno": [
+        58,
+        21.30475,
+        19,
+        17.1905
+      ],
+      "hospital": [
+        78,
+        22.033549999999998,
+        17,
+        15.7329
+      ],
+      "library": [
+        25,
+        78.5736,
+        30,
+        18.6528
+      ],
+      "pizza": [
+        68,
+        78.0695,
+        29,
+        19.661
+      ],
+      "river-park": [
+        49,
+        47.83235,
+        23,
+        22.1353
+      ]
+    },
+    "pieces": [
+      {
+        "sprite": "blended-sprites/campus-gated.png",
+        "box": [
+          8,
+          11.419999999999998,
+          18,
+          18.48
+        ]
+      },
+      {
+        "sprite": "blended-sprites/campus-uni.png",
+        "box": [
+          28,
+          9.8463,
+          18,
+          20.0537
+        ]
+      },
+      {
+        "sprite": "blended-sprites/campus-techno.png",
+        "box": [
+          48.5,
+          12.709499999999998,
+          19,
+          17.1905
+        ]
+      },
+      {
+        "sprite": "blended-sprites/campus-hospital.png",
+        "box": [
+          69.5,
+          14.167099999999998,
+          17,
+          15.7329
+        ]
+      },
+      {
+        "sprite": "blended-sprites/campus-library.png",
+        "box": [
+          10,
+          69.2472,
+          30,
+          18.6528
+        ]
+      },
+      {
+        "sprite": "blended-sprites/campus-pizza.png",
+        "box": [
+          53.5,
+          68.239,
+          29,
+          19.661
+        ]
+      },
+      {
+        "sprite": "blended-sprites/campus-river-park.png",
+        "box": [
+          37.5,
+          36.7647,
+          23,
+          22.1353
+        ]
+      }
+    ]
+  },
+  "retail": {
+    "size": [
+      720,
+      720
+    ],
+    "background": "v23/retail.png",
+    "points": {
+      "ring-east": [
+        0,
+        34
+      ],
+      "retail-nw": [
+        17,
+        34
+      ],
+      "wally": [
+        31,
+        34
+      ],
+      "best": [
+        56,
+        34
+      ],
+      "dave": [
+        81,
+        34
+      ],
+      "retail-ne": [
+        95,
+        34
+      ],
+      "retail-sw": [
+        17,
+        90
+      ],
+      "tom": [
+        30,
+        90
+      ],
+      "retail-freight": [
+        44,
+        90
+      ],
+      "industry-upper-west": [
+        44,
+        100
+      ],
+      "bulk": [
+        55,
+        62
+      ],
+      "bud": [
+        81,
+        90
+      ],
+      "retail-se": [
+        95,
+        90
+      ]
+    },
+    "paths": {
+      "bulk:retail-freight": [
+        [
+          44,
+          62
+        ]
+      ],
+      "bud:bulk": [
+        [
+          67,
+          90
+        ],
+        [
+          67,
+          62
+        ]
+      ]
+    },
+    "lots": {
+      "wally": [
+        31,
+        24.01635,
+        23,
+        15.7673
+      ],
+      "best": [
+        56,
+        22.233349999999998,
+        22,
+        19.3333
+      ],
+      "dave": [
+        81,
+        24.042849999999998,
+        23,
+        15.7143
+      ],
+      "tom": [
+        30,
+        81.2818,
+        21,
+        13.2364
+      ],
+      "bulk": [
+        55,
+        49.51865,
+        35,
+        20.7627
+      ],
+      "bud": [
+        81,
+        80.9859,
+        23,
+        13.8282
+      ]
+    },
+    "pieces": [
+      {
+        "sprite": "blended-sprites/retail-wally.png",
+        "box": [
+          19.5,
+          16.1327,
+          23,
+          15.7673
+        ]
+      },
+      {
+        "sprite": "blended-sprites/retail-best.png",
+        "box": [
+          45,
+          12.566699999999997,
+          22,
+          19.3333
+        ]
+      },
+      {
+        "sprite": "blended-sprites/retail-dave.png",
+        "box": [
+          69.5,
+          16.185699999999997,
+          23,
+          15.7143
+        ]
+      },
+      {
+        "sprite": "blended-sprites/retail-tom.png",
+        "box": [
+          19.5,
+          74.6636,
+          21,
+          13.2364
+        ]
+      },
+      {
+        "sprite": "blended-sprites/retail-bulk.png",
+        "box": [
+          37.5,
+          39.137299999999996,
+          35,
+          20.7627
+        ]
+      },
+      {
+        "sprite": "blended-sprites/retail-bud.png",
+        "box": [
+          69.5,
+          74.07180000000001,
+          23,
+          13.8282
+        ]
+      }
+    ]
+  },
+  "industry": {
+    "size": [
+      720,
+      720
+    ],
+    "background": "v23/industry.png",
+    "points": {
+      "retail-freight": [
+        17,
+        0
+      ],
+      "industry-upper-west": [
+        17,
+        32
+      ],
+      "hernias-lumber": [
+        45,
+        32
+      ],
+      "industry-upper-east": [
+        68,
+        32
+      ],
+      "industry-middle-west": [
+        17,
+        61
+      ],
+      "cracker-factory": [
+        45,
+        61
+      ],
+      "industry-middle-east": [
+        68,
+        61
+      ],
+      "south-se": [
+        0,
+        91
+      ],
+      "industry-corner": [
+        17,
+        91
+      ],
+      "leaky": [
+        31,
+        91
+      ],
+      "box-factory": [
+        55,
+        91
+      ],
+      "industry-lower-east": [
+        68,
+        91
+      ],
+      "warehouse": [
+        83,
+        91
+      ]
+    },
+    "paths": {},
+    "lots": {
+      "leaky": [
+        31,
+        79.41615,
+        21,
+        18.9677
+      ],
+      "warehouse": [
+        83,
+        81.22455000000001,
+        25,
+        15.3509
+      ],
+      "box-factory": [
+        55,
+        80.25800000000001,
+        20,
+        17.284
+      ],
+      "cracker-factory": [
+        45,
+        47.97095,
+        28,
+        21.8581
+      ],
+      "hernias-lumber": [
+        45,
+        18.9,
+        33,
+        22
+      ]
+    },
+    "pieces": [
+      {
+        "sprite": "blended-sprites/leaky.png",
+        "box": [
+          20.5,
+          69.9323,
+          21,
+          18.9677
+        ]
+      },
+      {
+        "sprite": "blended-sprites/warehouse.png",
+        "box": [
+          70.5,
+          73.54910000000001,
+          25,
+          15.3509
+        ]
+      },
+      {
+        "sprite": "blended-sprites/box-factory.png",
+        "box": [
+          45,
+          71.61600000000001,
+          20,
+          17.284
+        ]
+      },
+      {
+        "sprite": "blended-sprites/cracker-factory.png",
+        "box": [
+          31,
+          37.0419,
+          28,
+          21.8581
+        ]
+      },
+      {
+        "sprite": "blended-sprites/hernias-lumber.png",
+        "box": [
+          28.5,
+          7.899999999999999,
+          33,
+          22
+        ]
+      }
+    ]
+  }
+}

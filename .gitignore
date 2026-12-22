@@ -2,6 +2,7 @@
 /dist/
 /backups/art-*/
 /backups/V2-9540739/
+/backups/V2.2-b95ea9f/
 /.flf-data/
 /deploy/docker/.env
 /deploy/docker/tls/

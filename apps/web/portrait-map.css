@@ -1,6 +1,50 @@
 .portrait-camera { display: contents; }
 .portrait-tools, .destination .portrait-name, .portrait-route { display: none; }
 
+/* Compact street exits stay on their own road even on the dense town maps. */
+html[data-release="2.3"] .map-frame .district-signs {
+  z-index: 4;
+  .district-sign {
+    min-height: clamp(26px, 8cqw, 40px);
+    padding: 1px 3px;
+    font: 700 clamp(10px, 2.9cqw, 14px)/1.1 system-ui, sans-serif;
+    white-space: nowrap;
+    max-width: none;
+    width: max-content;
+  }
+  .district-sign-name { display: none; }
+  .district-sign-short { display: inline; }
+}
+
+/* At Fit the south roads below Main Street leave room for their signs
+   outside the clothing store and CBC. Keep panned exits camera-relative. */
+html[data-release="2.3"] :not(.district-overflow) > .map-frame[data-map=main] .district-signs {
+  [data-edge=south][data-approach=west] { left: 2px; transform: none; }
+  [data-edge=south][data-approach=east] { right: 2px; left: auto; transform: none; }
+}
+
+@media (orientation: portrait) and (max-width: 720px) {
+  html[data-release="2.3"] #board:has(> .map-viewport > .map-shell > .portrait-camera) .portrait-camera .map-frame:not([data-map=city]) {
+    /* The whole terrain fills the camera, but a narrow or short viewport
+       must never stretch the storefronts past their original aspect. */
+    .building-art { transform: scale(var(--sprite-width),var(--sprite-scale)) !important; }
+    .closure {
+      --dy: calc(var(--road-dy) * var(--terrain-ratio));
+      width: calc(1% * hypot(var(--road-dx),var(--dy))) !important;
+      transform: translateY(-50%) rotate(atan2(var(--dy),var(--road-dx))) !important;
+    }
+  }
+  html[data-release="2.3"] #board:has(> .map-viewport > .map-shell > .portrait-camera) .portrait-camera.camera-detail[data-names] .map-frame:not([data-map=city]) .destination > .portrait-name {
+    font-size: clamp(10px, 3cqw, 13px);
+    padding: 1px 2px;
+    max-width: max(100%, 19cqw);
+  }
+  html[data-release="2.3"] .portrait-camera:not(.district-overflow) {
+    .destination[data-go=threads] .portrait-name { translate: 8px 0; }
+    .map-frame[data-map=retail] .district-signs [data-edge=south] { left: 50%; }
+  }
+}
+
 @keyframes road-guide { to { stroke-dashoffset: -24; } }
 
 @keyframes here-glow {
@@ -8,7 +52,7 @@
 }
 
 @media (orientation: portrait) and (max-width: 720px) {
-  html[data-release="2.2"] #board:has(> .map-viewport > .map-shell > .portrait-camera) {
+  html:is([data-release="2.2"],[data-release="2.3"]) #board:has(> .map-viewport > .map-shell > .portrait-camera) {
     .map-viewport:has(.portrait-camera) {
       grid-template-rows: minmax(0, 1fr) auto;
       gap: 5px;

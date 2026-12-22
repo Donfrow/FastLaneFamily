@@ -53,11 +53,11 @@
 .district-sign-short { display: none; }
 
 /* Destination buttons have priority wherever a sign and lot overlap. */
-html:is([data-release="2.1"],[data-release="2.2"]) .map-frame .destination { z-index: 3; }
-html:is([data-release="2.1"],[data-release="2.2"]) .city-district-links button { white-space: nowrap; }
+html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .map-frame .destination { z-index: 3; }
+html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .city-district-links button { white-space: nowrap; }
 /* Use the existing full-name Map view picker on narrow maps. */
 @container (max-width: 680px) {
-  html:is([data-release="2.1"],[data-release="2.2"]) .map-shell:has(> .map-header) .city-district-links { display: none; }
+  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .map-shell:has(> .map-header) .city-district-links { display: none; }
 }
 
 @container (max-width: 480px) {
