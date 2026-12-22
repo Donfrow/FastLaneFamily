@@ -22,18 +22,18 @@ const plans = {
       'west-ne':[0,31],'ring-west':[7,31],corner:[22,31,20],'main-campus':[36,31],
       'campus-link':[36,0],poutine:[49,31,20],tavern:[71,31,19],'main-ne':[83,31],
       'ring-east':[83,34],'retail-nw':[100,34],
-      'main-sw':[7,62],threads:[14,62,23],cinema:[30,62,24],bank:[60,62,25],
-      news:[76,62,19],'main-se':[83,62],'south-sw':[7,100],'south-se':[83,100],
+      'main-sw':[7,59],threads:[20,59,21],cinema:[33,89,21],bank:[57,89,21],
+      news:[70,59,21],'main-se':[83,59],'south-sw':[7,100],'south-se':[83,100],
     },
-    frontage:{threads:[30,87,[14,89]],news:[60,87,[76,89]]},
+    bends:[['threads','cinema',[20,89]],['bank','news',[70,89]]],
   },
   night: {
     nodes:{
-      'main-sw':[9,0],'main-se':[83,0],'south-sw':[9,55],'south-market':[27,55,30],
-      employment:[44,55,29],casino:[61,55,31],bare:[81,55,27],
-      'south-se':[83,55],'industry-corner':[100,55],
+      'main-sw':[8,0],'main-se':[84,0],'south-sw':[8,59],'south-market':[21,59,21],
+      employment:[34,89,21],casino:[58,89,21],bare:[71,59,21],
+      'south-se':[84,59],'industry-corner':[100,59],
     },
-    frontage:{employment:[26,87,[44,89]],bare:[61,87,[81,89]]},
+    bends:[['south-market','employment',[21,89]],['casino','bare',[71,89]]],
   },
   campus: {
     nodes:{
@@ -99,7 +99,7 @@ for(const [id,{nodes,bends=[],frontage={},parkEdge}] of Object.entries(plans)) {
       walks.push({kind:'park',points:chain})
       continue
     }
-    assert(!via.length,edge+" must remain straight")
+    assert(via.length<=1,edge+" has an unnecessary detour")
     for(let i=1;i<chain.length;i++){
       const from=chain[i-1],to=chain[i]
       assert((from[0]===to[0]) !== (from[1]===to[1]),edge)

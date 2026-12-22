@@ -10,9 +10,9 @@ All four versions share prices, road connections, time costs and turn rules. **C
 
 ## What changed in V2.3
 
-Each of the six districts uses a new street layout and larger original building sprites. Main Street brings the cinema and bank to the center. South End places the market and casino across the street from the jobs office and Bare Necessities. West End moves the pawn shop and liquor store onto the middle street. The library and coffee shop share the middle row on campus. Retail Park and Industrial put Bulkco and the cracker factory in the middle.
+Each of the six districts uses a new street layout and larger original building sprites. Main Street follows a two-way U from Threads past the cinema and bank to CBC. South End follows the same layout from the market past the jobs office and casino to Bare Necessities. West End moves the pawn shop and liquor store onto the middle street. The library and coffee shop share the middle row on campus. Retail Park and Industrial put Bulkco and the cracker factory in the middle.
 
-The city overview keeps the original positions of all 34 venues. District views keep the original connections and travel costs. Straight streets serve the middle row. Brick paths lead to parks and shops across the street. At these shops the player stops at the sidewalk entrance and the storefront lights up. Movement, route previews, closure markers and the TV use the room's map. Existing games retain their version.
+The city overview keeps the original positions of all 34 venues. District views keep the original connections and travel costs. All eight stops on the two U-shaped streets sit directly outside their storefronts. Other districts retain paths to parks, the dispensary and the loading depot. Movement, route previews, closure markers and the TV use the room's map. Existing games retain their version.
 
 Run `npm run map:generate` with Node 24 from the repository root to reproduce the six terrain PNGs and district coordinates. The layout lives in `tools/compact-town.mjs`. The terrain generator uses original scenery, a shared 256-color palette and the same road segments used by the player markers. It leaves the earlier assets unchanged.
 

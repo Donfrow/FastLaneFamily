@@ -40,7 +40,6 @@ html[data-release="2.3"] :not(.district-overflow) > .map-frame[data-map=main] .d
     max-width: max(100%, 19cqw);
   }
   html[data-release="2.3"] .portrait-camera:not(.district-overflow) {
-    .destination[data-go=threads] .portrait-name { translate: 8px 0; }
     .map-frame[data-map=retail] .district-signs [data-edge=south] { left: 50%; }
   }
 }

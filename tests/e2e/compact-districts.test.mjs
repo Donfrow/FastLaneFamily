@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import atlas from '../../apps/web/districts-v23.json' with {type:'json'};
+import {travelQuote} from '../../packages/game-core/index.ts';
 import {browserDiagnostics,openBrowser,screenshot} from './browser.mjs';
 
 const home = process.env.FASTLANE_WEB_URL ?? process.env.FASTLANE_LAN_URL ?? 'http://127.0.0.1:5173/';
@@ -11,21 +12,45 @@ const counts = {west:5,main:7,campus:7,night:4,retail:6,industry:5};
 const circuit = ['west','main','campus','main','night','main','retail','industry',
   'night','industry','retail','main','night','main','west'];
 
-test('The main shopping streets connect consecutive destinations without doglegs',()=>{
-  for (const [district,nodes] of [
-    ['main',['threads','cinema','bank','news']],
-    ['retail',['tom','retail-freight','bulk','bud']],
-    ['night',['south-market','employment','casino','bare']],
+test('Main Street and South End each have one two-way U serving four storefronts',()=>{
+  for (const [district,nodes,ticks] of [
+    ['main',['threads','cinema','bank','news'],3],
+    ['night',['south-market','employment','casino','bare'],7],
   ]) {
-    const {points,paths} = atlas[district];
-    const xs = nodes.map(id=>points[id][0]);
-    assert.equal(new Set(nodes.map(id=>points[id][1])).size,1,district);
-    assert.equal(new Set(xs).size,nodes.length,district);
-    assert.deepEqual(xs,xs.toSorted((a,b)=>a-b),district);
-    for (const [i,to] of nodes.slice(1).entries()) {
-      const edge = [nodes[i],to].sort().join(':');
-      assert.equal(paths?.[edge]?.length ?? 0,0,edge);
+    const {points,paths,lots} = atlas[district];
+    const [[left,top],[a,bottom],[b,y],[right,end]] = nodes.map(id=>points[id]);
+    assert(left<a && a<b && b<right && top<bottom,district);
+    assert.equal(y,bottom,district);
+    assert.equal(end,top,district);
+    for (const id of nodes) {
+      const [x,center,,height] = lots[id];
+      const gap = points[id][1] - center - height/2;
+      assert.equal(x,points[id][0],id);
+      assert(gap>0 && gap<3,id+' should face its own road stop');
     }
+    for (const stops of [nodes,nodes.toReversed()]) {
+      const seat = {location:stops[0],phase:'playing',minutes:3600,cash:200,version:1};
+      const trip = travelQuote(seat,{closed:[]},stops.at(-1),'walk');
+      assert.deepEqual(trip.nodes,stops);
+      assert.equal(trip.ticks,ticks);
+      for (const [i,to] of stops.slice(1).entries()) {
+        const from = stops[i];
+        const edge = [from,to].sort().join(':');
+        const x = points[i===0 ? from : to][0];
+        assert.deepEqual(paths[edge] ?? [],i===1 ? [] : [[x,bottom]],edge);
+      }
+    }
+  }
+});
+
+test('Retail Park keeps its straight shopping street',()=>{
+  const {points,paths} = atlas.retail;
+  const nodes = ['tom','retail-freight','bulk','bud'];
+  for (const [i,to] of nodes.slice(1).entries()) {
+    const from = nodes[i];
+    assert(points[from][0]<points[to][0]);
+    assert.equal(points[from][1],points[to][1]);
+    assert.deepEqual(paths[[from,to].sort().join(':')] ?? [],[]);
   }
 });
 
@@ -164,7 +189,7 @@ test('West End Park preview follows the walking path bend after the last road ju
   } finally {await browser.close();}
 });
 
-test('Arriving at Threads moves the highlight to the opposite storefront and leaves all exits usable',async()=>{
+test('Arriving at Threads highlights its street frontage and leaves all exits usable',async()=>{
   const browser = await openBrowser();
   try {
     const {page,errors} = await start(browser,390,844);
