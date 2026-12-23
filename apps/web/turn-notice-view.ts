@@ -5,6 +5,7 @@ import {asset,escape} from './ui-assets.ts'
 import {faces} from './venue-faces.ts'
 import {portraitImage} from './portrait-view.ts'
 import {weeklyNotice} from './weekly-notice.ts'
+import {isFailedTip} from '../../packages/game-core/news.ts'
 
 type Player = NonNullable<ReturnType<typeof projectPlayer>>
 type Theme = 'weekend'|'rent'|'hours'|'employment'|'chauffeur'|'lottery'|'health'|'cbc-news'
@@ -27,7 +28,7 @@ export function cbcNewsCard(player:Player,showComprehensiveInfo:boolean) {
     ${notice.minutesLost ? `<p>Time lost this week <strong>${lossDuration(notice.minutesLost)}</strong></p>` : ''}
     ${showComprehensiveInfo && notice.recoveryWeeks ? `<p>Weeks to Recovery: ${notice.recoveryWeeks}</p>` : ''}</li>`).join('')
   return turnNoticeCard('cbc-news','CBC News','Dismiss CBC News',art.scene,art.alt,
-    `<ul class="turn-notice-lines">${rows}</ul>`,hardship ? 'cbc-hardship-card' : undefined)
+    `<ul class="turn-notice-lines"${player.cbcNotices.some(isFailedTip) ? ' data-failed-tip' : ''}>${rows}</ul>`,hardship ? 'cbc-hardship-card' : undefined)
 }
 
 export function healthCard(player:Player) {
@@ -152,7 +153,8 @@ export function lotteryRecap(prizes:number|undefined) {
 
 export function visibleTurnNoticeSounds(board:HTMLElement):TurnNoticeSound[] {
   const sounds:TurnNoticeSound[] = []
-  if (board.querySelector('.cbc-news-card')) sounds.push('news')
+  const cbc = board.querySelector('.cbc-news-card')
+  if (cbc) sounds.push(cbc.querySelector('[data-failed-tip]') ? 'failedtip' : 'news')
   if (board.querySelector('.rent-card')) sounds.push('rentdue')
   if (board.querySelector('.hours-card')) sounds.push('hourslost')
   if (board.querySelector('.lottery-card')) sounds.push('lottery')

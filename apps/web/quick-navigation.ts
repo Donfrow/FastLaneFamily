@@ -8,7 +8,7 @@ import {escape} from './ui-assets.ts'
 import {portraitImage} from './portrait-view.ts'
 import {formatHealth} from './score-view.ts'
 import {weeklyTime} from './week-time.ts'
-import {isV21,isV22} from './release.ts'
+import {isV21,isV22,isV23} from './release.ts'
 import {venueSymbol} from './venue-symbols.ts'
 import './quick-navigation.css'
 import './destination-finder.css'
@@ -140,13 +140,13 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
     ${options.showHealth ? `<div class="map-clock map-clock-health"><span>Health</span>
       <progress aria-label="Health" aria-valuetext="${escape(formatHealth(player.health))}" max="100" value="${player.health}"></progress></div>` : ''}
     </div>`
-  return {shortcuts,phone,endWeek,status,clocks,shortcutsOnMap:mapShortcutPlacement.matches,
+  return {shortcuts,phone,endWeek,status,clocks,shortcutsOnMap:isV23() || mapShortcutPlacement.matches,
     notices:options.notices,camera:options.camera,finder:destinationFinder(player,town,options.travelDisabled)}
 }
 
 export function focusMapShortcut(board:HTMLElement,key:string) {
   const candidates = board.querySelectorAll<HTMLElement>(`[data-map-icon="${CSS.escape(key)}"]:not(:disabled)`)
-  const visible = [...candidates].find(control=>control.getClientRects().length)
+  const visible = [...candidates].find(control=>control.getClientRects().length && getComputedStyle(control).visibility === 'visible')
   visible?.focus({preventScroll:true})
 }
 

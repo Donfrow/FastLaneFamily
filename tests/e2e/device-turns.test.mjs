@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {openBrowser} from './browser.mjs';
+import {closeWeeklyUpdates,openBrowser} from './browser.mjs';
 
 const entry = process.env.FASTLANE_LAN_URL;
 const names = ['Device Cedar','Device Maple','Device Juniper'];
@@ -28,10 +28,10 @@ async function create(page,hidden) {
   await button(page,'With a TV').waitFor();
   await button(page,'Without a TV').click();
   await page.getByRole('heading',{name:'Take turns without a TV',exact:true}).waitFor();
-  const capacity = page.getByLabel(/^Player capacity/);
-  await capacity.waitFor();
-  assert.deepEqual(await capacity.locator('option').allTextContents(),['2','3','4','5','6']);
-  await capacity.selectOption(hidden ? '2' : '3');
+  await button(page,'Player capacity').tap();
+  const capacity = page.locator('.touch-select-options');
+  assert.deepEqual(await capacity.getByRole('button').allTextContents(),['2','3','4','5','6']);
+  await button(capacity,hidden ? '2' : '3').tap();
   await page.getByRole('textbox',{name:'Player name',exact:true}).fill(names[0]);
   const privacy = page.getByRole('checkbox',{name:'Hide player turns',exact:true});
   assert.equal(await privacy.isChecked(),false);
@@ -50,10 +50,10 @@ async function create(page,hidden) {
 }
 
 async function active(page,name) {
-  const start = button(page,'Start Week');
   const end = button(page,'End Week');
-  await start.or(end).first().waitFor();
-  if (await start.isVisible()) await start.click();
+  await closeWeeklyUpdates(page);
+  const next = button(page.locator('.newspaper-reader'),'Close newspaper');
+  if (await next.isVisible()) await next.click();
   await hud(page).getByText(name,{exact:true}).waitFor();
   await end.waitFor();
 }

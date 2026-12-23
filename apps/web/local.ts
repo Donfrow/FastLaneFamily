@@ -1,6 +1,6 @@
 ﻿import {
   apply, createMatch, defaultTargets, districts, locationById, money, projectLocalResults, projectPlayer,
-  projectPublic, portraits, portraitForSeat, hardshipUpdatePending, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
+  projectPublic, portraits, portraitForSeat, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
 } from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls,versionPicker} from './setup-view.ts'
 import {defaultRelease,isV21,setRelease} from './release.ts'
@@ -22,7 +22,7 @@ import {deliveryConfirmation,deliveryPanel,deliveryPurchaseMessage,deliveryRecei
 import {caffeineReceipt} from './caffeine-view.ts'
 import {buffetReport,rememberedCasinoStake,serviceReceipt,serviceReview,type BuffetReport} from './services-view.ts'
 import {cinemaProgram} from './cinema-view.ts'
-import {casinoStageResult,casinoStageRevealing,type CasinoStageResult} from './casino-stage-view.ts'
+import {casinoStageResult,casinoStageRevealing,finishCasinoReveal,type CasinoStageResult} from './casino-stage-view.ts'
 import {reviewFocus} from './review-focus.ts'
 import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus,type VenueFeedback} from './venue-feedback.ts'
 import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
@@ -38,7 +38,7 @@ import {visibleTurnNoticeSounds} from './turn-notice-view.ts'
 import {weeklyRecapBody} from './recap-view.ts'
 import {dismissedNoticeKind} from './player-notices.ts'
 import {boardButton,chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
-import {weekStartView} from './week-start-view.ts'
+import {dismissOpeningCard,openingStatus,weekStartView} from './week-start-view.ts'
 import {weeklyNoticePage} from './weekly-notice.ts'
 import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view.ts'
 import {diagnosticsView} from './diagnostics-view.ts'
@@ -77,7 +77,8 @@ let category: string | null = null
 let selection: string | null = null
 let belongings = false
 let newspaper:NonNullable<Parameters<typeof newspaperView>[0]>|undefined
-let newsSeenWeek = 0
+const newsSeen = new Set<string>()
+let openingFailure: {match:Match;message:string}|undefined
 let stageCostume:ClubStageCostume|undefined
 let stageFlourishedAt:number|undefined
 let deliveryPage: DeliveryPage | null = null
@@ -353,10 +354,11 @@ function turnNoticeView(match:Match) {
 }
 
 function openingBulletin(view:ReturnType<typeof projectPublic>|undefined):TurnBulletin|undefined {
-  const story = view?.town.news
+  const story = view?.town.news ?? (view && view.week > 1 ? view.eventNews : null)
   if (!view || !story || view.phase !== 'active' || view.active !== view.seats[0]?.id ||
-      view.openingUpdatesPending || newsSeenWeek === view.week) return
-  return {key:`local:${view.week}:${story.title}`,week:view.week,headline:story.title,info:story.info}
+      view.openingUpdatesPending) return
+  const key = 'local:'+(view.newsWeek ?? view.week)+':'+story.title
+  if (!newsSeen.has(key)) return {key,week:view.newsWeek ?? view.week,headline:story.title,info:story.info}
 }
 
 function victoryHeading(match:Match) {
@@ -403,9 +405,7 @@ function playerMapControls(player:Player) {
     travelDisabled:Boolean(pending || player.trip?.hold || phone || deliveryPage || hiringChannel || newspaper),
     phoneDisabled:Boolean(pending || player.trip || phone || deliveryPage || hiringChannel),
     cityDisabled:Boolean(pending || player.trip?.hold || phone || deliveryPage || hiringChannel || newspaper),
-    endDisabled:Boolean(busy || hiringChannel),
-    notices:!pending && !pane && !player.trip && !phone && !deliveryPage
-      ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''})
+    endDisabled:Boolean(busy || hiringChannel)})
 }
 
 function hud(player: Player,compactPhone?:string) {
@@ -471,17 +471,27 @@ function render() {
   const restoreMapShortcutFocus = preserveMapShortcutFocus(board)
   const restoreDeskFocus = preserveDeskFocus(board)
   const previousPhoneMenu = Boolean(board.querySelector('.phone[aria-label="Phone"]'))
-  const publicView = state ? projectPublic(state) : undefined
-  const bulletin = openingBulletin(publicView)
+  let publicView = state ? projectPublic(state) : undefined
+  let player = activePlayer()
+  let updates = player && state?.phase === 'active'
+    ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''
+  if (!setup && !updates && state?.phase === 'active' && player?.phase === 'playing' &&
+      (player.startPending || (publicView?.openingUpdatesPending && player.id === publicView.seats[0]?.id))) {
+    if (openingFailure?.match !== state) {
+      const receipt = send({type:'acknowledgeWeek'})
+      openingFailure = receipt.ok ? undefined : {match:state,message:receipt.message}
+    }
+    if (openingFailure) updates = openingStatus(openingFailure.message)
+    publicView = projectPublic(state)
+    player = activePlayer()
+  }
+  const bulletin = updates ? undefined : openingBulletin(publicView)
   const view = publicView && {...publicView,seats:publicView.seats.filter(seat=>seat.id === publicView.active)}
-  const player = activePlayer()
-  const startPending = player?.startPending || (publicView?.openingUpdatesPending &&
-    player?.id === publicView.seats[0]?.id)
   const scroll = board.querySelector('.venue-content')?.scrollTop ?? 0
   const catalogScroll = board.querySelector('.career-catalog')?.scrollTop ?? 0
   const hiringScroll = board.querySelector('.hiring-catalog')?.scrollTop ?? 0
   const deliveryScroll = board.querySelector('.delivery-catalog')?.scrollTop ?? 0
-  const hadWeekStart = Boolean(board.querySelector('.week-start-panel'))
+  const focusedClose = document.activeElement?.matches('.week-start-panel .close')
   const startScroll = board.querySelector(weeklyNoticePage)?.scrollTop ?? 0
   const reading = Boolean(board.querySelector('.newspaper-reader'))
   const recapScroll = board.querySelector('.weekly-recap .phone-content')?.scrollTop ?? 0
@@ -497,15 +507,14 @@ function render() {
   const hiringFocused = document.activeElement instanceof HTMLElement && document.activeElement.closest('.hiring')
     ? document.activeElement : undefined
   const travelModeFocused = current?.name === 'travel-mode' ? current.value : ''
-  const controls = player && state?.phase === 'active' && !startPending && !bulletin && !setup ? playerMapControls(player) : undefined
+  const controls = player && state?.phase === 'active' && !updates && !bulletin && !setup ? playerMapControls(player) : undefined
   const clocks = dockMapClocks(controls,narrow.matches)
   const privatePawn = controls && player ? {home:player.home,seatId:player.id,clubOutfit:player.clubOutfit} : undefined
   renderPlayerMarkup(board,mapMarkup(pan,view,Boolean(controls && !newspaper),workplace(player),false,controls,privatePawn) + (
     !state ? setupView() : state.phase === 'handoff' ? turnNoticeView(state) : state.phase === 'continuation'
       ? continuationView(state) : state.phase === 'over'
       ? matchResultView(state)+(player ? phoneView(player) : '')
-      : player && startPending ? weekStartView(state.week,playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo),
-        player.name,!hardshipUpdatePending(player))
+      : player && updates ? weekStartView(state.week,updates,player.name)
       : bulletin ? newspaperView(bulletin,'player')
       : player ? hud(player,controls?.phone)+clocks+venueView(player,{pane,category,selection,preview,greeting,speaking,result,
           purchase:pane && isRetailSubview(pane,category,bankOpen) ? retailVisit.receipt : purchase,resultArt,
@@ -533,15 +542,15 @@ function render() {
   else if (state.phase === 'active' && player) {
     const locationCue = playLocationMusic(pane,Boolean(deliveryPage && deliveryPage !== 'services'),hiringChannel)
       ? (pane && !player.trip ? venueMusic(pane,owner,player.home) : travelMusic(audio.settings.jones,owner)) : undefined
-    audio.use(noticeSounds.includes('news') ? undefined : weekendCue ?? locationCue)
+    audio.use(noticeSounds.some(cue=>cue === 'news' || cue === 'failedtip') ? undefined : weekendCue ?? locationCue)
   } else audio.use()
   if (!bulletin) audio.turnNotices(owner,noticeSounds)
   const startNotices = board.querySelector(weeklyNoticePage)
   if (startNotices) startNotices.scrollTop = startScroll
-  if (startPending && !hadWeekStart) {
-    board.querySelector<HTMLElement>(`${weeklyNoticePage}, [data-action="acknowledge-week"]`)?.focus({preventScroll:true})
+  if (updates) {
+    board.querySelector<HTMLElement>(focusedClose ? '.week-start-panel .close' : weeklyNoticePage+', [data-action="retry-opening"]')?.focus({preventScroll:true})
   }
-  if (bulletin) board.querySelector<HTMLElement>('.newspaper-controls .primary')?.focus({preventScroll:true})
+  if (bulletin) board.querySelector<HTMLElement>('[data-action="continue-turn-bulletin"]')?.focus({preventScroll:true})
   if (!hadReady || readyWasFocused) board.querySelector<HTMLButtonElement>('[data-action="ready"]')?.focus({preventScroll:true})
   const choice = board.querySelector<HTMLElement>('[data-continuation-seat]')
   if (choice && choice.dataset.continuationSeat !== priorChoice) choice.focus({preventScroll:true})
@@ -580,11 +589,11 @@ function render() {
   restoreDeskFocus()
   if (!previousPhoneMenu && phone === 'menu') {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
-  } else if (previousPhoneMenu && !phone && !deliveryPage) {
-    focusMapShortcut(board,'phone')
   }
   restoreTravelControlFocus()
   travelFocus.rendered()
+  // The map is inert until the phone dialog has released focus.
+  if (previousPhoneMenu && !phone && !deliveryPage) focusMapShortcut(board,'phone')
   restoreVenueFeedbackFocus()
   if (!view) return
   cancelAnimationFrame(lastFrame)
@@ -742,13 +751,7 @@ function commitPawn(review:PawnReview,player:Player|null) {
 
 board.addEventListener('click',event => {
   if (!(event.target instanceof Element)) return
-  if (!setup && event.target.closest('.map-viewport')) {
-    const dismissWeek = board.querySelector<HTMLButtonElement>('.week-opening [data-action="ready"], .week-start-panel [data-action="acknowledge-week"]')
-    if (dismissWeek) {
-      dismissWeek.click()
-      return
-    }
-  }
+  if (board.querySelector('.week-start-panel') && !event.target.closest('.week-start-panel')) return
   const button = boardButton(event.target)
   if (greeting && !phone && !pending && !deliveryPage && !hiringChannel && pane && isRetailSubview(pane,category,bankOpen) &&
       event.target.closest('.retail-venue') && button?.dataset.action !== 'dismiss-greeting') {
@@ -768,9 +771,10 @@ board.addEventListener('click',event => {
   if (hiringChannel && !button.closest('.hiring,.confirm')) return
   const {item,owned,course,job,study,apply:application,action:name,buyItem,chooseItem,storeItem,phoneService,serviceOption,
     deliveryPage:nextDeliveryPage,deliveryItem,deliveryPicker} = button.dataset
-  if (state && openingBulletin(projectPublic(state))) {
-    if (name === 'continue-turn-bulletin') {
-      newsSeenWeek = state.week
+  if (state && board.querySelector('[data-action="continue-turn-bulletin"]')) {
+    const bulletin = openingBulletin(projectPublic(state))
+    if (name === 'continue-turn-bulletin' && bulletin) {
+      newsSeen.add(bulletin.key)
       render()
     }
     return
@@ -818,14 +822,11 @@ board.addEventListener('click',event => {
     send({type:'dismissWeeklyNotice',notice:dismissed})
     board.querySelector(weeklyNoticePage)?.scrollTo(0,0)
     render()
-    board.querySelector<HTMLElement>('.private-notices button, .week-start-footer button')?.focus({preventScroll:true})
+    board.querySelector<HTMLElement>('.private-notices button')?.focus({preventScroll:true})
     return
   }
   if (board.querySelector('.week-start-panel')) {
-    if (name === 'acknowledge-week') {
-      send({type:'acknowledgeWeek'})
-      render()
-    }
+    if (name === 'retry-opening') { openingFailure = undefined; render() }
     return
   }
   if (newspaper) {
@@ -1018,9 +1019,7 @@ board.addEventListener('click',event => {
     if (review.command.type === 'casinoWager') {
       const stage = player ? casinoStageResult(receipt,review.command.game,player.cash) : undefined
       casinoResult = stage
-      if (stage && casinoStageRevealing(stage,presentation.reducedMotion)) {
-        window.setTimeout(()=>{ if (casinoResult === stage) render() },Math.max(0,stage.revealUntil-Date.now()))
-      }
+      if (stage) finishCasinoReveal(stage,presentation.reducedMotion,()=>{ if (casinoResult === stage) render() })
     }
     if (receipt.ok && review.command.type === 'medicalVisit') {
       selection = review.command.treatment
@@ -1614,7 +1613,8 @@ board.addEventListener('submit',event => {
     advancedFood:form.get('advanced-food') === 'on',transportProfile:readTransport(form),...readLearning(form)})
   setRelease(gameVersion,state.town.grid)
   clearPortraitPreferences()
-  newsSeenWeek = 0
+  openingFailure = undefined
+  newsSeen.clear()
   committedSetup = form
   readSetupDraft(form,setupCount)
   setup = false
@@ -1639,7 +1639,7 @@ document.addEventListener('keydown',event => {
     closeSetup()
     return
   }
-  if (state?.phase !== 'active' || board.querySelector('.week-start-panel')) return
+  if (state?.phase !== 'active' || dismissOpeningCard(board,event)) return
   const bulletinClose = board.querySelector<HTMLButtonElement>('[data-action="continue-turn-bulletin"]')
   if (bulletinClose) {
     event.preventDefault()

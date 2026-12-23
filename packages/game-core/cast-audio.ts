@@ -1,5 +1,5 @@
 export type Music = {track:string; owner:string; loop?:boolean; volume?:number}
-export type TurnNoticeSound = 'rentdue'|'hourslost'|'lottery'|'nojob'|'news'
+export type TurnNoticeSound = 'rentdue'|'hourslost'|'lottery'|'nojob'|'news'|'failedtip'
 
 export const venueTracks:Record<string,string> = {
   bank:'bank', bare:'stripclub_velvetrope', best:'bestbuyish', 'box-factory':'boxfactory',
@@ -14,7 +14,7 @@ export const venueTracks:Record<string,string> = {
 }
 
 const castTracks = new Set([...Object.values(venueTracks),'cbcnews','jones-travel','travel_b_dark','weekend'])
-const noticeCues:ReadonlySet<string> = new Set<TurnNoticeSound>(['rentdue','hourslost','lottery','nojob','news'])
+const noticeCues:ReadonlySet<string> = new Set<TurnNoticeSound>(['rentdue','hourslost','lottery','nojob','news','failedtip'])
 export const castEffectCues = new Set(['buy','eatgarbage','endturn','gotjob','nojob','relax','work'])
 export const castEffectLifetime = 2000
 export const castEffectLimit = 12

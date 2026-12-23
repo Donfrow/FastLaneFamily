@@ -35,7 +35,7 @@ async function audioProbe(page) {
         super(...args);
         this.addEventListener('playing', () => {
           const source = this.currentSrc || this.src;
-          if (/\/(?:sfx_(?:rentdue|hourslost)|weekend)[.-]/i.test(source)) {
+          if (/\/(?:sfx_(?:rentdue|hourslost|nojob)|weekend)[.-]/i.test(source)) {
             window.qaStartCues.push({ source, duration: this.duration, loop: this.loop });
           }
         });
@@ -64,11 +64,12 @@ async function artBytes(page, card, file) {
 }
 
 async function fitsBoard(page, card) {
-  const [board, viewport] = await visibleBoxes(page,'main#board','.week-start-panel, .map-frame > .private-notices');
+  const [board, viewport] = await visibleBoxes(page,'main#board','.week-start-panel');
   assert(viewport.x >= board.x - 1 && viewport.x + viewport.width <= board.x + board.width + 1);
   assert(viewport.y >= board.y - 1 && viewport.y + viewport.height <= board.y + board.height + 1);
   const dismiss = card.locator('header button');
-  await dismiss.scrollIntoViewIfNeeded();
+  // Rotation can replace the card while the controller switches layouts.
+  await dismiss.click({trial:true});
   assert(await dismiss.evaluate(button => {
     const rect = button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
@@ -85,7 +86,10 @@ async function visibleBoxes(page, first, second) {
 }
 
 async function travel(page, district, destination, { keepGreeting = false } = {}) {
-  await page.getByRole('combobox', { name: 'Map view', exact: true }).selectOption({ label: district });
+  if (await btn(page,'Map view').isVisible()) {
+    await btn(page,'Map view').tap();
+    await btn(dialog(page,'Map view'),district).tap();
+  } else await page.getByRole('combobox', { name: 'Map view', exact: true }).selectOption({ label: district });
   await btn(page, destination).click();
   const venue = page.getByRole('region', { name: `${destination} venue`, exact: true });
   if (!await venue.isVisible()) {
@@ -101,10 +105,13 @@ async function travel(page, district, destination, { keepGreeting = false } = {}
 
 async function buyCookie(page) {
   const shop = await travel(page, 'Retail Park', 'Budtenders');
-  await btn(shop, 'Edibles').click();
+  if (await btn(shop,'Category').isVisible()) {
+    await btn(shop,'Category').tap();
+    await btn(dialog(page,'Category'),'Edibles').tap();
+  } else await btn(shop, 'Edibles').click();
   await shop.locator('[data-item="brent-magic-cookie"]').click();
-  await btn(shop, "Buy Brent's Magic Cookie for $32.00").click();
-  await see(shop, "Used Brent's Magic Cookie for $32.00.");
+  await btn(shop, "Buy Brent's Magic Cookie for $42.00").click();
+  await see(shop, "Used Brent's Magic Cookie for $42.00.");
   await btn(shop, 'Close venue').click();
 }
 
@@ -113,7 +120,7 @@ async function prepay(page) {
   await btn(apartment, 'Pay Rent').click();
   await btn(apartment.getByRole('complementary',{name:'Pay Rent',exact:true}), 'Pay rent in advance').click();
   const payment = dialog(page, 'Review advance rent');
-  await see(payment, /\$1,?120\.00/);
+  await see(payment, /\$960\.00/);
   await btn(payment, 'Confirm advance rent').click();
   await see(apartment, /Next rent:\s*Week 8/);
   await btn(apartment, 'Close venue').click();
@@ -124,22 +131,57 @@ async function pass(page, name) {
   await localTurnNotice(page, name).waitFor();
   for (const card of [weekend(page), hours(page), rent(page)]) assert.equal(await card.count(), 0);
   const board = await page.locator('main#board').textContent();
-  assert.doesNotMatch(board, /Hours Lost|Rent Is Due|Overdue rent|Weekend spending|marijuana|\$1,?120\.00/);
+  assert.doesNotMatch(board, /Hours Lost|Rent Is Due|Overdue rent|Weekend spending|marijuana|\$960\.00/);
   assert.doesNotMatch(await page.evaluate(() => document.activeElement?.textContent ?? ''), /Dismiss (hours|rent|weekend)/);
   await btn(page, 'Ready').click();
 }
 
 async function afterWeekend(page, next) {
-  await weekend(page).or(next).first().waitFor();
-  if (await weekend(page).isVisible()) await btn(weekend(page), 'Dismiss weekend').click();
+  await weekend(dialog(page,'Weekly updates')).waitFor();
+  assert.equal(await page.getByRole('button',{name:/^(Start|Begin) Week$/}).count(),0);
+  assert.equal(await next.count(),0);
+  await btn(weekend(page), 'Dismiss weekend').click();
   await next.waitFor();
 }
 
 async function usualHunger(page) {
   await afterWeekend(page, hours(page));
   await see(hours(page), /lost (?:6h|6 hours).*eat enough/i);
+}
+
+async function finishHunger(page) {
+  await btn(hours(page), 'Dismiss hours notice').click();
+  const resume = btn(dialog(page,'CBC Town Edition'),'Close newspaper');
+  await resume.or(page.locator('.hud')).waitFor();
+  if (await resume.isVisible()) await resume.click();
   await HUD(page, '54h');
 }
+
+test('The last notice opens the town newspaper directly after a weekend and hours loss', async () => {
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    page.setDefaultTimeout(10_000);
+    await page.goto(localEntry);
+    await btn(page,'Play on one screen').tap();
+    await page.getByLabel('Town seed',{exact:true}).fill('5');
+    await btn(page,'Start game').tap();
+    for (let seat=1; seat<=2; seat++) {
+      await btn(page,'Ready').tap();
+      await btn(page,'End Week').tap();
+    }
+    await btn(page,'Ready').tap();
+    await usualHunger(page);
+    const paper = dialog(page,'CBC Town Edition');
+    assert.equal(await paper.count(),0);
+    await btn(hours(page),'Dismiss hours notice').tap();
+    await see(paper,'Main Street protest');
+    await btn(paper,'Close newspaper').tap();
+    await HUD(page,'54h');
+  } finally {
+    await browser.close();
+  }
+});
 
 test('B060 the public headline follows the first Classic start gate and private notices stay with their players', { timeout: 80_000 }, async () => {
   const browser = await openBrowser({showActionTimes:true});
@@ -149,7 +191,7 @@ test('B060 the public headline follows the first Classic start gate and private 
     const speaker = 'QA CBC Speaker';
     const neighbor = 'QA CBC Neighbor';
     const cbc = notice(page, 'CBC News');
-    const gate = dialog(page, 'Start Week');
+    const gate = dialog(page, 'Weekly updates');
     const newspaper = dialog(page, 'CBC Town Edition');
     const board = page.locator('main#board');
     await page.goto(localEntry);
@@ -165,7 +207,7 @@ test('B060 the public headline follows the first Classic start gate and private 
     const speech = desk.locator('.greeting span');
     const entryGreeting = await speech.textContent();
     const remaining = async () => {
-      const time = (await page.locator('.hud .stats').innerText()).match(/Hours\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
+      const time = (await page.locator('.hud .stats').innerText()).match(/(?:Hours|Time left)\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
       assert(time);
       return 60 * Number(time[1] ?? 0) + Number(time[2] ?? 0);
     };
@@ -212,18 +254,17 @@ test('B060 the public headline follows the first Classic start gate and private 
     await briefing(speaker);
     await afterWeekend(page, cbc);
     await see(cbc, `CBC Profiles ${speaker}`);
-    assert(await btn(gate, 'Start Week').isDisabled());
+    assert.equal(await btn(gate, 'Start Week').count(),0);
     await see(cbc, /Nobody was moved|sent donations|harassed you on the street/i);
     const artwork = cbc.getByRole('img');
     assert.match(await artwork.getAttribute('src'),/cbc-hardship-/);
     await artwork.evaluate(image => image.decode());
     assert.equal(await hours(page).count(), 0);
     await btn(cbc, 'Dismiss CBC News').click();
-    await gate.waitFor();
-    await btn(gate, 'Start Week').click();
+    await gate.waitFor({state:'hidden'});
     await see(newspaper, 'Main Street protest');
     assert.equal(await btn(page, 'End Week').count(), 0);
-    await btn(newspaper, 'Continue').click();
+    await btn(newspaper, 'Close newspaper').click();
     await HUD(page, '60h');
 
     await briefing(neighbor);
@@ -231,7 +272,7 @@ test('B060 the public headline follows the first Classic start gate and private 
     assert.doesNotMatch(await gate.innerText(), /CBC Profiles|hardship interview/);
     await afterWeekend(page, hours(page));
     await see(hours(page), /lost (?:6h|6 hours).*eat enough/i);
-    await btn(gate, 'Start Week').click();
+    await btn(hours(page), 'Dismiss hours notice').click();
     await HUD(page, '54h');
     assert.equal(await newspaper.count(), 0);
   } finally {
@@ -244,10 +285,11 @@ test('B057 the same published employer story gives two tipsters different privat
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, ignoreHTTPSErrors: true, reducedMotion: 'reduce' });
     page.setDefaultTimeout(10000);
+    await audioProbe(page);
     const first = 'QA First Tipster';
     const second = 'QA Second Tipster';
     const cbc = notice(page, 'CBC News');
-    const gate = dialog(page, 'Start Week');
+    const gate = dialog(page, 'Weekly updates');
     const newspaper = dialog(page, 'CBC Town Edition');
     const board = page.locator('main#board');
     const published = /CBC published your tip about Poutine Palace/i;
@@ -278,20 +320,22 @@ test('B057 the same published employer story gives two tipsters different privat
       assert.doesNotMatch(await board.innerText(), published);
       assert.doesNotMatch(await board.innerText(), passed);
       await btn(page, 'Ready').click();
-      if (opensWeek) await gate.waitFor();
-      else await HUD(page, 'Week 2');
+      await gate.waitFor();
       await afterWeekend(page, cbc);
       const privateText = await cbc.innerText();
       assert.notEqual(published.test(privateText), passed.test(privateText));
       assert.equal(await cbc.locator('li').count(), 1);
       assert.equal(await newspaper.count(), 0);
+      if (passed.test(privateText)) await cueBytes(page,'nojob');
+      await btn(cbc, 'Dismiss CBC News').click();
+      await hours(page).waitFor();
+      assert.equal(await newspaper.count(), 0);
+      await btn(hours(page),'Dismiss hours notice').click();
       if (opensWeek) {
-        await btn(cbc, 'Dismiss CBC News').click();
-        await btn(gate, 'Start Week').click();
         await see(newspaper, /Poutine Palace.*Protests Erupt/);
-        await btn(newspaper, 'Continue').click();
-        await HUD(page, 'Week 2');
+        await btn(newspaper, 'Close newspaper').click();
       }
+      await HUD(page, 'Week 2');
       return privateText;
     }
 
@@ -343,14 +387,12 @@ test('Local start cards show applied hunger and store-item penalties, and only u
     await pass(page, otherName);
     await prepay(page);
     await pass(page, ownerName);
-    await HUD(page, 'Week 2');
     await weekend(page).waitFor();
     assert.equal(await hours(page).count(), 0);
     await btn(weekend(page), 'Dismiss weekend').tap();
     await hours(page).waitFor();
     await see(hours(page), /lost (?:6h|6 hours).*eat enough/i);
     await see(hours(page), /lost (?:30h|30 hours).*marijuana/i);
-    await HUD(page, '24h');
     await artBytes(page, hours(page), 'hours-lost.png');
     await fitsBoard(page, hours(page));
     await page.setViewportSize(landscape);
@@ -361,24 +403,30 @@ test('Local start cards show applied hunger and store-item penalties, and only u
     await cueBytes(page, 'hourslost');
     await btn(hours(page), 'Dismiss hours notice').tap();
     assert.equal(await hours(page).count(), 0);
+    const resume = btn(dialog(page,'CBC Town Edition'),'Close newspaper');
+    await resume.or(page.locator('.hud')).waitFor();
+    if (await resume.isVisible()) await resume.tap();
     await HUD(page, '24h');
     await pass(page, otherName);
     await usualHunger(page);
     assert.equal(await hours(page).getByText(/marijuana/i).count(), 0);
+    await finishHunger(page);
 
     await pass(page, ownerName);
+    await usualHunger(page);
+    await finishHunger(page);
     await HUD(page, 'Week 3');
     assert.equal(await rent(page).count(), 0);
     await pass(page, otherName);
+    await usualHunger(page);
+    await finishHunger(page);
     await HUD(page, 'Week 3');
     assert.equal(await rent(page).count(), 0);
     await pass(page, ownerName);
-    await HUD(page, 'Week 4');
-    await HUD(page, '$1810.39');
     await btn(weekend(page), 'Dismiss weekend').tap();
     await rent(page).waitFor();
     await see(rent(page), home);
-    await see(rent(page), /Rent due\s*\$1,?120\.00/);
+    await see(rent(page), /Rent due\s*\$960\.00/);
     await see(rent(page), 'Rent is collected at the end of this week.');
     assert.equal(await rent(page).getByText(/Overdue rent/).count(), 0);
     await artBytes(page, rent(page), 'slum-apartments-exterior-vga.png');
@@ -389,13 +437,16 @@ test('Local start cards show applied hunger and store-item penalties, and only u
     await cueBytes(page, 'rentdue');
     await btn(rent(page), 'Dismiss rent notice').tap();
     assert.equal(await rent(page).count(), 0);
-    await usualHunger(page);
-    await HUD(page, '$1810.39');
-    await pass(page, otherName);
+    await see(hours(page), /lost (?:6h|6 hours).*eat enough/i);
+    await finishHunger(page);
     await HUD(page, 'Week 4');
-    await HUD(page, '$732.08');
-    assert.equal(await rent(page).count(), 0);
+    await HUD(page, '$1879.19');
+    await pass(page, otherName);
     await usualHunger(page);
+    await finishHunger(page);
+    await HUD(page, 'Week 4');
+    await HUD(page, '$966.04');
+    assert.equal(await rent(page).count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -427,14 +478,14 @@ test('weekly notices fit the map and stay closed across venues, a return home, a
       await player.goto('/network');
       assert((await host.request.post('/api/host/start',{headers,data:{code}})).ok());
       await btn(player,'End Week').click();
-      const overlay = openingProfile === 'classic' ? dialog(player,'Start Week') : player.locator('.weekly-notice-window');
+      const overlay = dialog(player,'Weekly updates');
       await overlay.waitFor();
       await see(weekend(overlay), 'What You Did This Weekend');
       assert.equal(await hours(overlay).count(),0);
       const dismiss = btn(weekend(player),'Dismiss weekend');
       for (const viewport of [portrait,{width:844,height:390},{width:1366,height:768}]) {
         await player.setViewportSize(viewport);
-        const [art,notices] = await visibleBoxes(player,'.map-frame','.week-start-panel, .weekly-notice-window');
+        const [art,notices] = await visibleBoxes(player,'.map-frame','.week-start-panel');
         assert(Math.abs(art.x + art.width/2 - notices.x - notices.width/2) < 2,`Notices are centered horizontally at ${viewport.width}px`);
         assert(Math.abs(art.y + art.height/2 - notices.y - notices.height/2) < 2,`Notices are centered vertically at ${viewport.height}px`);
         await fitsBoard(player,weekend(player));
@@ -444,29 +495,21 @@ test('weekly notices fit the map and stay closed across venues, a return home, a
       await weekend(player).waitFor({state:'detached'});
       await see(hours(overlay), /lost (?:6h|6 hours).*eat enough/i);
       assert(await hours(overlay).locator('.weekly-notice-page').isVisible());
-      if (openingProfile === 'classic') {
-        await btn(hours(overlay),'Dismiss hours notice').click();
-        await hours(player).waitFor({state:'detached'});
-        await btn(overlay,'Start Week').click();
-        await overlay.waitFor({state:'detached'});
-        await HUD(player,'54h');
-      } else {
-        await HUD(player,'54h');
-        const openingLosses = (await session(player)).player.turnStartHours;
-        await player.reload();
-        await hours(player).waitFor();
-        assert.equal(await weekend(player).count(),0,'The skipped weekend window stays dismissed after reload');
-        for (const [district,destination] of [['West End','Pawn Again'],['Main Street','Poutine Palace'],['West End',home]]) {
-          const venue = await travel(player,district,destination);
-          await btn(venue,'Close venue').click();
-          await venue.waitFor({state:'detached'});
-          assert.equal(await player.locator('.private-notices').count(),0,`Opening notices stay closed after leaving ${destination}`);
-        }
-        assert.deepEqual((await session(player)).player.turnStartHours,openingLosses);
-        await player.reload();
-        await HUD(player,'Week 2');
-        assert.equal(await player.locator('.private-notices').count(),0,'Reloading mid-turn keeps all opening notices closed');
+      const openingLosses = (await session(player)).player.turnStartHours;
+      await player.reload();
+      await hours(player).waitFor();
+      assert.equal(await weekend(player).count(),0,'The skipped weekend window stays dismissed after reload');
+      await finishHunger(player);
+      for (const [district,destination] of [['West End','Pawn Again'],['Main Street','Poutine Palace'],['West End',home]]) {
+        const venue = await travel(player,district,destination);
+        await btn(venue,'Close venue').click();
+        await venue.waitFor({state:'detached'});
+        assert.equal(await player.locator('.private-notices').count(),0,`Opening notices stay closed after leaving ${destination}`);
       }
+      assert.deepEqual((await session(player)).player.turnStartHours,openingLosses);
+      await player.reload();
+      await HUD(player,'Week 2');
+      assert.equal(await player.locator('.private-notices').count(),0,'Reloading mid-turn keeps all opening notices closed');
       await player.close();
     }
   } finally {
@@ -522,7 +565,7 @@ test('CBC dismissal settles in the saved room and exposes two recovery weeks onl
       await btn(page,'End Week').click();
       assert((await (await posted).json()).receipt.ok);
     }));
-    await Promise.all([owner,peer].map(page=>HUD(page,'Week 2')));
+    await Promise.all([owner,peer].map(page=>weekend(page).waitFor()));
 
     const cbc = notice(owner,'CBC News');
     const report = 'Fallout From the CBC Report';
@@ -549,15 +592,12 @@ test('CBC dismissal settles in the saved room and exposes two recovery weeks onl
     };
     await expectPrivate();
 
-    const phone = dialog(owner,'Phone');
-    const settings = dialog(owner,'Game Settings');
-    const comprehensive = settings.getByRole('checkbox',{name:'Show Comprehensive Info',exact:true});
-    await btn(owner,'Phone').click();
-    await btn(phone,'Game Settings').click();
-    assert.equal(await comprehensive.isChecked(),false);
-    await comprehensive.check();
-    await btn(settings,'Back to Phone').click();
-    await btn(phone,'Close Phone').click();
+    // The phone is unavailable during updates. Reopen the same pending card with the device preference enabled.
+    await owner.evaluate(()=>{
+      const key = 'flf-presentation';
+      localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key) ?? '{}'),showComprehensiveInfo:true}));
+    });
+    await owner.reload();
     await see(cbc,recovery);
     assert.deepEqual((await session(owner)).player,settled);
     await expectPrivate();
@@ -622,6 +662,7 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     await btn(hours(owner), 'Dismiss hours notice').click();
     await hours(owner).waitFor({ state: 'hidden' });
     await hours(guest).waitFor();
+    await finishHunger(guest);
     const phone = owner.getByRole('dialog',{name:'Phone',exact:true});
     const settings = owner.getByRole('dialog',{name:'Game Settings',exact:true});
     await btn(owner,'Phone').click();
@@ -646,26 +687,31 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     assert.deepEqual(resumed.turnStartHours, original.turnStartHours);
 
     for (const week of [2, 3]) {
+      if (week === 3) await Promise.all([owner, guest].map(async page => {
+        await usualHunger(page);
+        await finishHunger(page);
+      }));
       await Promise.all([owner, guest].map(page => HUD(page, `Week ${week}`)));
       assert.equal(await rent(owner).count(), 0);
       await Promise.all([owner, guest].map(page => btn(page, 'End Week').click()));
     }
 
-    await Promise.all([owner, guest].map(page => HUD(page, 'Week 4')));
+    await usualHunger(guest);
+    await finishHunger(guest);
     const bill = rent(owner);
     await btn(weekend(owner), 'Dismiss weekend').click();
-    await see(bill, /Rent due\s*\$1,?120\.00/);
+    await see(bill, /Rent due\s*\$960\.00/);
     assert.equal(await rent(guest).count(), 0);
     assert.equal(await rent(host).count(), 0);
     assert.equal(await hours(host).count(), 0);
     const before = (await session(owner)).player;
-    assert.equal(before.cash, 184_239);
+    assert.equal(before.cash, 192_119);
     assert.equal(before.housing.dueWeek, 4);
     assert.equal(before.housing.currentDebt, 0);
     assert.equal(before.recap.housing.rentPaid, 0);
-    assert.equal((await session(guest)).player.cash, 73_208);
+    assert.equal((await session(guest)).player.cash, 96_604);
     await owner.reload();
-    await see(bill, /Rent due\s*\$1,?120\.00/);
+    await see(bill, /Rent due\s*\$960\.00/);
     assert.equal(await weekend(owner).count(),0);
     await assertHungerProjection(owner);
     assert.equal((await session(owner)).player.cash, before.cash);
@@ -677,6 +723,7 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     assert.equal(await bill.count(),0);
     assert.equal((await session(owner)).player.cash, before.cash);
 
+    await finishHunger(owner);
     const activeSettlement = ending(owner);
     await btn(owner, 'End Week').click();
     const settledReply = await activeSettlement;
@@ -684,8 +731,8 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     assert(settled.receipt.ok && settled.receipt.settled);
     assert.equal((await session(guest)).game.week, 4);
     const billed = (await session(owner)).player;
-    assert.equal(billed.cash, before.cash - 112_000);
-    assert.equal(billed.recap.housing.rentPaid, 112_000);
+    assert.equal(billed.cash, before.cash - 96_000);
+    assert.equal(billed.recap.housing.rentPaid, 96_000);
     assert.equal(billed.housing.dueWeek, 8);
     const duplicate = await owner.request.post('/api/action', {
       headers: { Origin: baseURL }, data: settledReply.request().postDataJSON(),
@@ -693,7 +740,7 @@ test('Published LAN keeps rent and hours private, reloads the same loss, and bil
     assert.deepEqual((await duplicate.json()).receipt, settled.receipt);
     assert.equal((await session(owner)).player.cash, billed.cash);
     await btn(guest, 'End Week').click();
-    await HUD(guest, 'Week 5');
+    await weekend(guest).waitFor();
     const prepaidSeat = (await session(guest)).player;
     assert.equal(prepaidSeat.recap.housing.rentPaid, 0);
     assert.equal(prepaidSeat.housing.dueWeek, 8);

@@ -137,13 +137,11 @@ function applianceRepairNotice(message:string|undefined) {
     </div>`)
 }
 
-export function playerNotices(player:Player,reducedMotion:boolean,showComprehensiveInfo:boolean,weeklyWindow = false,cbcFirst = false) {
+export function playerNotices(player:Player,reducedMotion:boolean,showComprehensiveInfo:boolean) {
   if (player.weeklyNoticesClosed) return ''
   const dismissed = player.dismissedWeeklyNotices ?? {}
-  const cbc = !dismissed.cbc && cbcNewsCard(player,showComprehensiveInfo)
-  const notice = (cbcFirst && cbc)
-    || (!dismissed.weekend && weekendCard(player.weekend))
-    || cbc
+  const notice = (!dismissed.weekend && weekendCard(player.weekend))
+    || (!dismissed.cbc && cbcNewsCard(player,showComprehensiveInfo))
     || (!dismissed.health && healthCard(player))
     || (!dismissed.rent && rentDueCard(player))
     || (!dismissed.chauffeur && chauffeurCard(player))
@@ -157,7 +155,7 @@ export function playerNotices(player:Player,reducedMotion:boolean,showComprehens
     || (!dismissed.delivery && deliveryNotices(player.delivery))
     || (!dismissed.retail && privateRetailNotice(player.retail.notices))
     || (!dismissed.lottery && lotteryCard(player,reducedMotion))
-  return notice ? `<div class="private-notices${weeklyWindow ? ' weekly-notice-window' : ''}">${notice}</div>` : ''
+  return notice ? `<div class="private-notices">${notice}</div>` : ''
 }
 
 function storageStatus(player:Player) {

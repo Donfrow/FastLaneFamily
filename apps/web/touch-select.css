@@ -67,3 +67,34 @@ html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .touch-s
   border-color: var(--vga-amber);
   color: var(--vga-amber);
 }
+
+/* A read-only list for viewers. The active phone owns dismissal and selection. */
+#board > .cast-picker {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(24em, 85vw);
+  max-height: 82dvh;
+  color: #fff3dc;
+  background: #25243a;
+  border: 3px solid #edc887;
+  box-shadow: 0 0 0 100vmax #0a0c19b8;
+  font: 650 max(1.55vw, var(--tv-venue-text, 22px))/1.2 system-ui, sans-serif;
+}
+#board > .cast-picker h2 { font: inherit; font-size: 1.2em; margin: .45em .65em .15em; }
+#board > .cast-picker button {
+  font: inherit;
+  padding: .35em .6em;
+  background: #f4dfbd;
+  color: #241c25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#board > .cast-picker button[aria-current=true] {
+  color: #fff8e6;
+  background: #733021;
+  border-color: #ffcd72;
+}

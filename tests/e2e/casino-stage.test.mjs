@@ -165,13 +165,58 @@ test('mobile Casino supports decimal input, rejects invalid drafts, and pays the
   }
 });
 
+test('mobile slot lever accepts successive taps after each reveal and charges once per spin', {timeout:45_000}, async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+    const venue = await startLocal(page);
+    await btn(venue,'Lucky Slots').tap();
+    const lever = btn(venue,'Pull the slot machine lever');
+    const elapsed = () => page.locator('.map-clock-time progress').evaluate(progress => progress.value);
+    const cash = async () => Number((await venue.locator('.casino-window-cash').innerText()).replace(/[^\d.]/g,''));
+    const start = await elapsed();
+    for (let spin=1;spin<=3;spin++) {
+      const before = await cash();
+      // Model a browser firing its reveal timer before the wall-clock deadline.
+      if (spin === 2) await page.evaluate(() => {
+        const schedule = window.setTimeout;
+        window.setTimeout = (callback,delay,...args) => {
+          if (delay > 800 && delay <= 900) {
+            window.setTimeout = schedule;
+            return schedule(callback,delay-300,...args);
+          }
+          return schedule(callback,delay,...args);
+        };
+      });
+      await lever.tap({timeout:4000});
+      assert(await lever.isDisabled());
+      if (spin === 3) await page.evaluate(() => {
+        Object.defineProperty(document,'hidden',{value:true,configurable:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await venue.locator('.result').waitFor({timeout:3000});
+      assert(await lever.isEnabled());
+      assert.equal(await elapsed(),start+120*spin);
+      const receipt = await venue.locator('.result').innerText();
+      const wager = receipt.match(/Wagered \$10\.00\. Payout \$(\d+\.\d\d)/);
+      assert(wager,receipt);
+      assert.equal(await cash(),before-10+Number(wager[1]));
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('one direct LAN wager locks the stage until reveal and keeps cash and outcomes private', {
   timeout:65_000,skip:!lan && 'Set FASTLANE_LAN_URL to an isolated LAN authority',
 }, async () => {
   const browser = await openBrowser({confirmTravelDestination:false});
   try {
     const options = {baseURL:new URL(lan).origin,ignoreHTTPSErrors:true,viewport};
-    const [host,owner,peer,tv] = await Promise.all([1,2,3,4].map(() => browser.newPage(options)));
+    const [host,owner,peer,tv] = await Promise.all([1,2,3,4].map(index =>
+      browser.newPage(index === 2 ? {...options,isMobile:true,hasTouch:true} : options)));
     const names = ['QA Casino Cedar','QA Casino Maple'];
     const snapshot = async (page,path='/api/session') => {
       const response = await page.request.get(path);
@@ -269,6 +314,21 @@ test('one direct LAN wager locks the stage until reveal and keeps cash and outco
     assert.equal(await peer.locator('.casino-window-cash').count(),0);
     assert.doesNotMatch(await peer.locator('#board').textContent(),/Dice table result|Wagered \$17\.13/);
 
+    await owner.setViewportSize({width:390,height:844});
+    await btn(casino,'Lucky Slots').tap();
+    const lever = btn(casino,'Pull the slot machine lever');
+    let last = player;
+    for (let spin=1;spin<=2;spin++) {
+      const response = owner.waitForResponse(reply => isWager(reply.request()));
+      await lever.tap();
+      const {receipt,snapshot:{player:next}} = await (await response).json();
+      await casino.locator('.casino-lever:enabled').waitFor({timeout:4000});
+      assert.equal(requests,1+spin);
+      assert.equal(next.minutes,last.minutes-120);
+      assert.equal(next.cash,last.cash-1713+receipt.payout);
+      last = next;
+    }
+    await owner.setViewportSize(viewport);
     await stake.fill('0.001');
     await btn(casino,'Close venue').click();
     await casino.waitFor({state:'hidden'});

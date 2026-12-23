@@ -3,6 +3,20 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
+export async function closeWeeklyUpdates(page, check) {
+  const selector = '.week-start-panel [data-weekly-notice]';
+  for (let i = 0; i <= 15; i++) {
+    await page.locator(selector + ':visible, .hud.private:visible, .newspaper-reader:visible').first().waitFor();
+    const card = page.locator(selector);
+    if (!await card.isVisible()) return;
+    const key = await card.getAttribute('data-weekly-notice');
+    if (check) await check(card);
+    await card.locator(`[data-action="${key}"]`).click();
+    await page.locator(`${selector}[data-weekly-notice="${key}"]`).waitFor({state:'detached'});
+  }
+  throw new Error('Weekly updates did not finish');
+}
+
 export function localTurnNotice(page, player) {
   return page.getByRole('region', { name: 'Start of week', exact: true })
     .getByRole('heading', { name: new RegExp(`^Week \\d+ - ${RegExp.escape(player)}$`) })

@@ -71,6 +71,7 @@
     "test:social-drinks": "node --test tests/e2e/social-drinks.test.mjs",
     "test:tv-continuity": "node --test tests/e2e/tv-week-continuity.test.mjs",
     "test:tv-turns": "node --test tests/e2e/turn-cast.test.mjs",
+    "test:tv-notices": "node --test tests/e2e/tv-notices.test.mjs",
     "test:device-turns": "node --test tests/e2e/device-turns.test.mjs tests/e2e/shared-turn-presentation.test.mjs",
     "test:employee-speaking": "node --test tests/e2e/employee-speaking.test.mjs",
     "test:remaining-parity": "node --test tests/e2e/compound-start.test.mjs tests/e2e/employment-events.test.mjs tests/e2e/rent-restart.test.mjs",

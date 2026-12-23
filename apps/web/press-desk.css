@@ -84,7 +84,7 @@
   gap: 6px;
   font-size: 12px;
 }
-.venue[data-venue=news] .press-desk-card select {
+.venue[data-venue=news] .press-desk-card :is(select, .touch-select-trigger) {
   min-width: 0;
   flex: 1;
   width: 100%;
@@ -93,6 +93,10 @@
   color: #fff1e6;
   background: #2f3352;
   border: 2px outset #868fb7;
+}
+.venue[data-venue=news] .press-desk-card .touch-select-trigger {
+  min-height: 44px;
+  padding-inline-end: 24px;
 }
 .venue[data-venue=news] .venue-actions {
   border-top: 1px solid var(--press-desk-edge);

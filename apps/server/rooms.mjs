@@ -54,12 +54,12 @@ export function pendingRejoins(room, now = Date.now()) {
   }));
 }
 
-function turnBulletin(room, board) {
+export function turnBulletin(room, board) {
   if (!room.mode || room.mode === 'simultaneous' || room.match?.phase !== 'active') return null;
   const view = board ?? projectPublic(room.match);
   if (view.openingUpdatesPending) return null;
   if (room.mode !== 'turn-cast' && view.active !== view.seats[0]?.id) return null;
-  const story = view.town.news ?? (room.mode === 'turn-cast' ? view.eventNews : null);
+  const story = view.town.news ?? (room.mode === 'turn-cast' || view.week > 1 ? view.eventNews : null);
   if (!story) return null;
   const week = view.newsWeek ?? view.week;
   const key = JSON.stringify([week, story.title]);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
-import {openBrowser} from './browser.mjs';
+import {closeWeeklyUpdates,openBrowser} from './browser.mjs';
 
 const entry = process.env.FASTLANE_LAN_URL;
 const button = (scope,name)=>scope.getByRole('button',{name,exact:true});
@@ -166,10 +166,10 @@ test('new public issues play only the news sound on the host or TV',{
     await host.bringToFront();
     await button(host,'Start game').click();
     const openWeek = async week => {
-      const start = button(player.getByRole('dialog',{name:'Start Week',exact:true}),'Start Week');
+      const updates = player.getByRole('dialog',{name:'Weekly updates'});
       const hud = player.locator('.hud').getByText(`Week ${week}`,{exact:true});
-      await start.or(hud).waitFor();
-      if (await start.isVisible()) await start.click();
+      await updates.or(hud).waitFor();
+      await closeWeeklyUpdates(player);
       await hud.waitFor();
     };
     const endWeek = async week => {
@@ -411,14 +411,13 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     }
 
     await endBoth();
-    await tv.getByText('Main Street protest',{exact:true}).waitFor();
     await Promise.all([
       host.getByText(/^Week 2 briefing\s/).waitFor(),
       tv.getByText(/^Week 2 briefing\s/).waitFor(),
       briefingViewer.goto('/display'),
     ]);
     await briefingViewer.getByText(/^Week 2 briefing\s/).waitFor();
-    await briefingViewer.getByRole('heading',{name:'Main Street protest',exact:true}).waitFor();
+    assert.equal(await briefingViewer.getByRole('heading',{name:'Main Street protest',exact:true}).count(),0);
     const protest = await publicDisplay(tv);
     assert.equal(protest.game.week,2);
     assert.equal(protest.game.phase,'briefing');
@@ -449,10 +448,10 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     assert(await map.isVisible());
     assert.equal((await publicDisplay(tv)).game.town.news.title,protest.game.town.news.title);
     await tv.reload();
-    await tv.getByText('Main Street protest',{exact:true}).waitFor();
+    await crowd.waitFor({state:'visible'});
     const afterReload = await publicDisplay(tv);
     assert.deepEqual(afterReload.game.town.closed,protest.game.town.closed);
-    await crowd.waitFor({state:'visible'});
+    await Promise.all([one,two].map(page=>closeWeeklyUpdates(page)));
     await Promise.all([one,two].map(page=>page.locator('.hud').getByText('Week 2',{exact:true}).waitFor()));
     await activeViewer.goto('/display');
     const viewers = [host,tv,briefingViewer,activeViewer];
@@ -469,6 +468,7 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
     }
     await endBoth();
     for (const viewer of [tv,briefingViewer,activeViewer]) await button(viewer,'Close newspaper').click();
+    await Promise.all([one,two].map(page=>closeWeeklyUpdates(page)));
     await tv.getByText('New Freight Route Cuts Delivery Costs',{exact:true}).waitFor();
     const freight = await publicDisplay(tv);
     assert.equal(freight.game.week,3);
@@ -481,13 +481,6 @@ test('a standalone TV shows a quiet week, protest, later headline and victory ac
       assert.equal(await viewer.locator('.road-protesters').count(),0);
     }
     await Promise.all([one,two].map(page=>page.locator('.hud').getByText('Week 3',{exact:true}).waitFor()));
-    const weekNotice = one.locator('.weekly-notice-window [data-action^="dismiss-"]');
-    while (await weekNotice.isVisible()) {
-      const command = await weekNotice.getAttribute('data-action');
-      const closeNotice = one.locator(`.weekly-notice-window [data-action="${command}"]`);
-      await closeNotice.click();
-      await closeNotice.waitFor({state:'detached'});
-    }
 
     await one.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'Campus & Civic'});
     await button(one,'Bovine University').click();

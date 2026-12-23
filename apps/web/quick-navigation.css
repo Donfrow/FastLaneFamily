@@ -234,6 +234,19 @@ button.map-shortcut {
 
 .map-week-controls .map-shortcut-label { display: none; }
 
+@media (min-width: 721px) and (min-height: 521px) {
+  @container (min-width: 900px) {
+    html[data-release="2.3"] .map-week-controls button.map-shortcut {
+      display: flex;
+      width: auto;
+      padding-inline: 8px;
+      font: 650 13px/1.15 system-ui, sans-serif;
+      white-space: nowrap;
+    }
+    html[data-release="2.3"] .map-week-controls .map-shortcut-label { display: inline; }
+  }
+}
+
 .map-header:has(> .map-week-controls) .map-status { gap: 2px; }
 .map-header:has(> .map-week-controls) .map-status > span {
   padding: 2px 4px;
@@ -311,6 +324,12 @@ button.map-shortcut {
     --window-height: calc(100% - var(--map-venue-gap) - 2 * var(--window-margin));
     /* The grid row ends above End Week. Anchor to the screen midpoint while retaining the row's height cap. */
     top: calc(100% - 50dvh + var(--map-end-height) + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 721px) and (min-height: 521px) {
+  /* Center on the map row so the shortcut strip stays above the venue. */
+  html[data-release="2.3"] #board:not([inert]):has(> .map-viewport > .map-action-panel) > .venue:not(.hiring) {
+    top: 50%;
   }
 }
 @media (max-width: 1024px), (pointer: coarse) and (max-width: 1366px), (max-height: 520px) {

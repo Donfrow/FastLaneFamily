@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+import { closeWeeklyUpdates, localTurnNotice, openBrowser, screenshot } from './browser.mjs';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
@@ -75,7 +75,8 @@ async function boardActions(page) {
     return {targeting:true,order:buttons.map(button=>button.dataset.mapIcon),
       fitted:range(shellBox,viewportBox) && range(panelBox,viewportBox) && range(ending,panelBox),
       panelPlacement:(matchMedia('(min-width: 880px), (min-width: 480px) and (orientation: landscape)').matches ? beside : below) && range(map,shellBox),
-      toolbarPlacement:compact ? shortcutsOnMap : panel.contains(group),
+      toolbarPlacement:document.documentElement.dataset.release === '2.3'
+        ? header.contains(group) && buttons.every(button=>compact ? button.offsetHeight >= 44 : clickable(button)) : compact ? shortcutsOnMap : panel.contains(group),
       endSeparate:!group.contains(end),finderSeparate:!shell.contains(menus),
       endReachable:clickable(end)};
   });
@@ -115,7 +116,8 @@ async function see(scope, text) {
 async function stats(page) {
   const text = await page.locator('.hud').innerText();
   const cash = text.match(/Cash\s*\$([\d,]+\.\d{2})/);
-  const hours = text.match(/Hours\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
+  const time = await page.locator('.map-clock-time progress').getAttribute('aria-valuetext');
+  const hours = time.match(/used this week, (?:(\d+)h)?\s*(?:(\d+)m)? remaining/);
   assert(cash && hours, text);
   return { cash: Math.round(Number(cash[1].replaceAll(',', '')) * 100), minutes: Number(hours[1] ?? 0) * 60 + Number(hours[2] ?? 0) };
 }
@@ -124,7 +126,9 @@ async function workplace(page, destination) {
   await marker(page).waitFor();
   assert.equal(await marker(page).count(), 1);
   assert.equal(await marker(page).getAttribute('data-go'), destination);
-  await see(marker(page), 'Work');
+  if (await page.locator('.portrait-camera').count()) {
+    assert.match(await marker(page).evaluate(node=>getComputedStyle(node,'::after').clipPath),/^polygon/);
+  } else await see(marker(page), 'Work');
 }
 
 async function close(panel, pointer = 'click') {
@@ -137,7 +141,10 @@ async function selectTransport(page, mode, pointer) {
   const phone = page.getByRole('dialog', { name: 'Phone', exact: true });
   await btn(phone, 'Travel')[pointer]();
   const travel = page.getByRole('dialog', { name: 'Travel', exact: true });
-  await travel.getByRole('combobox',{name:'Travel mode',exact:true}).selectOption({label:mode});
+  if (await btn(travel,'Travel mode').isVisible()) {
+    await btn(travel,'Travel mode').tap();
+    await btn(page.getByRole('dialog',{name:'Travel mode',exact:true}),mode).tap();
+  } else await travel.getByRole('combobox',{name:'Travel mode',exact:true}).selectOption({label:mode});
   await see(travel, 'Current mode ' + mode);
   await btn(travel, 'Back to Phone')[pointer]();
   await btn(phone, 'Close Phone')[pointer]();
@@ -149,6 +156,10 @@ async function route(page, target, destination, { price = 0, minutes, mode = 'Wa
   const starting = await stats(page);
   if (direct) {
     await btn(toolbar(page), target)[pointer]();
+    if (mode === 'Rideshare') {
+      assert.equal(await review(page).locator('[name=rideshare-tip]').inputValue(),'10');
+      await btn(review(page),'Confirm trip')[pointer]();
+    }
     const arrived = venue(page, destination);
     await arrived.waitFor();
     assert.equal(await review(page).count(), 0);
@@ -163,8 +174,8 @@ async function route(page, target, destination, { price = 0, minutes, mode = 'Wa
   await heading.waitFor();
   const transport = review(page).getByRole('radio', { name: mode, exact: true });
   await transport.check();
-  await see(review(page), textTime);
-  await see(review(page), '$' + (price / 100).toFixed(2));
+  await see(review(page), new RegExp('Travel time '+textTime+'/60h'));
+  assert((await review(page).innerText()).includes('Fare $' + (price / 100).toFixed(2)));
   assert.deepEqual(await stats(page), starting);
   if (rotate) {
     const details = await review(page).innerText();
@@ -194,14 +205,10 @@ async function pass(page, name) {
   for (const label of shortcuts) assert.equal(await btn(board(page), label).count(), 0);
   assert.equal(await toolbar(page).count(), 0);
   await btn(page, 'Ready').tap();
+  await closeWeeklyUpdates(page);
+  const next = btn(page.locator('.newspaper-reader'),'Close newspaper');
+  if (await next.isVisible()) await next.tap();
   assert.equal(await toolbar(page).getByRole('button').count(), 6);
-}
-
-async function dismissPrivateNotices(page) {
-  for (const name of ['Dismiss weekend', 'Dismiss hours notice']) {
-    const notice = btn(page, name);
-    if (await notice.isVisible()) await notice.click();
-  }
 }
 
 test('Frozen V1 map shortcuts connect the same destinations and conceal workplace at handoff', async () => {
@@ -217,7 +224,7 @@ test('Frozen V1 map shortcuts connect the same destinations and conceal workplac
     ['go-to-work','go-to-fast-food','go-home','go-to-university','open-phone','map-city']);
 });
 
-test('Phones use the original small shortcuts at the upper-right of the VGA map', {timeout:75_000},async () => {
+test('Desktop and phone shortcuts stay on the map through resize and handoff', {timeout:75_000},async () => {
   const browser = await openBrowser({confirmTravelDestination:false});
   try {
     const page = await browser.newPage({...opts,hasTouch:true});
@@ -259,6 +266,31 @@ test('Phones use the original small shortcuts at the upper-right of the VGA map'
   }
 });
 
+test('V2.3 desktop Work and Home travel from the map header', {timeout:40_000},async () => {
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage(opts);
+    await page.goto(localEntry);
+    await btn(page,'Play on one screen').click();
+    await page.locator('[name=openingProfile]').selectOption('guided');
+    await btn(page,'Start game').click();
+    await btn(page,'Ready').click();
+    const header = page.locator('.map-header');
+    for (const [width,height,label,destination] of [[1366,768,work,diner],[1024,600,/^Go home$/i,home]]) {
+      await page.setViewportSize({width,height});
+      assert.equal(await toolbar(page).count(),1);
+      await btn(header,label).click();
+      const arrived = venue(page,destination);
+      await arrived.waitFor();
+      assert.equal(await review(page).count(),0);
+      await exposedPoint(btn(header,'Phone'));
+      await close(arrived);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Phone opens over Dollarish and suspends map input without clearing the inspected item', {timeout:60_000},async () => {
   const browser = await openBrowser({confirmTravelDestination:false});
   try {
@@ -279,6 +311,7 @@ test('Phone opens over Dollarish and suspends map input without clearing the ins
     const dialog = page.getByRole('dialog',{name:'Phone',exact:true});
     for (const viewport of [opts.viewport,{width:390,height:844}]) {
       await page.setViewportSize(viewport);
+      if (viewport.width < 720) await page.locator('.portrait-camera').waitFor({state:'attached'});
       const point = await exposedPoint(phone);
       await page.touchscreen.tap(point.x,point.y);
       await dialog.waitFor();
@@ -339,15 +372,16 @@ test('Local touch map icons travel directly while building clicks can still revi
     page.setDefaultTimeout(10_000);
     await page.goto(localEntry);
     await btn(page, 'Play on one screen').tap();
+    await page.locator('[name=openingProfile]').selectOption('guided',{force:true});
     await page.getByLabel('Player 1', { exact: true }).fill(first);
     await page.getByLabel('Player 2', { exact: true }).fill(second);
     await btn(page, 'Start game').tap();
     await btn(page, 'Ready').tap();
-    await workplace(page, 'poutine');
-    const standard = { mode: 'Rideshare', price: 1300, minutes: 150, pointer: 'tap' };
+    const standard = { mode: 'Rideshare', price: 1430, minutes: 150, pointer: 'tap' };
     const map = mapSelect(page);
     assert.equal(await map.inputValue(), 'west', 'portrait starts in the home district');
     await chooseMap(page,'Main Street');
+    await workplace(page, 'poutine');
     const initial = await stats(page);
     const city = btn(toolbar(page), 'Show City Map');
     assert.equal(await city.getAttribute('aria-pressed'), 'false');
@@ -364,21 +398,21 @@ test('Local touch map icons travel directly while building clicks can still revi
     await page.setViewportSize({ width: 390, height: 844 });
     const atHome = await route(page, /^Go home$/i, home, { minutes: 270, pointer: 'tap' });
     await close(atHome, 'tap');
-    const onCampus = await route(page, /^Go to university$/i, university, { mode: 'Rideshare', price: 1800, minutes: 210, pointer: 'tap' });
+    const onCampus = await route(page, /^Go to university$/i, university, { mode: 'Rideshare', price: 1980, minutes: 210, pointer: 'tap' });
     await close(onCampus, 'tap');
     await chooseMap(page,'City Map');
     const retail = await route(page, 'Wallymart', 'Wallymart', { minutes: 450, pointer: 'tap' });
     await close(retail, 'tap');
-    const nearest = await route(page, 'Fast Food', tom, { mode: 'Rideshare', price: 800, minutes: 60, pointer: 'tap' });
+    const nearest = await route(page, 'Fast Food', tom, { mode: 'Walk', minutes: 120, pointer: 'tap' });
     await close(nearest, 'tap');
 
     await pass(page, second);
     assert.deepEqual(await stats(page), { cash: 200_000, minutes: 3600 });
     await pass(page, first);
     await see(page.locator('.hud'), 'Week 2');
-    await dismissPrivateNotices(page);
+    await chooseMap(page,'City Map');
     await town(page).getByRole('img', { name: 'Road closed', exact: true }).first().waitFor();
-    const rerouted = await route(page, work, diner, { mode: 'Rideshare', price: 2200, minutes: 270, pointer: 'tap' });
+    const rerouted = await route(page, work, diner, { mode: 'Rideshare', price: 2310, minutes: 240, pointer: 'tap' });
     await close(rerouted, 'tap');
   } finally {
     await browser.close();
@@ -411,7 +445,7 @@ test('Unemployed work stays disabled and a fast-food redirect uses the current t
 
     await page.getByRole('combobox', { name: 'Map view' }).selectOption({ label: 'Industrial' });
     await btn(town(page), factory).click();
-    await see(review(page), '11h');
+    await see(review(page), /Travel time 11h\/60h/);
     await btn(review(page), 'Confirm trip').click();
     await btn(page, 'Interrupt trip').waitFor();
     await page.clock.fastForward(3_600);
@@ -453,12 +487,12 @@ test('LAN work markers follow each controller’s actual job and never reach the
     await host.goto(baseURL);
     await host.getByRole('link', { name: 'Play at the same time', exact: true }).click();
     await host.getByLabel('Player capacity').selectOption('2');
+    await host.locator('[name=openingProfile]').selectOption('guided');
     const created = host.waitForResponse(response => new URL(response.url()).pathname === '/api/rooms');
     await btn(host, 'Create room').click();
     const { snapshot: { code } } = await (await created).json();
-    await btn(host,'Enable TV display').click();
     const opening = host.context().waitForEvent('page');
-    await host.getByRole('link',{name:'Open TV display',exact:true}).click();
+    await btn(host,'Enable TV display').click();
     const permitted = await opening;
     await permitted.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor();
     const tv = await browser.newPage(options);
@@ -482,7 +516,7 @@ test('LAN work markers follow each controller’s actual job and never reach the
     await workplace(peer, 'poutine');
     await assertActionsPrivate(tv);
     await owner.getByRole('combobox', { name: 'Map view' }).selectOption({ label: 'South End' });
-    const office = await route(owner, 'Employment Office', 'Employment Office', { minutes: 420 });
+    const office = await route(owner, 'Employment Office', 'Employment Office', { minutes: 450 });
     await btn(office, 'Box Folder at Box Factory').click();
     await btn(office, 'Apply for Box Folder at Box Factory').click();
     await see(office, /Hired as Box Folder/);
@@ -491,7 +525,7 @@ test('LAN work markers follow each controller’s actual job and never reach the
     await workplace(owner, 'box-factory');
     await workplace(peer, 'poutine');
     assert.equal(await marker(host).count(), 0);
-    const factoryTrip = { mode: 'Rideshare', price: 1600, minutes: 180 };
+    const factoryTrip = { mode: 'Rideshare', price: 1650, minutes: 150 };
     const atWork = await route(owner, work, factory, factoryTrip);
     assert.equal((await session(owner)).player.location, 'box-factory');
     assert.deepEqual(await stats(peer), { cash: 200_000, minutes: 3600 });

@@ -296,7 +296,7 @@ test('A picket keeps the warehouse closed on the compact industrial map',async()
   const browser = await openBrowser();
   try {
     const {page,errors} = await start(browser,390,844,true);
-    await button(page,'Continue').tap();
+    await button(page,'Close newspaper').tap();
     for (const district of ['Main Street','Retail Park','Industrial']) await button(page,'Show '+district).tap();
     const closure = page.locator('.map-frame[data-map=industry] [data-closed-road="industry-lower-east:warehouse"]');
     await closure.waitFor();

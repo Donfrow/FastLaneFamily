@@ -161,7 +161,8 @@ export function gameAudio(root:HTMLElement,observer?:AudioObserver) {
     if (!settings.sound || notice || noticeNeedsGesture || weekendIsPlaying) return
     const sound = noticeSounds.find(cue => !playedNotices.has(cue))
     if (!sound) return
-    const src = asset('audio/sfx_'+sound+'.mp3')
+    // A failed tip and a denied job may both need to play in the same week.
+    const src = asset('audio/sfx_'+(sound === 'failedtip' ? 'nojob' : sound)+'.mp3')
     const media = primedNotice ?? new Audio(src)
     if (primedNotice) {
       media.src = src

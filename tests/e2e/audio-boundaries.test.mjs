@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openRooms } from '../../apps/server/rooms.mjs';
-import { beginWeek, createMatch, projectPlayer, projectPublic, quoteTravel } from '../../packages/game-core/index.ts';
+import { apply, beginWeek, createMatch, projectPlayer, projectPublic, quoteTravel } from '../../packages/game-core/index.ts';
 import { initialHiring } from '../../packages/game-core/hiring.ts';
-import { openBrowser } from './browser.mjs';
+import { closeWeeklyUpdates, openBrowser } from './browser.mjs';
 import { openSeededLan } from './seeded-lan.mjs';
 
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
@@ -111,12 +111,12 @@ test('Chrome independently suppresses music or effects across trips, receipts, p
     await waitForLive(page, '/weekend[.-]');
     await quiet(page, 'cbcnews|sfx_news');
     await press(weekend, 'Dismiss weekend').click();
-    await press(page, 'Start Week').click();
+    await closeWeeklyUpdates(page);
     const bulletin = page.getByRole('dialog', { name: 'CBC Town Edition' });
     await bulletin.waitFor();
     await waitForLive(page, 'sfx_news');
     assert.equal(await count(page, 'cbcnews'), 0, 'The news alert plays without CBC music');
-    await press(bulletin, 'Continue').click();
+    await press(bulletin, 'Close newspaper').click();
     await configure(page, { effects: false, expectedMusic: true, expectedEffects: false });
     await press(page, 'End Week').click();
     await page.getByRole('heading', { name: 'Pass to Player 2' }).waitFor();
@@ -124,14 +124,11 @@ test('Chrome independently suppresses music or effects across trips, receipts, p
     await press(page, 'Ready').click();
     await weekend.waitFor();
     await waitForLive(page, '/weekend[.-]');
-    assert.equal(await count(page, 'sfx_hourslost'), 0, 'The visible penalty notice respects the disabled effects category');
     await press(weekend, 'Dismiss weekend').click();
-    await configure(page, { music: false, effects: true, expectedMusic: false, expectedEffects: true });
     await hours.waitFor();
-    await waitForLive(page, 'sfx_hourslost');
-    await quiet(page, `${travel}|${venueMusic}|weekend|cbcnews`);
-    await press(hours, 'Dismiss hours notice').click();
     await quiet(page, 'sfx_hourslost');
+    await closeWeeklyUpdates(page);
+    await configure(page, { music: false, effects: true, expectedMusic: false, expectedEffects: true });
   } finally {
     await browser.close();
   }
@@ -160,7 +157,7 @@ for (const [kind, destination, hearsCue] of [['exact arrival', 'Corner Stop Conv
       await cafe.waitFor();
       for (let shift = 0; shift < 7; shift++) await press(cafe, /^Work shift/).click();
       await press(cafe, 'Close venue').click();
-      assert.match(await page.locator('.hud .stats').innerText(), /Hours\s*1h\s*30m\b/);
+      assert.match(await page.locator('.map-clock-time progress').getAttribute('aria-valuetext'), /1h\s*30m remaining/);
       await press(page, 'Phone').click();
       await press(page, 'Travel').click();
       const travelApp = page.getByRole('dialog', { name: 'Travel' });
@@ -210,7 +207,7 @@ test('Remote Phone apps pause venue music while the Library terminal preserves i
     if (await greeting.isVisible()) await greeting.click();
     await press(store, 'Phones').click();
     await press(store.locator('.catalog'), /^Fewster Smart/).click();
-    await press(store, 'Buy Fewster Smart for $320.00').click();
+    await press(store, /^Buy Fewster Smart for /).click();
     await waitForLive(page, 'bestbuyish');
     await press(page, 'Phone').click();
 
@@ -243,6 +240,7 @@ test('A real online denial from the rules plays only in the affected LAN control
   const job = 'bank:president';
   const match = createMatch({ names: ['Applicant', 'Neighbor'], mode: 'simultaneous', seed: 42 });
   match.week = 2;
+  match.seats[0].nextPenalty = 60;
   const hiring = match.seats[0].hiring = initialHiring();
   hiring.pending.push({ job, channel: 'computer', filedWeek: 1, dueWeek: 2, filedVersion: 0, filedHireSerial: 0 });
   const game = beginWeek(match);
@@ -254,24 +252,44 @@ test('A real online denial from the rules plays only in the affected LAN control
     const openController = async seat => {
       const page = await browser.newPage(audioFixtures);
       await instrument(page);
-      await page.route('**/api/session', route => route.fulfill({ json: { snapshot: {
+      await page.addInitScript(()=>localStorage.setItem('flf-music','off'));
+      let current = game;
+      const snapshot = {
         type: 'snapshot', role: 'player', mode: game.mode, capacity: 2, code: 'AUD123', revision: 1, serverTime: Date.now(),
         game: view, seats: view.seats.map(({id,name,portrait}) => ({id,name,portrait,presence:'connected'})),
         player: projectPlayer(game, seat), seat,
-      } } }));
+      };
+      await page.route('**/api/session', route => route.fulfill({json:{snapshot}}));
+      await page.route('**/api/action', route => {
+        const {command} = route.request().postDataJSON();
+        const {state,receipt} = apply(current,command,Date.now());
+        current = state;
+        snapshot.revision++;
+        snapshot.player = projectPlayer(current,seat);
+        snapshot.game = projectPublic(current);
+        return route.fulfill({json:{snapshot,receipt}});
+      });
       await page.routeWebSocket('**/live', () => {});
       await page.goto(new URL('/network', entry).href);
-      const weekend = press(page, 'Dismiss weekend');
-      await weekend.click();
+      await closeWeeklyUpdates(page,async card=>{
+        if (await card.getAttribute('data-weekly-notice') === 'dismiss-hours' && seat === 1) {
+          await waitForLive(page,'sfx_hourslost');
+          await quiet(page, `${travel}|${venueMusic}|weekend|cbcnews`);
+        }
+        if (await card.getAttribute('data-weekly-notice') === 'dismiss-employment') {
+          await quiet(page,'sfx_hourslost');
+          assert.equal(seat,1);
+          await card.getByRole('heading', { name: 'Application declined', exact: true }).waitFor();
+          await waitForLive(page,'sfx_nojob');
+        }
+      });
       return page;
     };
     const [owner, peer] = await Promise.all([1, 2].map(openController));
-    await owner.getByRole('heading', { name: 'Application declined', exact: true }).waitFor();
-    await waitForLive(owner, 'sfx_nojob');
-    assert.equal(await count(owner, 'sfx_nojob'), 1);
+    assert.equal(await owner.evaluate(()=>window.qaPlayedAudio.filter(src=>/sfx_hourslost/.test(src)).length),1);
+    assert.equal(await owner.evaluate(()=>window.qaPlayedAudio.filter(src=>/sfx_nojob/.test(src)).length),1);
     assert.equal(await peer.getByRole('heading', { name: 'Application declined', exact: true }).count(), 0);
     assert.equal(await count(peer, 'sfx_nojob'), 0);
-    await press(owner, 'Dismiss employment update').click();
     await quiet(owner, 'sfx_nojob');
   } finally {
     await browser.close();

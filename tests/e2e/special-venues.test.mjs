@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { openBrowser, screenshot } from './browser.mjs';
+import { closeWeeklyUpdates, openBrowser, screenshot } from './browser.mjs';
 
 const lanOrigin = process.env.FASTLANE_LAN_URL;
 const playerName = 'QA Special Venues';
@@ -100,29 +100,27 @@ async function withRoom(play) {
   }
 }
 
-async function advance(owner,peer,week) {
+async function advance(owner,peer,week,hours) {
   await Promise.all([owner,peer].map(page=>btn(page,'End Week').click()));
   await Promise.all([owner,peer].map(async page=>{
     const hud = page.locator('.hud').getByText(`Week ${week}`,{exact:true});
-    const start = btn(page.getByRole('dialog',{name:'Start Week',exact:true}),'Start Week');
-    await hud.or(start).waitFor();
-    if (await start.isVisible()) await start.click();
+    await hud.or(page.getByRole('dialog',{name:'Weekly updates'})).waitFor();
+    let checked = false;
+    await closeWeeklyUpdates(page,async card=>{
+      if (page === hours?.page && await card.getAttribute('data-weekly-notice') === 'dismiss-hours') {
+        await card.getByText(hours.text,{exact:true}).waitFor();
+        checked = true;
+      }
+    });
+    if (page === hours?.page) assert(checked,'Hours Lost was shown during weekly updates');
     await hud.waitFor();
   }));
-}
-
-async function dismissNotices(page) {
-  for (const label of ['Dismiss weekend','Dismiss hours notice','Dismiss repair notice','Dismiss personal updates']) {
-    const close = btn(page,label);
-    if (await close.isVisible()) await close.click();
-  }
 }
 
 test('the market adjusts buffet comp progress and paid and comped visits include repeat servings',probes,async()=>{
   await withRoom(async({host,owner,peer})=>{
     await advance(owner,peer,2);
     await advance(owner,peer,3);
-    await dismissNotices(owner);
     const casino = await visit(owner,'South End',casinoName,'Rideshare');
     const book = btn(casino,'Eat at buffet');
     const dollars = cents => (cents/100).toFixed(2);
@@ -280,8 +278,6 @@ test('vitamin receipts keep the true cap and diet recap separates cooked Auto Ea
     assert.equal(cooked.retail.mealsRequired,1);
     assert.equal(cooked.minutes,3600);
 
-    await dismissNotices(owner);
-    await dismissNotices(peer);
     const low = await go(owner,'West End','Dollarish');
     await vitamin(owner,low,'dollar-vitamins',92,96,500);
     const buds = await go(peer,'Retail Park','Budtenders');
@@ -301,17 +297,13 @@ test('vitamin receipts keep the true cap and diet recap separates cooked Auto Ea
     assert.deepEqual(indulgent.ledger.meals,[-4]);
     assert.equal(indulgent.food.stock.length,0);
     assert.equal(indulgent.retail.mealsRequired,2);
-    await advance(owner,peer,3);
+    await advance(owner,peer,3,{page:peer,text:'You lost 6 hours this week because you did not eat enough last week.'});
     const short = (await snapshot(peer)).player;
     assert.deepEqual([short.recap.meals,short.recap.mealsRequired,short.recap.mealHealthChange],[1,2,-8]);
     assert.equal(short.health,indulgent.health-8);
     assert.deepEqual(short.turnStartHours.losses,[{reason:'because you did not eat enough last week',minutes:360}]);
     assert.equal(short.ledger.meals.length,0);
     assert.equal(short.retail.mealsRequired,1);
-    await peer.getByRole('complementary',{name:'Hours Lost',exact:true})
-      .getByText('You lost 6 hours this week because you did not eat enough last week.',{exact:true}).waitFor();
-
-    await dismissNotices(owner);
     const repeat = await go(owner,'West End','Dollarish');
     await vitamin(owner,repeat,'dollar-vitamins',88,92,485);
     assert.doesNotMatch(JSON.stringify(await snapshot(host)),/mealHealthChange|turnStartHours|foodPurchases/);
@@ -356,14 +348,12 @@ test('a last partial stage shift keeps the displayed time, tips and late-work fa
     assert.equal(player.club.stats.work['bare:dancer'],before.minutes);
     assert.equal(player.ledger.minutesWorked-current.ledger.minutesWorked,partial);
     assert.equal((await snapshot(peer)).player.ledger.tips,undefined);
-    await advance(owner,peer,2);
+    await advance(owner,peer,2,{page:owner,text:/while recovering from late shifts last week/});
     const next = (await snapshot(owner)).player;
     assert.equal(next.recap.clubWork.fatigueMinutes,before.minutes/5);
     assert.equal(next.recap.clubWork.tips,player.club.stats.tips);
     assert.deepEqual(next.turnStartHours.losses.find(loss=>loss.reason.includes('late shifts')),
       {reason:'while recovering from late shifts last week',minutes:before.minutes/5});
-    await owner.getByRole('complementary',{name:'Hours Lost',exact:true})
-      .getByText(/while recovering from late shifts last week/).waitFor();
   });
 });
 

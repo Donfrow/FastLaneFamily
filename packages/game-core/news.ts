@@ -2,6 +2,7 @@ import {withWorkplaceProtest, type RoundEvents} from './events.ts'
 import {isApartment, parkHome} from './housing.ts'
 import type {TimeLoss} from './action-time.ts'
 import town from './town-data.json' with {type:'json'}
+import {workplaceHeadlines} from './whistleblower-stories.ts'
 
 type AvailableAction = 'cbcTip'|'cbcCorrection'|'cbcHardship'|'cbcRival'
 export type Penalty = 'low'|'standard'|'high'
@@ -11,7 +12,7 @@ export type NewsJob = JobSnapshot & {venue:string;title:string;tier:number;hourl
 type EmployerTip = {week:number;source:number;job:JobSnapshot}
 type RivalTip = {week:number;source:number;target:number}
 type RivalFollowUp = {week:number;confirmed:boolean;job?:JobSnapshot}
-type Notice = {week:number;title:string;detail:string;recoveryWeeks?:number;amount?:number;
+type Notice = {week:number;title:string;detail:string;failedTip?:true;recoveryWeeks?:number;amount?:number;
   donation?:boolean;happinessLost?:number;minutesLost?:number;hardshipFollowUp?:true}
 type NewsCase = {id:number;venue:string;title:string;through:number;jobId?:string;corrected?:boolean}
 type Incident = {venue:string;title:string;jobId?:string}
@@ -108,8 +109,27 @@ function wallet(owner:NewsOwner) {
 }
 
 function pushNotice(owner:NewsOwner, week:number, title:string, detail:string,
-  extra:Pick<Notice,'amount'|'recoveryWeeks'|'donation'|'happinessLost'|'minutesLost'|'hardshipFollowUp'> = {}) {
+  extra:Omit<Notice,'week'|'title'|'detail'> = {}) {
   wallet(owner).notices.push({week,title,detail,...extra})
+}
+
+const tipFailures = {
+  crowded:'The desk passed on your tip in a crowded week.',
+  preempted:'Other news took priority. CBC passed on your tip.',
+  unpublished:'The desk closed your file without publishing the story.',
+  falseTip:'Your tip proved false. A mark was added to your work record.',
+  unavailable:'Other news took priority or the player left. CBC dropped your tip.',
+  dropped:'Other news took priority. CBC dropped your tip.',
+  unfounded:'CBC found no grounds for the story.',
+}
+
+function failedTip(owner:NewsOwner,week:number,title:string,reason:keyof typeof tipFailures) {
+  pushNotice(owner,week,title,tipFailures[reason],{failedTip:true})
+}
+
+export function isFailedTip(notice:Notice) {
+  // Rooms saved before the outcome flag have only the original receipt text.
+  return notice.failedTip ?? Object.values(tipFailures).includes(notice.detail)
 }
 
 export function noteNewsHardship(owner:NewsOwner, week:number) {
@@ -212,25 +232,24 @@ function resolveEmployer(due:EmployerTip[], players:Map<number,NewsOwner>, week:
   const selected = canPublish ? pick(eligible,env.random) : undefined
   for (const tip of eligible) {
     if (tip === selected) continue
-    pushNotice(players.get(tip.source)!,week,'CBC employer tip',canPublish
-      ? 'The desk passed on your tip in a crowded week.' : 'Other news took priority. CBC passed on your tip.')
+    failedTip(players.get(tip.source)!,week,'CBC employer tip',canPublish ? 'crowded' : 'preempted')
   }
   if (!selected) return
   const seller = players.get(selected.source)!
   const job = env.job(selected.job.id)
   if (!job) {
-    pushNotice(seller,week,'CBC employer tip','The desk closed your file without publishing the story.')
+    failedTip(seller,week,'CBC employer tip','unpublished')
     return
   }
   const chance = 0.16 + 0.02*(job.tier-1)
   const roll = env.random()
   if (roll >= chance && roll < chance+0.25) {
     wallet(seller).lastFalseTip = week
-    pushNotice(seller,week,'CBC employer tip','Your tip proved false. A mark was added to your work record.')
+    failedTip(seller,week,'CBC employer tip','falseTip')
     return
   }
   if (roll >= chance || job.permanentlyClosed) {
-    pushNotice(seller,week,'CBC employer tip','The desk closed your file without publishing the story.')
+    failedTip(seller,week,'CBC employer tip','unpublished')
     return
   }
   const {venue} = job
@@ -299,7 +318,7 @@ function resolveRival(due:RivalTip[], players:Map<number,NewsOwner>, week:number
     const target = players.get(tip.target)
     if (!seller) continue
     if (!canPublish || !target) {
-      pushNotice(seller,week,'CBC rival tip','Other news took priority or the player left. CBC dropped your tip.')
+      failedTip(seller,week,'CBC rival tip','unavailable')
       continue
     }
     const group = groups.get(tip.target)
@@ -311,7 +330,7 @@ function resolveRival(due:RivalTip[], players:Map<number,NewsOwner>, week:number
     const rival = players.get(id)!
     const title = 'Your Tip About '+rival.name
     if (publication) {
-      for (const {source} of stories) pushNotice(players.get(source)!,week,title,'Other news took priority. CBC dropped your tip.')
+      for (const {source} of stories) failedTip(players.get(source)!,week,title,'dropped')
       continue
     }
     const sources = new Set(stories.map(({source}) => source)).size
@@ -319,11 +338,12 @@ function resolveRival(due:RivalTip[], players:Map<number,NewsOwner>, week:number
     const airingChance = (1+confirmedChance)/2
     const roll = env.random()
     if (roll >= airingChance) {
-      for (const {source} of stories) pushNotice(players.get(source)!,week,title,'CBC found no grounds for the story.')
+      for (const {source} of stories) failedTip(players.get(source)!,week,title,'unfounded')
       continue
     }
-    const headline = pick(rivalHeadlines,env.random)(rival.name)
     const job = env.heldJob(rival)
+    const matching = job && workplaceHeadlines(job.venue)
+    const headline = pick(matching?.length ? matching : rivalHeadlines,env.random)(rival.name)
     wallet(rival).rivalFollowUp = {week:week+1,confirmed:roll<confirmedChance,job:job && snap(job)}
     publication = {title:headline,info:'CBC is investigating the story.',kind:'rival',target:id,briefing:true}
   }

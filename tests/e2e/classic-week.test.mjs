@@ -14,7 +14,7 @@ const btn = (scope, name) => scope.getByRole('button', { name, exact: typeof nam
 const dlg = (page, name) => page.getByRole('dialog', { name, exact: true });
 const board = page => page.locator('main#board');
 const map = page => page.getByRole('combobox', { name: 'Map view', exact: true });
-const gate = page => dlg(page, 'Start Week');
+const gate = page => dlg(page, 'Weekly updates');
 const paper = page => dlg(page, 'CBC Town Edition');
 
 async function see(scope, text) {
@@ -68,11 +68,23 @@ async function closePaper(page) {
 
 async function assertGate(page) {
   await gate(page).waitFor();
+  await btn(gate(page), 'Dismiss weekend').waitFor();
+  assert.equal(await btn(page, /^(?:Start|Begin) Week$/).count(), 0);
   await see(gate(page), /^Week 2(?: - .+)?$/);
   assert.equal(await btn(page, 'Phone').count(), 0);
   assert.equal(await btn(page, 'End Week').count(), 0);
   assert.equal(await page.locator('[data-go]').count(), 0);
   assert(await page.locator('.map-viewport').isVisible());
+}
+
+async function dismissUpdates(page) {
+  await btn(gate(page), 'Dismiss weekend').click();
+  await btn(gate(page), 'Dismiss hours notice').click();
+  await gate(page).waitFor({ state: 'hidden' });
+  const resume = btn(paper(page), 'Close newspaper');
+  await resume.or(btn(page, 'End Week')).waitFor();
+  if (await resume.isVisible()) await resume.click();
+  await btn(page, 'End Week').waitFor();
 }
 
 async function finishLocalWeek(page, next) {
@@ -106,7 +118,8 @@ test('Local Classic V1 starts unemployed and keeps a private Week 2 gate and new
     await btn(page, 'Start game').click();
     await btn(page, 'Ready').click();
     await see(paper(page), 'North Bridge closed');
-    await btn(paper(page), 'Continue').click();
+    assert(await btn(paper(page), 'Close newspaper').evaluate(node => node === document.activeElement));
+    await page.keyboard.press('Escape');
     await page.getByRole('img', { name: 'Road closed', exact: true }).first().waitFor();
     await see(page.locator('.hud'), '$2000.00');
     await readPaper(page, { headline: 'North Bridge closed' });
@@ -125,20 +138,12 @@ test('Local Classic V1 starts unemployed and keeps a private Week 2 gate and new
     await btn(poutine, 'Close venue').click();
     await finishLocalWeek(page, first);
     await assertGate(page);
-    const hoursNotice = btn(page, 'Dismiss hours notice');
-    if (await hoursNotice.isVisible()) {
-      await hoursNotice.click();
-      await assertGate(page);
-    }
-    await btn(gate(page), 'Start Week').click();
-    await gate(page).waitFor({ state: 'hidden' });
-    await btn(page, 'End Week').waitFor();
+    await dismissUpdates(page);
     await readPaper(page, { issueWeek: 2 });
     await closePaper(page);
     await finishLocalWeek(page, second);
     await assertGate(page);
-    await btn(gate(page), 'Start Week').click();
-    await btn(page, 'End Week').waitFor();
+    await dismissUpdates(page);
   } finally {
     await browser.close();
   }
@@ -242,7 +247,7 @@ test('Published Classic LAN privately gates each controller on Week 2 across res
     });
     const rejection = (await blocked.json()).receipt;
     assert.equal(rejection.ok, false);
-    assert.match(rejection.message, /Start Week/);
+    assert.match(rejection.message, /week-start notices|weekly updates/i);
     await owner.reload();
     await assertGate(owner);
     const resumed = (await session(owner)).player;
@@ -250,7 +255,7 @@ test('Published Classic LAN privately gates each controller on Week 2 across res
     assert.equal(resumed.cash, pending.cash);
     assert.equal(resumed.minutes, pending.minutes);
     const start = sent(owner, 'acknowledgeWeek');
-    await btn(gate(owner), 'Start Week').click();
+    await dismissUpdates(owner);
     const started = await start;
     const acknowledged = (await started.json()).receipt;
     assert(acknowledged.ok);
@@ -262,8 +267,7 @@ test('Published Classic LAN privately gates each controller on Week 2 across res
     assert.equal(active.minutes, pending.minutes);
     assert.equal((await session(peer)).player.startPending, true);
     await assertGate(peer);
-    await btn(gate(peer), 'Start Week').click();
-    await btn(peer, 'End Week').waitFor();
+    await dismissUpdates(peer);
     assert.equal(await gate(host).count(), 0);
     const fields = /"(?:startPending|newspaper|cash|minutes|ledger|turnStartHours|weekend)"\s*:/;
     assert.doesNotMatch(JSON.stringify(await session(host)), fields);

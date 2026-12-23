@@ -14,7 +14,7 @@ import { isGroceryPack, isShopQuantity } from '../../packages/game-core/inventor
 import { isRideshareTip, isTravelMode, isTransportProfile } from '../../packages/game-core/travel-modes.ts';
 import { isNewsPenalty } from '../../packages/game-core/news.ts';
 import { validateCastAudio } from '../../packages/game-core/cast-audio.ts';
-import { RoomError, allowsTurnCast, broadcastSnapshots, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, validCode } from './rooms.mjs';
+import { RoomError, allowsTurnCast, broadcastSnapshots, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, turnBulletin, validCode } from './rooms.mjs';
 
 const env = process.env;
 const bind = env.FASTLANE_BIND || '127.0.0.1';
@@ -69,7 +69,8 @@ function isCasting(room, client, week) {
   const match = room.match;
   return allowsTurnCast(room) && match?.phase === 'active' && match.active === client.seat && match.week === week &&
     match.seats[client.seat - 1]?.phase === 'playing' && room.seats[client.seat - 1]?.presence === 'connected' &&
-    sockets.get(client.key) === client && client.socket.readyState === WebSocket.OPEN;
+    sockets.get(client.key) === client && client.socket.readyState === WebSocket.OPEN &&
+    (room.mode !== 'turn-cast' || !turnBulletin(room));
 }
 
 function currentCast(room) {
@@ -478,7 +479,7 @@ async function api(request, response, path, query) {
     }
     case '/api/rooms': {
       limit(request, path, 12);
-      const { mode = 'simultaneous', capacity = mode === 'turn-based' ? 2 : 6, advancedFood = false,
+      const { mode = 'simultaneous', capacity = 2, advancedFood = false,
         studyPercent = 100, careerTime = 'fast', transportProfile = 'starter', targets, hidePlayerTurns = false,
         seed, home, startingCash, openingProfile, initialScene, cbcPenalty } = { ...newMatchOpening, ...value };
       requireValue(['simultaneous', 'turn-based', 'turn-cast', 'device-turns'].includes(mode), 'Choose a room mode.');

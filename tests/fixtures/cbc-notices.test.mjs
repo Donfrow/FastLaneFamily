@@ -1,6 +1,44 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {apply, beginWeek, createMatch, projectPlayer, projectPublic, START_MINUTES} from '../../packages/game-core/index.ts'
+import {apply, beginWeek, createMatch, jobs, projectPlayer, projectPublic, START_MINUTES} from '../../packages/game-core/index.ts'
+import {initialNewsDesk, resolveNewsWeek, collectNewsNotices, isFailedTip} from '../../packages/game-core/news.ts'
+import {workplaceStories, workplaceHeadlines} from '../../packages/game-core/whistleblower-stories.ts'
+
+function resolveTip(job, ...rolls) {
+  const desk = initialNewsDesk()
+  const seller = {id:1,name:'Seller',cash:0}
+  const rival = {id:2,name:'Brent',cash:0}
+  desk.rivalTips.push({week:2,source:1,target:2})
+  const paper = resolveNewsWeek(desk,[seller,rival],2,{
+    heldJob:owner=>owner === rival ? job : undefined,
+    random:()=>{ assert(rolls.length); return rolls.shift() },
+  })
+  assert.equal(rolls.length,0)
+  return {paper, notices:collectNewsNotices(seller,2)}
+}
+
+test('20 workplace stories cover every job site and use one headline draw after publication',()=>{
+  assert.equal(workplaceStories.length,20)
+  const sites = new Map(Object.values(jobs).filter(job=>job.venue).map(job=>[job.venue,job]))
+  assert.equal(sites.size,34)
+  for (const [venue,job] of sites) {
+    const pool = workplaceHeadlines(venue).map(write=>write('Brent'))
+    assert(pool.length >= 2,venue)
+    assert.equal(resolveTip(job,0.2,0).paper.title,pool[0])
+    assert.equal(resolveTip(job,0.5,0.999).paper.title,pool.at(-1))
+  }
+  const generic = resolveTip(undefined,0.1,0).paper.title
+  assert.match(generic,/Brent/)
+  assert.equal(resolveTip({venue:'unknown'},0.1,0).paper.title,generic)
+})
+
+test('failed rival tips use no headline draw and saved receipts retain the failure cue',()=>{
+  const {paper,notices:[receipt]} = resolveTip(undefined,0.9)
+  assert.equal(paper,undefined)
+  assert.equal(receipt.failedTip,true)
+  assert(isFailedTip({detail:receipt.detail}))
+  assert(!isFailedTip(compensation))
+})
 
 const compensation = {week:1,title:'CBC Retracts Its Story',detail:'CBC has retracted its story about you.',amount:2500}
 const later = {week:2,title:'Future CBC update',detail:'Queued for the next week.'}

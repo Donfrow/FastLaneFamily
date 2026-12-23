@@ -6,8 +6,7 @@
   overflow: hidden;
 }
 
-.week-start-panel > .panel-header,
-.week-start-panel > .week-start-footer {
+.week-start-panel > .panel-header {
   flex: none;
 }
 
@@ -18,20 +17,9 @@
   padding: 9px;
 }
 
-.week-start-panel .week-start-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 7px 9px;
-}
-
-.week-start-footer p { margin: 0; }
-
-.week-start-panel .week-start-notices + .week-start-footer {
-  border-top: 1px solid var(--vga-edge);
-}
-
 @media (pointer: coarse) {
-  .week-start-footer button { min-height: 44px; }
+  .week-start-panel .weekly-notice-card .close {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

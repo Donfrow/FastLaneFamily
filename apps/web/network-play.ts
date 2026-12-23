@@ -1,5 +1,5 @@
 ﻿import {districts,locationById,money,travelDestinationBlock,type Command,type Receipt,type TravelMode} from '../../packages/game-core/index.ts'
-import {defaultTargets,hardshipUpdatePending,portraitForSeat} from '../../packages/game-core/index.ts'
+import {defaultTargets,portraitForSeat} from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
 import {defaultRelease,isV21,setRelease,type GameVersion} from './release.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
@@ -21,7 +21,7 @@ import {deliveryConfirmation,deliveryPanel,deliveryPurchaseMessage,deliveryRecei
 import {caffeineReceipt} from './caffeine-view.ts'
 import {buffetReport,rememberedCasinoStake,serviceReceipt,serviceReview} from './services-view.ts'
 import {cinemaProgram} from './cinema-view.ts'
-import {casinoStageResult,casinoStageRevealing} from './casino-stage-view.ts'
+import {casinoStageResult,casinoStageRevealing,finishCasinoReveal} from './casino-stage-view.ts'
 import {reviewFocus} from './review-focus.ts'
 import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus} from './venue-feedback.ts'
 import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
@@ -37,7 +37,7 @@ import {visibleTurnNoticeSounds} from './turn-notice-view.ts'
 import {weeklyRecapBody} from './recap-view.ts'
 import {dismissedNoticeKind} from './player-notices.ts'
 import {boardButton,chooseMobileVenueOption,restoreSelectFocus} from './ui-controls.ts'
-import {weekStartView} from './week-start-view.ts'
+import {dismissOpeningCard,openingStatus,weekStartView} from './week-start-view.ts'
 import {weeklyNoticePage} from './weekly-notice.ts'
 import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view.ts'
 import {publicNews} from './public-news.ts'
@@ -114,7 +114,7 @@ let chosenSeat:number|null = null
 let joinName = ''
 let joinPortrait = ''
 let joinTargets = {...defaultTargets}
-let hostCapacity = screen === 'host-device-turns' ? 2 : 3
+let hostCapacity = 2
 let opening = {...defaultOpening}
 let advancedFood = false
 let hidePlayerTurns = false
@@ -220,14 +220,18 @@ function syncHostAudio() {
   if (!castOutput.sync(frame?.audio,frame ? `${room.code}:${frame.seat}:${frame.week}` : '',revisionTime,enabled)) hostNews.syncAudio()
 }
 
+function canCastTurn(room:Snapshot|null) {
+  // Opening updates stay private on devices without a shared TV.
+  return allowsTurnCast(room) && canPlay(room) && !room?.bulletin &&
+    (room?.mode === 'turn-cast' || (!openingUpdates(room) && !board.querySelector('.week-start-panel')))
+}
+
 function scheduleCast() {
-  if (castTimer !== undefined || snapshot?.bulletin || openingUpdates(snapshot) ||
-      !allowsTurnCast(snapshot) || !canPlay(snapshot) || socket?.readyState !== WebSocket.OPEN || signal) return
+  if (castTimer !== undefined || !canCastTurn(snapshot) || socket?.readyState !== WebSocket.OPEN || signal) return
   castTimer = window.setTimeout(()=>{
     castTimer = undefined
     const room = snapshot
-    if (!room?.game || room.bulletin || openingUpdates(room) ||
-        !allowsTurnCast(room) || !canPlay(room) || socket?.readyState !== WebSocket.OPEN || signal) return
+    if (!room?.game || !canCastTurn(room) || socket?.readyState !== WebSocket.OPEN || signal) return
     if (socket.bufferedAmount > 0) {
       scheduleCast()
       return
@@ -244,7 +248,7 @@ new MutationObserver(records=>{
   if (records.some(({target,attributeName})=>!(target instanceof Element &&
     (target.matches('.pawn') && ['style','data-facing','hidden'].includes(attributeName ?? '') || attributeName === 'data-still')))) scheduleCast()
 }).observe(board,{subtree:true,childList:true,characterData:true,attributes:true})
-for (const event of ['input','change','scroll']) board.addEventListener(event,scheduleCast,true)
+for (const event of ['input','change','scroll','cast-picker-change']) board.addEventListener(event,scheduleCast,true)
 
 function clearGreeting() {
   clearTimeout(greetingTimer)
@@ -915,20 +919,17 @@ function displayedCash(player:Player) {
   return venue.casinoPendingCash ?? (stage && casinoStageRevealing(stage,presentation.reducedMotion) ? stage.previousCash : player.cash)
 }
 
-function controllerMapControls(player:Player,town:BoardView['town'],week:number,weeklyWindow:boolean,cbcFirst:boolean) {
+function controllerMapControls(player:Player,town:BoardView['town'],week:number) {
   const disabled = Boolean(prompt || player.trip || phone || deliveryPage || hiringChannel || busy || signal || management)
   const travelDisabled = Boolean(prompt || player.trip?.hold || phone || deliveryPage || hiringChannel || busy || signal || management || newspaper)
-  const updates = !prompt && !venue.pane && !player.trip && !phone && !deliveryPage && !management
-    ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,weeklyWindow,cbcFirst) : ''
   return mapControls(player,town,Date.now()+revisionTime,{map:camera,week,cash:displayedCash(player),
     camera:prompt?.kind === 'travel' ? undefined : localMapControls(),
     showHealth:presentation.preferences.showStateValues,
     settleOnVenueExit:Boolean(venue.pane && player.settleOnVenueExit),
-    travelDisabled,phoneDisabled:disabled,cityDisabled:travelDisabled,endDisabled:disabled || Boolean(newspaper),
-    notices:updates})
+    travelDisabled,phoneDisabled:disabled,cityDisabled:travelDisabled,endDisabled:disabled || Boolean(newspaper)})
 }
 
-function controllerView(room:Snapshot,clocks:string,compactPhone?:string) {
+function controllerView(room:Snapshot,clocks:string,updates:string,compactPhone?:string) {
   const {player} = room
   const game = publicGame(room)
   const seat = room.seats.find(entry => entry.id === room.seat)
@@ -958,12 +959,7 @@ function controllerView(room:Snapshot,clocks:string,compactPhone?:string) {
       </section>${player ? recapView(player) : ''}${turnManagement(room)}`
   }
   if (room.bulletin) return newspaperView(room.bulletin,'player')
-  if (openingUpdates(room)) {
-    const cbcFirst = room.mode === 'turn-cast'
-    const updates = playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo,false,cbcFirst)
-    const hasCbc = !player.weeklyNoticesClosed && !player.dismissedWeeklyNotices?.cbc && player.cbcNotices.length > 0
-    return weekStartView(game.week,updates,undefined,!hardshipUpdatePending(player) && (!cbcFirst || !hasCbc))
-  }
+  if (updates) return weekStartView(game.week,updates,player.name)
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
     <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${game.week}</span><strong>${escape(player.name)}</strong>${turns ? '<span class="your-turn" role="status" tabindex="-1">Your turn</span>' : ''}${sound.toggleControls()}</div>
@@ -1018,6 +1014,8 @@ function renderCastWaiting(room:Snapshot) {
   showCast()
 }
 
+let openingAttempt = ''
+
 function render() {
   board.classList.toggle('cast-host',snapshot?.mode === 'turn-cast' && snapshot.role === 'host')
   sound.profile(snapshot?.mode === 'turn-cast' && snapshot.role === 'player' ? 'tv-controller' : 'default')
@@ -1065,14 +1063,20 @@ function render() {
   const activeName = focused instanceof HTMLInputElement ? focused.name : ''
   const activeValue = focused instanceof HTMLInputElement ? focused.value : ''
   const privatePlayer = snapshot?.player
-  const controls = playing && view && privatePlayer && !openingUpdates(snapshot) && !playerBulletin
-    ? controllerMapControls(privatePlayer,view.town,view.week,snapshot?.mode !== 'turn-based' && view.week > 1,snapshot?.mode === 'turn-cast') : undefined
+  const updates = playing && privatePlayer && !playerBulletin
+    ? playerNotices(privatePlayer,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''
+  const pendingKey = playing && view && privatePlayer && !updates && !playerBulletin && openingUpdates(snapshot)
+    ? [sessionEpoch,snapshot?.code,privatePlayer.id,view.week].join(':') : ''
+  const retry = pendingKey && openingAttempt === pendingKey && !busy && !signal
+  const opening = updates || (pendingKey ? openingStatus(retry ? notice || 'Could not open the week.' : '') : '')
+  const controls = playing && view && privatePlayer && !opening && !playerBulletin
+    ? controllerMapControls(privatePlayer,view.town,view.week) : undefined
   const clocks = dockMapClocks(controls,small.matches)
   const privatePawn = controls && privatePlayer ? {home:privatePlayer.home,seatId:privatePlayer.id,clubOutfit:privatePlayer.clubOutfit} : undefined
   const world = mapMarkup(map,view,Boolean(controls && !newspaper),workplace(privatePlayer),host,controls,privatePawn)
   const content = !snapshot ? entryView() :
-    (host ? hostView(snapshot) : controllerView(snapshot,clocks,controls?.phone)) +
-    (notice || signal ? `<p class="room-status" role="status">${escape(notice || signal)}</p>` : '')
+    (host ? hostView(snapshot) : controllerView(snapshot,clocks,opening,controls?.phone)) +
+    (!retry && (notice || signal) ? `<p class="room-status" role="status">${escape(notice || signal)}</p>` : '')
   if (host) {
     let mapLayer = board.querySelector<HTMLElement>('.host-world')
     let overlayLayer = board.querySelector<HTMLElement>('.host-overlays')
@@ -1107,13 +1111,13 @@ function render() {
   else if (playing && player && !signal) {
     const locationCue = playLocationMusic(venue.pane,Boolean(deliveryPage && deliveryPage !== 'services'),hiringChannel)
       ? (venue.pane && !player.trip ? venueMusic(venue.pane,owner,player.home) : travelMusic(sound.settings.jones,owner)) : undefined
-    sound.use(noticeSounds.includes('news') ? undefined : weekendCue ?? locationCue)
+    sound.use(noticeSounds.some(cue=>cue === 'news' || cue === 'failedtip') ? undefined : weekendCue ?? locationCue)
   } else sound.use()
   if (!host && !playerBulletin) sound.turnNotices(owner,noticeSounds)
   const startNotices = board.querySelector(weeklyNoticePage)
   if (startNotices) startNotices.scrollTop = startScroll
-  if (playing && openingUpdates(snapshot) && !hadWeekStart) {
-    board.querySelector<HTMLElement>(`${weeklyNoticePage}, [data-action="acknowledge-week"]`)?.focus({preventScroll:true})
+  if (opening && (!hadWeekStart || retry || focused?.matches(weeklyNoticePage))) {
+    board.querySelector<HTMLElement>(weeklyNoticePage+', [data-action="retry-opening"]')?.focus({preventScroll:true})
   }
   if (newspaper && !reading) board.querySelector<HTMLButtonElement>('[data-action="close-newspaper"]')?.focus({preventScroll:true})
   const body = board.querySelector('.venue-content')
@@ -1170,18 +1174,24 @@ function render() {
   restoreDeskFocus()
   if (!previousPhoneMenu && phone && !deliveryPage && !hiringChannel) {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
-  } else if (previousPhoneMenu && !phone && !deliveryPage) {
-    focusMapShortcut(board,'phone')
   }
   restoreTravelControlFocus()
   travelFocus.rendered()
+  // The map is inert until the phone dialog has released focus.
+  if (previousPhoneMenu && !phone && !deliveryPage) focusMapShortcut(board,'phone')
   restoreVenueFeedbackFocus()
   showCast()
   if (playerBulletin && !board.contains(document.activeElement)) {
-    const selector = focused?.matches('.newspaper-page') ? '.newspaper-page' : '.newspaper-controls .primary'
+    const selector = focused?.matches('.newspaper-page') ? '.newspaper-page' : '[data-action="continue-turn-bulletin"]'
     board.querySelector<HTMLElement>(selector)?.focus({preventScroll:true})
   }
   scheduleCast()
+  // A dismissal can arrive over both HTTP and the live connection. Wait for
+  // the in-flight action to settle, and never auto-repeat a rejected request.
+  if (pendingKey && openingAttempt !== pendingKey && !busy && !signal) {
+    openingAttempt = pendingKey
+    void transact(async () => { await playerAction({type:'acknowledgeWeek'}) })
+  }
   cancelAnimationFrame(frame)
   if (!view) return
   const updateTime = mapTimeUpdater(board,privatePlayer)
@@ -1652,13 +1662,14 @@ board.addEventListener('click',event => {
     if (busy) return
     board.querySelector(weeklyNoticePage)?.scrollTo(0,0)
     void transact(async () => { await playerAction({type:'dismissWeeklyNotice',notice:dismissed}) }).then(() => {
-      board.querySelector<HTMLElement>('.private-notices button, .week-start-footer button')?.focus({preventScroll:true})
+      board.querySelector<HTMLElement>('.private-notices button')?.focus({preventScroll:true})
     })
     return
   }
-  if (canPlay(room) && openingUpdates(room)) {
-    if (name === 'acknowledge-week' && !busy) {
-      void transact(async () => { await playerAction({type:'acknowledgeWeek'}) })
+  if (canPlay(room) && board.querySelector('.week-start-panel')) {
+    if (name === 'retry-opening' && !busy && !signal) {
+      openingAttempt = ''
+      render()
     }
     return
   }
@@ -1681,7 +1692,7 @@ board.addEventListener('click',event => {
   else if (name === 'devices' || name === 'host' || name === 'host-turn-based' || name === 'host-turn-cast' ||
       name === 'host-device-turns' || name === 'recover') {
     screen = name
-    hostCapacity = name === 'host-device-turns' ? 2 : 3
+    hostCapacity = 2
     joinName = ''
     joinPortrait = ''
     advancedFood = false
@@ -1973,9 +1984,7 @@ board.addEventListener('click',event => {
         if (review.command.type === 'casinoWager') {
           const stage = casinoStageResult(receipt,review.command.game,player.cash)
           venue.casinoResult = stage
-          if (stage && casinoStageRevealing(stage,presentation.reducedMotion)) {
-            window.setTimeout(()=>{ if (venue.casinoResult === stage) render() },Math.max(0,stage.revealUntil-Date.now()))
-          }
+          if (stage) finishCasinoReveal(stage,presentation.reducedMotion,()=>{ if (venue.casinoResult === stage) render() })
         }
         if (review.command.type === 'medicalVisit' && venue.pane === 'hospital') {
           venue.selection = review.command.treatment
@@ -2473,7 +2482,7 @@ document.addEventListener('keydown',event => {
     bulletinClose.click()
     return
   }
-  if (openingUpdates(snapshot)) return
+  if (canPlay(snapshot) && dismissOpeningCard(board,event)) return
   if (snapshot?.role === 'host' && tvControlsOpen && !prompt) {
     tvControlsOpen = false
     render()

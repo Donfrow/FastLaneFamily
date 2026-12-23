@@ -82,7 +82,12 @@ test('Portrait camera exposes all districts, focus targets and city overview thr
     await page.locator(frame).waitFor();
     for (const [width,height] of [[320,568],[360,800],[430,932],[390,844]]) {
       await page.setViewportSize({width,height});
-      await page.waitForFunction(()=>document.querySelector('.portrait-camera')?.offsetWidth <= innerWidth);
+      // Wait for the camera's ResizeObserver to apply the new phone dimensions.
+      await page.waitForFunction(width=>{
+        const camera = document.querySelector('.portrait-camera');
+        return innerWidth === width && camera &&
+          camera.clientWidth === camera.querySelector('.map-frame').offsetWidth;
+      },width);
       assert(await centered(button(page,'Dollarish')),String(width));
       for (const label of ['End Week','Destination']) {
         const r = await button(page,label).boundingBox();
@@ -183,6 +188,35 @@ test('Zoomed district exits stay tappable while panning and switch maps in both 
     await page.waitForTimeout(400);
     await button(page,'Show Campus & Civic').tap();
     await page.locator(frame+'[data-map=campus]').waitFor();
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+});
+
+test('Phone entry fields and venue frames fit without browser zoom',async()=>{
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const {page,errors} = await start(browser);
+    for (const id of ['south-market','news']) {
+      await button(page,'Show City Map').tap();
+      await page.locator('.destination[data-go="'+id+'"]').tap();
+      const venue = page.locator('.venue[data-venue="'+id+'"]');
+      await venue.waitFor({timeout:15000});
+      if (await button(venue,'Dismiss greeting').isVisible()) await button(venue,'Dismiss greeting').tap();
+      for (const [width,height] of [[320,568],[390,844],[430,932]]) {
+        await page.setViewportSize({width,height});
+        assert(await venue.evaluate(el=>{
+          const rect = el.getBoundingClientRect();
+          return rect.left >= 4 && rect.right <= visualViewport.width-4 &&
+            rect.bottom <= visualViewport.height-4 && el.scrollWidth <= el.clientWidth;
+        }),id+' at '+width);
+        assert(await centered(button(venue,'Close venue')));
+      }
+      await button(venue,'Close venue').tap();
+    }
+    await page.goto(new URL('/network?menu=1&play=together',home).href);
+    const field = page.locator('input[name=startingCash]');
+    await field.tap();
+    assert(await field.evaluate(el=>parseFloat(getComputedStyle(el).fontSize) >= 16));
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 });

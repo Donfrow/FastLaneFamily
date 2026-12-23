@@ -28,6 +28,29 @@ export function casinoStageRevealing(result?:CasinoStageResult,reducedMotion=fal
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches && now < result.revealUntil)
 }
 
+export function finishCasinoReveal(stage:CasinoStageResult,reducedMotion:boolean,refresh:()=>void) {
+  let timer:number
+  function check() {
+    window.clearTimeout(timer)
+    const now = Date.now()
+    // The timer and wall clock can disagree. Never leave a disabled stage
+    // on screen without another check scheduled.
+    if (casinoStageRevealing(stage,reducedMotion,now)) {
+      timer = window.setTimeout(check,stage.revealUntil-now)
+      return
+    }
+    document.removeEventListener('visibilitychange',check)
+    stage.revealUntil = 0
+    refresh()
+  }
+  if (!casinoStageRevealing(stage,reducedMotion)) {
+    stage.revealUntil = 0
+    return
+  }
+  document.addEventListener('visibilitychange',check)
+  check()
+}
+
 function diceStage(values:readonly (string|number)[],disabled:string,revealing:boolean) {
   return values.map((value,index)=>{
     const faces = revealing ? diceFrames.map(frame=>frame[index]) : [Number(value)]

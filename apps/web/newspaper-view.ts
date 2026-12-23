@@ -1,5 +1,5 @@
 import {asset,escape} from './ui-assets.ts'
-import {action,close} from './ui-controls.ts'
+import {close} from './ui-controls.ts'
 import type {gameAudio} from './game-audio.ts'
 import './newspaper-view.css'
 
@@ -18,9 +18,7 @@ export function newspaperView(article?:Newspaper|null, view:'private'|'host'|'pl
     ${publicAlert ? 'aria-label="Public news"' : 'role="dialog" aria-label="CBC Town Edition"'}${view === 'player' ? ' aria-modal="true"' : ''}>
     <header class="newspaper-masthead-row">
       <h2>The CBC Town Edition</h2>
-      ${view === 'projection' ? '' : view === 'player'
-        ? `<div class="newspaper-controls">${action(closeAction,'Continue','class="primary"')}${close(closeAction,'Close newspaper')}</div>`
-        : close(closeAction,'Close newspaper')}
+      ${view === 'projection' ? '' : close(closeAction,'Close newspaper')}
     </header>
     <article class="newspaper-page" tabindex="0" aria-label="Newspaper front page">
       <p class="newspaper-folio"><span>Local News</span><span>Week ${escape(article.week)}</span></p>

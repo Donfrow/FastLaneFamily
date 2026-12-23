@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+import { closeWeeklyUpdates, localTurnNotice, openBrowser, screenshot } from './browser.mjs';
 import {beginWeek,createMatch,projectPlayer,projectPublic} from '../../packages/game-core/index.ts';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
@@ -18,6 +18,18 @@ test('a rejected CBC tip uses the V1 private notice in every network mode', {tim
     for (const mode of ['simultaneous','turn-based','device-turns','turn-cast']) {
       const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
       page.setDefaultTimeout(5_000);
+      await page.addInitScript(() => {
+        window.tipSounds = [];
+        const NativeAudio = window.Audio;
+        window.Audio = class extends NativeAudio {
+          constructor(...args) {
+            super(...args);
+            this.addEventListener('playing', () => {
+              if (!this.muted && /sfx_(nojob|news)/.test(this.currentSrc)) window.tipSounds.push(this.currentSrc);
+            });
+          }
+        };
+      });
       const state = beginWeek(createMatch({names:[reporter,rival],mode:mode === 'simultaneous' ? mode : 'turn-based',seed:42}));
       const player = {...projectPlayer(state,1),startedWeek:2,cbcNotices:[{title,detail}]};
       const game = {...projectPublic(state),week:2};
@@ -38,12 +50,17 @@ test('a rejected CBC tip uses the V1 private notice in every network mode', {tim
         await page.setViewportSize(viewport);
         await notice.locator('.weekly-notice-page').getByRole('heading',{name:title,exact:true}).waitFor();
         await notice.getByText(detail,{exact:true}).waitFor();
+        await notice.getByRole('heading',{name:title,exact:true}).click();
+        if (mode !== 'turn-cast') await page.waitForFunction(()=>window.tipSounds.length);
         assert.equal(await page.locator('.newspaper-reader').count(),0);
         const bounds = await notice.boundingBox();
         assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x+bounds.width <= viewport.width &&
           bounds.y+bounds.height <= viewport.height,`Private result fits the ${mode} controller`);
       }
-      await btn(notice,'Dismiss CBC News').click();
+      const sounds = await page.evaluate(()=>window.tipSounds);
+      assert.equal(sounds.length,mode === 'turn-cast' ? 0 : 1);
+      if (sounds.length) assert.match(sounds[0],/sfx_nojob/);
+      await closeWeeklyUpdates(page);
       await notice.waitFor({state:'hidden'});
       await page.close();
     }
@@ -262,12 +279,12 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.doesNotMatch(await other.locator('main#board').textContent(), /hardship interview|paid \$15\.00/);
 
     await Promise.all([owner, other].map(page => btn(page, 'End Week').click()));
-    const opening = owner.getByRole('dialog',{name:'Start Week',exact:true});
-    await see(opening, 'Week 2');
+    const opening = owner.getByRole('dialog',{name:'Weekly updates',exact:true});
+    await see(opening, /^Week 2/);
     assert.equal(await host.getByRole('heading',{name:'Main Street protest',exact:true}).count(),0);
     const privateNews = owner.getByRole('complementary',{name:'CBC News',exact:true});
     const dismissWeekend = btn(owner,'Dismiss weekend');
-    if (await dismissWeekend.isVisible()) await dismissWeekend.click();
+    await dismissWeekend.click();
     await see(privateNews, /Other news took priority. CBC passed on your tip/);
     await see(privateNews, /CBC Profiles QA CBC Reporter/);
     const hardshipArt = privateNews.getByRole('img');
@@ -284,7 +301,7 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     assert.deepEqual(afterNewsReload.cbcNotices,beforeNewsReload.cbcNotices);
     assert.equal(afterNewsReload.cash,beforeNewsReload.cash);
     await btn(privateNews,'Dismiss CBC News').click();
-    await btn(opening,'Start Week').click();
+    await Promise.all([owner,other].map(page=>closeWeeklyUpdates(page)));
     await see(host, 'Main Street protest');
     const weekTwoDesk = await venue(owner, studio);
     const investigate = await inspectSubmission(weekTwoDesk, 'cbcRival');
@@ -321,8 +338,11 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
 
     await btn(host,'Close newspaper').click();
     await Promise.all([owner, other].map(page => btn(page, 'End Week').click()));
-    const publicTitle = 'Whistleblower Says QA CBC Rival Sold Town Hall’s Lost and Found';
-    await btn(opening,'Start Week').click();
+    await dismissWeekend.waitFor();
+    await closeWeeklyUpdates(owner);
+    const publicTitle = (await session(host)).game.town.news.title;
+    assert.match(publicTitle,/QA CBC Rival/);
+    assert.match(publicTitle,/Poutine Palace/);
     await see(host, publicTitle);
     const publicState = await session(host);
     assert.equal(publicState.game.town.news.title, publicTitle);

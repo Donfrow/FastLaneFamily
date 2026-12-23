@@ -90,7 +90,8 @@ test('new room defaults match simultaneous play through Week 2',{timeout:25_000}
     for (const mode of ['simultaneous','turn-based','turn-cast','device-turns']) {
       const creator = client(origin);
       const peer = client(origin);
-      const {snapshot:room} = await creator.request('/api/rooms',201,{mode,capacity:2,name:'Cedar'});
+      const {snapshot:room} = await creator.request('/api/rooms',201,{mode,name:'Cedar'});
+      assert.equal(room.capacity,2,mode);
       const first = room.role === 'player' ? creator : client(origin);
       if (first !== creator) await first.request('/api/join',201,{code:room.code,name:'Cedar'});
       await peer.request('/api/join',201,{code:room.code,name:'Maple'});

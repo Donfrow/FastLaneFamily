@@ -443,7 +443,9 @@ export function beginWeek(state: Match) {
 }
 
 function openingHeadlineUpdates(state:Match, opener:Seat|undefined) {
-  return Boolean(state.week > 1 && state.town.news && opener?.phase === 'playing' &&
+  const {news,events} = state.town
+  const headline = news ?? events?.news ?? (events?.roadScene && events.roadScene !== 'clear')
+  return Boolean(state.week > 1 && headline && opener?.phase === 'playing' &&
     opener.startedWeek === state.week && !opener.weeklyNoticesClosed)
 }
 
@@ -1456,7 +1458,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     seat.startPending = undefined
     return accepted('Ready to play.')
   }
-  if (seat.startPending) return rejected('Review your week-start notices and select Start Week.')
+  if (seat.startPending) return rejected('Close your weekly updates before playing.')
   if (seat.trip && !('tripId' in action)) return rejected('Finish or interrupt your trip first.')
   if (action.type === 'setStudyPercent') {
     if (match.mode !== 'local') return rejected('Study time is set when the network room is created.')

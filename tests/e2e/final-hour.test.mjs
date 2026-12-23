@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {openBrowser} from './browser.mjs';
+import {closeWeeklyUpdates,openBrowser} from './browser.mjs';
 
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const button = (scope,name) => scope.getByRole('button',{name,exact:true});
@@ -84,7 +84,8 @@ for (const {name,act,message} of [
       await setup(page);
       const venue = await visit(page,'Campus & Civic',name,'Chauffeur');
       const hud = page.locator('.hud');
-      await hud.getByText('30m',{exact:true}).waitFor();
+      await hud.getByText('<1h',{exact:true}).waitFor();
+      assert.match(await page.locator('.map-clock-time progress').getAttribute('aria-valuetext'),/ 30m remaining$/);
       const prior = await page.evaluate(()=>window.endOfWeekCues);
       const priorPurchases = await page.evaluate(()=>window.purchaseCues);
       if (act === 'See doctor') assert.match(await button(venue,act).innerText(),/\$55\.00/);
@@ -119,8 +120,8 @@ for (const {name,act,message} of [
       await button(page,'End Week').click();
       await page.getByRole('region',{name:'Start of week'}).getByRole('heading',{name:'Week 2 - QA Final Hour',exact:true}).waitFor();
       await button(page,'Ready').click();
-      await button(dialog(page,'Start Week'),'Start Week').click();
-      await button(dialog(page,'CBC Town Edition'),'Continue').click();
+      await closeWeeklyUpdates(page);
+      await button(dialog(page,'CBC Town Edition'),'Close newspaper').click();
       await hud.getByText('Week 2',{exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>window.endOfWeekCues),prior + 1);
     } finally {

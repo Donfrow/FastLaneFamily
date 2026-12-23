@@ -29,11 +29,18 @@ export function installTouchSelects(board:HTMLElement) {
     return {label,key}
   }
 
+  // The native dialog lives outside the board watched by the turn viewer.
+  function notifyPicker() {
+    if (dialog.hasAttribute('data-cast-picker')) board.dispatchEvent(new Event('cast-picker-change'))
+  }
+  options.addEventListener('scroll',notifyPicker)
+
   function close() {
     if (!opened) return
     const trigger = buttons.get(opened.source)
     opened = undefined
     dialog.close()
+    notifyPicker()
     if (trigger?.isConnected) trigger.focus({preventScroll:true})
   }
 
@@ -77,7 +84,10 @@ export function installTouchSelects(board:HTMLElement) {
       options.append(button)
     }
     if (!dialog.isConnected) document.body.append(dialog)
+    dialog.toggleAttribute('data-cast-picker',select.matches(
+      '[data-venue-picker], [name="delivery-menu"], [name="delivery-tip-category"], [name="prime-category"]'))
     dialog.showModal()
+    notifyPicker()
     const selected = options.querySelector<HTMLElement>('[aria-current="true"]:not(:disabled)')
     ;(selected ?? options.querySelector<HTMLElement>('button:not(:disabled)'))?.focus()
   }

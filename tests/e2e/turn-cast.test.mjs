@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {openBrowser} from './browser.mjs';
+import {openBrowser,closeWeeklyUpdates} from './browser.mjs';
 
 const entry = process.env.FASTLANE_LAN_URL;
 const button = (scope,name) => scope.getByRole('button',{name,exact:typeof name === 'string'});
@@ -51,7 +51,8 @@ test('the active player closes the centered CBC bulletin and both venue stages r
       await assertCentered(newspaper,'#board');
     }
     await one.setViewportSize({width:430,height:800});
-    assert.equal(await button(newspaper,'Continue').count(),1);
+    assert.equal(await button(newspaper,'Continue').count(),0);
+    assert.equal(await button(newspaper,'Close newspaper').count(),1);
     assert.equal(await button(one,'Play bulletin').count(),0);
     assert.equal(await button(two,'Close newspaper').count(),0);
     assert.equal(await button(one,'End Week').count(),0);
@@ -60,10 +61,10 @@ test('the active player closes the centered CBC bulletin and both venue stages r
     const blocked = await post(one,'/api/action',{command:{type:'endWeek',id:'unread-bulletin',week:1,seat:1}});
     assert.equal((await blocked.json()).receipt.ok,false);
     await one.reload();
-    const continuePaper = button(newspaper,'Continue');
-    await continuePaper.waitFor();
+    const closePaper = button(newspaper,'Close newspaper');
+    await closePaper.waitFor();
     await one.waitForFunction(() => document.activeElement?.matches('.newspaper-reader [data-action="continue-turn-bulletin"]'));
-    await continuePaper.tap();
+    await closePaper.tap();
     await tv.getByRole('heading',{name:'Main Street protest',exact:true}).waitFor({state:'hidden'});
     await watched(tv,names[0]);
 
@@ -87,6 +88,32 @@ test('the active player closes the centered CBC bulletin and both venue stages r
     assert.match(await tvStage.locator('.casino-cabinet').evaluate(cabinet=>getComputedStyle(cabinet).backgroundImage),/casino-slot-cabinet/);
     assert.match(await tvStage.locator('.casino-reel i').first().evaluate(symbol=>getComputedStyle(symbol).backgroundImage),/casino-reel-symbols/);
     await checkTvComposition(tv,'.venue[data-venue="casino"]');
+    for (const screen of [mirror(host),mirror(tv)]) {
+      const geometry = await screen.locator('.casino-lever').evaluate(lever=>{
+        const box = lever.getBoundingClientRect();
+        const cabinet = lever.closest('.casino-cabinet').getBoundingClientRect();
+        const shaft = lever.querySelector('span').getBoundingClientRect();
+        const y = box.top + parseFloat(getComputedStyle(lever,'::after').top);
+        return { x:(box.left+box.width/2-cabinet.left)/cabinet.width,
+          y:(y-cabinet.top)/cabinet.height, above:(y-shaft.top)/cabinet.height,
+          gap:Math.abs(shaft.bottom-y)/shaft.height };
+      });
+      assert(Math.abs(geometry.x-.915)<.01 && Math.abs(geometry.y-.54)<.02 &&
+        geometry.above>.2 && geometry.gap<.15,JSON.stringify(geometry));
+    }
+    await tv.emulateMedia({reducedMotion:'no-preference'});
+    await one.emulateMedia({reducedMotion:'no-preference'});
+    for (let spin=0;spin<2;spin++) {
+      const lever = button(casino,'Pull the slot machine lever');
+      await lever.tap();
+      const moving = mirror(tv).locator('.casino-stage[data-revealing] .casino-lever span');
+      await moving.waitFor({timeout:4000});
+      assert.equal(await moving.evaluate(shaft=>getComputedStyle(shaft).animationName),'casino-stage-hinged-pull');
+      await moving.waitFor({state:'detached',timeout:4000});
+      await tvStage.locator('.casino-lever:enabled').waitFor({timeout:4000});
+    }
+    await tv.emulateMedia({reducedMotion:'reduce'});
+    await one.emulateMedia({reducedMotion:'reduce'});
     await visit('Bare Necessities Strip Club');
     const dancer = mirror(tv).locator('.club-stage-dancer');
     await dancer.waitFor();
@@ -183,6 +210,25 @@ test('host and TV keep the stock ticker, CBC desk and venue categories in the de
         assert(await nav.evaluate(element=>element.getBoundingClientRect().right <=
           element.closest('.venue-content').querySelector('.catalog').getBoundingClientRect().left + 1));
       }
+      if (id === 'best' || id === 'poutine') {
+        await button(venue,'Category').tap();
+        const picker = player.getByRole('dialog',{name:'Category',exact:true});
+        await picker.waitFor();
+        for (const page of [host,tv]) {
+          const panel = mirror(page).locator('.cast-picker');
+          await panel.waitFor();
+          assert.deepEqual(await panel.locator('button').allTextContents(),expected);
+          assert.equal(await panel.locator('[aria-current=true]').innerText(),
+            await picker.locator('[aria-current=true]').innerText());
+          assert(await panel.evaluate(node=>node.clientHeight <= window.innerHeight && node.offsetWidth>0));
+        }
+        if (id === 'best') await button(picker,expected[1]).tap();
+        else await button(picker,'Close picker').tap();
+        for (const page of [host,tv]) {
+          await mirror(page).locator('.cast-picker').waitFor({state:'detached'});
+          if (id === 'best') await mirror(page).locator('.retail-filters button[aria-pressed=true]').filter({hasText:expected[1]}).waitFor();
+        }
+      }
       if (id === 'best' || id === 'uni') {
         await tv.setViewportSize({width:1280,height:720});
         const viewer = tv.locator('iframe[data-turn-cast]');
@@ -239,7 +285,9 @@ test('live turn viewers show the active player’s V1 weekly notice and follow i
       await notice.waitFor();
       assert(await notice.locator('.weekly-notice-page').isVisible());
       assert.equal(await notice.locator('.newspaper-page').count(),0);
-      assert.equal(await notice.locator('header h2').evaluate(title=>getComputedStyle(title).fontSize),'16px');
+      const titleSize = await notice.locator('header h2').evaluate(title=>parseFloat(getComputedStyle(title).fontSize));
+      if (scope === one || scope === viewers[2]) assert.equal(titleSize,16);
+      else assert(titleSize >= 26,'Projected headings scale up on both TV surfaces');
     }));
     const playerNotice = weekend(one);
     const illustration = playerNotice.locator('img');
@@ -251,6 +299,78 @@ test('live turn viewers show the active player’s V1 weekly notice and follow i
     await playerNotice.getByText('Weekend spending',{exact:false}).waitFor();
     await button(playerNotice,'Dismiss weekend').tap();
     await Promise.all(viewers.map(scope=>weekend(scope).waitFor({state:'hidden'})));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('weekend advances directly to newspaper or personal CBC on the phone, host and TV',{
+  timeout:65_000,skip:!entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+},async()=>{
+  const browser = await openBrowser();
+  try {
+    const baseURL = new URL(entry).origin;
+    const options = {baseURL,ignoreHTTPSErrors:true,reducedMotion:'reduce'};
+    const host = await (await browser.newContext({...options,viewport:{width:1280,height:720}})).newPage();
+    const tv = await host.context().newPage();
+    await tv.setViewportSize({width:1920,height:1080});
+    const one = await browser.newPage({...options,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const two = await browser.newPage(options);
+    for (const page of [one,two,host,tv]) page.setDefaultTimeout(10_000);
+    const post = (page,path,data)=>page.request.post(path,{headers:{Origin:baseURL},data});
+    const {snapshot:{code}} = await (await post(host,'/api/rooms',{capacity:2,mode:'turn-cast',openingProfile:'classic',seed:5})).json();
+    for (const [page,name] of [[one,names[0]],[two,names[1]]]) {
+      assert.equal((await post(page,'/api/join',{code,name})).status(),201);
+    }
+    assert((await post(host,'/api/host/display',{})).ok());
+    await Promise.all([host.goto('/network'),tv.goto('/display'),one.goto('/network'),two.goto('/network')]);
+    await button(host,'Start game').click();
+    const screens = [one,mirror(host),mirror(tv)];
+    const checkCard = selector=>Promise.all(screens.map(async scope=>{
+      const card = scope.locator('.week-start-panel '+selector);
+      await card.waitFor();
+      assert.equal(await scope.locator('.weekly-notice-card').count(),1);
+      const art = card.locator('img');
+      await art.evaluate(image=>image.decode());
+      await art.waitFor({state:'visible'});
+      if (scope !== one) assert(await card.evaluate(node=>node.clientWidth > 600 &&
+        parseFloat(getComputedStyle(node.querySelector('p')).fontSize) >= 22));
+    }));
+    for (const page of [one,two]) await button(page,'End Week').click();
+    await checkCard('.weekend-card');
+    await button(one,'Dismiss weekend').tap();
+    await one.locator('.weekend-card').waitFor({state:'hidden'});
+    await closeWeeklyUpdates(one);
+    await tv.getByRole('heading',{name:'Main Street protest',exact:true}).waitFor();
+    await mirror(tv).locator('.week-start-panel').waitFor({state:'hidden'});
+    await button(one,'Close newspaper').tap();
+    await pick(one,one,'Map view','Main Street');
+    await button(one,'Cry Blame Compensate News').tap();
+    await button(one,'Confirm trip').tap();
+    const desk = one.locator('.press-desk');
+    await desk.waitFor();
+    const greeting = button(one,'Dismiss greeting');
+    if (await greeting.isVisible()) await greeting.tap();
+    await pick(one,one,'Player',names[1]);
+    await desk.locator('[data-news-submit="cbcRival"]').tap();
+    await one.getByText(/CBC accepted your tip/).first().waitFor();
+    await button(one,'Close venue').tap();
+    await button(one,'End Week').tap();
+    await two.locator('.week-start-panel').waitFor();
+    await closeWeeklyUpdates(two);
+    await button(two,'End Week').click();
+    await checkCard('.weekend-card');
+    assert.equal(await button(one,'Start Week').count(),0);
+    await button(one,'Dismiss weekend').tap();
+    await checkCard('.cbc-news-card');
+    assert.deepEqual((await (await tv.request.get('/api/display')).json()).cast.audio.notices,['failedtip']);
+    await one.reload();
+    await checkCard('.cbc-news-card');
+    await button(one,'Dismiss CBC News').tap();
+    await one.locator('.cbc-news-card').waitFor({state:'hidden'});
+    await closeWeeklyUpdates(one);
+    await one.locator('.week-start-panel').waitFor({state:'hidden'});
+    await mirror(tv).locator('.week-start-panel').waitFor({state:'hidden'});
   } finally {
     await browser.close();
   }
@@ -286,6 +406,8 @@ test('a phone reconnects to its seat after the connection expires in the backgro
     assert.equal(after.player.cash,before.player.cash);
     await host.getByText('Connected',{exact:true}).waitFor();
     await button(phone,'End Week').click();
+    await phone.locator('.week-start-panel').waitFor();
+    await closeWeeklyUpdates(phone);
     await hud(phone).getByText('Week 2',{exact:true}).waitFor();
     assert.equal((await post(host,'/api/host/kick',{code,seat:before.seat,week:2})).status(),200);
     assert.equal((await post(phone,'/api/session/resume',{code})).status(),401,'A removed player cannot reclaim the seat');
@@ -370,10 +492,9 @@ function castPackets(page) {
 }
 
 async function active(page,name) {
-  const start = button(page,'Start Week');
+  await closeWeeklyUpdates(page);
   const end = button(page,'End Week');
-  await start.or(end).first().waitFor();
-  if (await start.isVisible()) await start.click();
+  if (await button(page,'Close newspaper').isVisible()) await button(page,'Close newspaper').click();
   await end.waitFor();
   await hud(page).getByText(name,{exact:true}).waitFor();
 }
@@ -414,6 +535,7 @@ test('the TV mirrors the active controller and waiting players choose whether to
     await button(host,'Create room').click();
     const {snapshot:room} = await (await creation).json();
     assert.equal(room.mode,'turn-cast');
+    assert.equal(room.capacity,2);
     assert.equal(room.role,'host');
     assert.equal((await post(host,'/api/host/start',{})).status(),409);
 

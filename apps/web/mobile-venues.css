@@ -1,3 +1,10 @@
+/* Prevent iPhone focus zoom from carrying over into the next venue. */
+@media (pointer: coarse) and (max-width: 1024px) {
+  html[data-release="2.3"] #board:not([inert]) :is(input:not([type=checkbox], [type=radio], [type=range]), textarea, select) {
+    font-size: 16px !important;
+  }
+}
+
 /* Keep the club's controls together above the catalog on phones. The two
    tabs share this layout, including while viewing a role or working here. */
 @media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {

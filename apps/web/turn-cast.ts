@@ -15,6 +15,7 @@ import './delivery-catalog.css'
 import './pawn-view.css'
 import './press-desk.css'
 import './week-start-view.css'
+import './touch-select.css'
 
 type ScrollPosition = [number,number,number]
 export type CastFrame = {sequence:number;seat:number;week:number;html:string;scroll?:ScrollPosition[];audio?:CastAudioFrame}
@@ -96,6 +97,18 @@ export function captureTurn(board:HTMLElement) {
   areas.forEach((area,index)=>{
     if (scroll.length < 50 && (area.scrollTop || area.scrollLeft)) scroll.push([index,area.scrollTop,area.scrollLeft])
   })
+  const picker = board.ownerDocument.querySelector('.touch-select-dialog[open][data-cast-picker]')
+  const options = picker?.querySelector<HTMLElement>('.touch-select-options')
+  if (picker && options) {
+    const panel = document.createElement('section')
+    panel.className = 'cast-picker'
+    const title = picker.querySelector('h2')!.cloneNode(true)
+    const list = options.cloneNode(true) as HTMLElement
+    const range = options.scrollHeight - options.clientHeight
+    list.dataset.scrollFraction = String(range > 0 ? options.scrollTop / range : 0)
+    panel.append(title,list)
+    copy.append(panel)
+  }
   return {html:copy.innerHTML,scroll}
 }
 
@@ -260,6 +273,8 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         mirror.style.setProperty('--tv-map-center-x',map.left - bounds.left + map.width/2+'px')
       }
     }
+    const options = mirror.querySelector<HTMLElement>('.cast-picker .touch-select-options')
+    if (options) options.scrollTop = Number(options.dataset.scrollFraction) * (options.scrollHeight - options.clientHeight)
     const areas = [...castScrollAreas(mirror)]
     const positions = new Map((frame.scroll ?? []).map(([index,top,left])=>[index,{top,left}]))
     areas.forEach((area,index)=>{
