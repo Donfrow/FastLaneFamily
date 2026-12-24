@@ -326,7 +326,7 @@ function setupView() {
     const chosen = setupPortraits[index]
     const taken = new Set(setupPortraits.slice(0,setupCount).filter((_,seat) => seat !== index))
     return `<div class="setup-seat"><label>Player ${index+1}<input name="player-${index}" placeholder="Player ${index+1}" maxlength="24" autocomplete="off" value="${escape(setupNames[index] ?? '')}"></label>
-      <div class="portrait-picker">${portraitImage(chosen,'setup',portraitName(chosen))}
+      <div class="portrait-picker"><span class="portrait-preview">${portraitImage(chosen,'setup',portraitName(chosen))}</span>
         <select name="portrait-${index}" aria-label="Player ${index+1} portrait">${portraitOptions(chosen,taken)}</select></div>
       ${targetControls(`target-${index}`,seatTargets[index],index+1)}</div>`
   })

@@ -125,7 +125,7 @@ test('Local seeded win and zero draw stay private, with reduced motion and one t
     await btn(page, 'Play on one screen').click();
     await page.getByRole('textbox', { name: 'Player 1', exact: true }).fill(first);
     await page.getByRole('textbox', { name: 'Player 2', exact: true }).fill(second);
-    await page.getByRole('combobox', { name: 'Player 1 portrait' }).selectOption({ label: 'Teal Beanie' });
+    await page.getByRole('combobox', { name: 'Player 1 portrait' }).selectOption({ label: 'White Guy' });
     await page.getByRole('combobox', { name: 'Player 2 portrait' }).selectOption({ label: 'Grandma' });
     await btn(page, 'Start game').click();
     await btn(page, 'Ready').click();

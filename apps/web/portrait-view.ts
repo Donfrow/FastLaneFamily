@@ -2,17 +2,14 @@
 import {asset,escape} from './ui-assets.ts'
 import './worker-portraits.css'
 
-type Bust = {skin:string;shade:string;hair:string;style:string;shirt:string;hairHighlight?:string}
-const procedural:Record<string,Bust> = {
-  beanie:{skin:'#edb888', shade:'#b96b59', hair:'#51334c', style:'cap', shirt:'#58bfb1'},
-  braids:{skin:'#ab684b', shade:'#763e40', hair:'#332337', style:'braids', shirt:'#db668f'},
+type Figure = {skin:string;shade:string;hair:string;style:string;shirt:string;hairHighlight?:string}
+const figureDesigns:Record<string,Figure> = {
+  beanie:{skin:'#edb888', shade:'#b96b59', hair:'#51334c', style:'cap', shirt:'#267e84'},
+  braids:{skin:'#945037', shade:'#763e40', hair:'#332337', style:'braids', shirt:'#db668f'},
   curls:{skin:'#ecc58d', shade:'#c07b57', hair:'#e3a655', style:'curls', shirt:'#c68850'},
-  cap:{skin:'#98634b', shade:'#613a3a', hair:'#403449', style:'visor', shirt:'#6693da'},
-  bob:{skin:'#d89d7c', shade:'#a85557', hair:'#764269', style:'bob', shirt:'#a67cdb'},
-  crop:{skin:'#c18666', shade:'#864d4f', hair:'#c9c5d6', style:'crop', shirt:'#86ab69'},
-}
-// The idle game sprite uses the illustrated appearances' frozen V1 colors.
-const illustrated:Record<string,Bust> = {
+  cap:{skin:'#874927', shade:'#613a3a', hair:'#403449', style:'visor', shirt:'#6693da'},
+  bob:{skin:'#d89d7c', shade:'#a85557', hair:'#361d32', style:'bob', shirt:'#a67cdb'},
+  crop:{skin:'#c18666', shade:'#864d4f', hair:'#302723', hairHighlight:'#b6a69b', style:'crop', shirt:'#86ab69'},
   brent:{skin:'#ce9978', shade:'#966452', hair:'#544641', style:'crop', shirt:'#394b58'},
   brad:{skin:'#cda788', shade:'#936c5e', hair:'#77706b', style:'crop', shirt:'#313b56'},
   cali:{skin:'#d29b7f', shade:'#a56660', hair:'#405c62', style:'bob', shirt:'#73354b'},
@@ -21,7 +18,6 @@ const illustrated:Record<string,Bust> = {
   grandma:{skin:'#edbaa0', shade:'#ac776e', hair:'#bec4cc', style:'bob', shirt:'#4b596b'},
   mason:{skin:'#e7a47b', shade:'#a86850', hair:'#271a21', hairHighlight:'#654036', style:'crop', shirt:'#76462e'},
 }
-const busts = new Map<string,string>()
 
 type Costume = [shirt:string, accent:string, accessory?:'tie'|'plaid'|'hat'|'helmet'|'shine'|'crown'|'cape']
 const wardrobe:Record<string,Costume> = {
@@ -52,7 +48,7 @@ function figureUrl(id:string, costumeId?:string) {
   const key = costumeId ? id+':'+costumeId : id
   const cached = figures.get(key)
   if (cached) return cached
-  const design = illustrated[id] ?? procedural[id]
+  const design = figureDesigns[id]
   if (!design) return ''
   const canvas = document.createElement('canvas')
   canvas.width = 192
@@ -63,7 +59,7 @@ function figureUrl(id:string, costumeId?:string) {
   return url
 }
 
-function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Bust, [shirt,accent,accessory]:Costume) {
+function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Figure, [shirt,accent,accessory]:Costume) {
   const context = canvas.getContext('2d')
   if (!context) return
   context.scale(3,3)
@@ -143,28 +139,13 @@ function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Bust, [shirt,acce
   rect(wrist+1,y+21,2,1,shade)
 }
 
-function portraitUrl(id:string, sprite:string | undefined) {
-  if (sprite) return asset('graphics/portraits/'+sprite)
-  const cached = busts.get(id)
-  if (cached) return cached
-  const design = procedural[id]
-  if (!design) return ''
-  const canvas = document.createElement('canvas')
-  canvas.width = 192
-  canvas.height = 128
-  paintVgaPlayerBust(canvas,design)
-  const url = canvas.toDataURL()
-  busts.set(id,url)
-  return url
-}
-
 export function portraitImage(id:string | undefined, context:'setup'|'hud'|'pawn'|'roster'|'worker'|'lottery', alt = '', outfit?:string) {
   const item = portraits.find(portrait => portrait.id === (id || portraitForSeat(1))) ?? portraits[0]
   const isWorker = context === 'worker'
   const costumeId = outfit?.replace(/^costume-/,'')
   const equipped = costumeId && Object.hasOwn(wardrobe,costumeId) ? costumeId : undefined
   const figure = context === 'pawn' || equipped ? figureUrl(item.id,equipped) : ''
-  const src = figure || portraitUrl(item.id, 'sprite' in item ? item.sprite : undefined)
+  const src = figure || asset('graphics/portraits/'+item.sprite)
   const dressed = Boolean(figure && equipped)
   const worker = isWorker ? ' data-worker-portrait' : ''
   const outfitClass = dressed ? ' portrait-outfit' : ''
@@ -182,65 +163,4 @@ export function workerPortraitImage(id:string | undefined) {
 
 export function portraitOptions(selected:string, taken:ReadonlySet<string> = new Set()) {
   return portraits.map(({id,name}) => `<option value="${id}"${id === selected ? ' selected' : ''}${taken.has(id) ? ' disabled' : ''}>${escape(name)}</option>`).join('')
-}
-
-// Draw a transparent appearance using the frozen V1 bust geometry.
-function paintVgaPlayerBust(canvas: HTMLCanvasElement, {skin,shade,hair,style,shirt}: Bust) {
-  const context=canvas.getContext('2d');
-  if (!context) return
-  context.scale(3,3);
-  const ink='#302435';
-  const shine='#eed3aa';
-  const polygon=(color: string, points: [number, number][])=>{
-    context.fillStyle=color;
-    context.beginPath();
-    context.moveTo(...points[0]);
-    for (const point of points.slice(1)) context.lineTo(...point);
-    context.closePath();
-    context.fill();
-  };
-  const rect=(x: number,y: number,w: number,h: number,color: string)=>{
-    context.fillStyle=color;
-    context.fillRect(x,y,w,h);
-  };
-
-  polygon(ink,[[10,43],[10,40],[16,35],[25,32],[25,28],[20,22],[19,14],[20,8],[24,4],[29,2],[36,2],[42,6],[45,12],[44,22],[40,28],[39,32],[49,35],[54,40],[54,43]]);
-  polygon(shirt,[[12,43],[13,40],[18,36],[26,33],[38,33],[47,36],[51,39],[52,43]]);
-  polygon('#251a305c',[[12,43],[14,40],[20,37],[23,42],[40,42],[44,37],[50,40],[52,43]]);
-  polygon(shade,[[26,25],[39,25],[38,33],[42,35],[37,39],[29,39],[23,35],[26,33]]);
-  polygon(skin,[[27,11],[36,9],[41,12],[42,17],[44,17],[43,22],[41,23],[40,28],[36,31],[29,31],[25,29],[23,24],[21,23],[20,18],[23,17],[23,13]]);
-  polygon(shade,[[22,19],[24,20],[25,25],[28,28],[32,29],[39,27],[37,30],[34,32],[29,31],[25,29],[23,24],[21,22]]);
-  polygon('#ffdda94f',[[27,13],[38,12],[41,14],[38,15],[34,15],[34,19],[32,21],[31,19],[30,16],[26,16]]);
-  rect(26,17,4,1,hair);
-  rect(35,17,4,1,hair);
-  rect(27,19,3,1,shine);
-  rect(36,19,3,1,shine);
-  rect(28,19,1,2,ink);
-  rect(37,19,1,2,ink);
-  rect(32,22,3,2,shade);
-  rect(30,26,6,1,'#783f4c');
-  rect(32,27,3,1,'#f1c69c');
-
-  polygon(hair,[[21,18],[20,12],[22,7],[27,4],[36,3],[40,5],[44,10],[43,17],[40,15],[39,11],[36,9],[30,11],[26,10],[24,15],[23,18]]);
-  rect(25,7,8,1,'#ffe0ae52');
-  rect(29,5,7,1,'#ffe0ae36');
-  if (style==='cap' || style==='visor') {
-    polygon(ink,[[19,13],[20,6],[25,2],[34,1],[41,4],[44,9],[48,11],[48,14],[40,15],[34,13]]);
-    polygon(shirt,[[21,11],[22,6],[26,3],[34,2],[40,5],[42,10],[47,12],[46,13],[40,13],[33,11]]);
-    rect(25,6,10,2,'#d1f5d98c');
-  } else if (style==='bob' || style==='braids') {
-    const bottom=style==='braids'?36:29;
-    polygon(hair,[[21,11],[24,13],[23,23],[25,bottom-2],[20,bottom],[17,bottom-2],[18,22],[19,14]]);
-    polygon(hair,[[42,11],[45,14],[46,23],[47,bottom-2],[43,bottom],[40,bottom-2],[42,22]]);
-    rect(19,20,2,5,'#ffe0ae52');
-    if (style==='braids') {
-      rect(19,33,5,1,shirt);
-      rect(42,33,5,1,shirt);
-    }
-  } else if (style==='curls') {
-    for (const [x,y] of [[19,7],[23,3],[29,1],[35,1],[40,4],[43,8]]) {
-      rect(x,y,5,5,hair);
-      rect(x+1,y,3,1,shine);
-    }
-  }
 }

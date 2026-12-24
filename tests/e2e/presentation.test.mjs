@@ -111,9 +111,9 @@ test('V2 local browser presents chosen V1 portraits and independent music contro
     const secondPicker = page.getByRole('combobox', { name: 'Player 2 portrait' });
     assert.equal(await firstPicker.locator('option[value="mason"]').textContent(), 'Mason');
     assert.equal(await secondPicker.locator('option[value="mason"]').textContent(), 'Mason');
-    await secondPicker.selectOption({ label: 'Teal Beanie' });
+    await secondPicker.selectOption({ label: 'White Guy' });
     const drawn = await portrait(page, '#setup', 'beanie');
-    assert.match(await drawn.getAttribute('src'), /^data:image\/png;base64,/);
+    assert.match(await drawn.getAttribute('src'), /white-guy-illustrated.*\.png$/);
     await secondPicker.selectOption({ label: 'Grandma' });
     await firstPicker.selectOption({ label: 'Brad' });
     await portrait(page, '#setup', 'brad');
@@ -208,7 +208,7 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
 
     await join(first, entry, code, 'QA Clerk', 'Brad');
     await join(visitor, entry, code, 'QA Visitor', 'Grandma');
-    await join(beanie, entry, code, 'QA Beanie', 'Teal Beanie');
+    await join(beanie, entry, code, 'QA Beanie', 'White Guy');
     await portrait(host, 'li[data-seat="1"]', 'brad');
     await portrait(host, 'li[data-seat="2"]', 'grandma');
     await button(host, 'Start game').click();
@@ -250,7 +250,7 @@ test('V2 LAN restores selected portraits and keeps venue music off the host', {
     await button(host,'Kick player QA Clerk').click();
     await button(host,'Confirm kick').click();
     await first.getByText(/You were removed by the host/i).waitFor();
-    await secondStore.getByRole('img',{name:'Teal Beanie at work',exact:true}).waitFor();
+    await secondStore.getByRole('img',{name:'White Guy at work',exact:true}).waitFor();
     assert(await backdropNode.evaluate(image=>image.isConnected),'Changing workers keeps the original backdrop node');
     await track(first,privateMusic,'quiet');
 

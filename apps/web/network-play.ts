@@ -673,7 +673,7 @@ function seatForm(kind:'join'|'create-turn-based'|'create-device-turns', fallbac
   const taken = new Set(kind === 'join' ? admission?.portraits?.taken : [])
   return `<form data-form="${kind}">
     <label>Player name <input name="name" maxlength="24" value="${escape(joinName)}" required autocomplete="off"></label>
-    <div class="portrait-picker">${portraitImage(portrait,'setup',portraitName(portrait))}
+    <div class="portrait-picker"><span class="portrait-preview">${portraitImage(portrait,'setup',portraitName(portrait))}</span>
       <select name="portrait" aria-label="Player portrait"><option value="">Automatic</option>${portraitOptions(joinPortrait,taken)}</select></div>
     ${kind === 'join' ? `<p class="room-notice" data-portrait-status role="status">${taken.has(joinPortrait) && notice !== unavailablePortrait ? unavailablePortrait : ''}</p>` : ''}
     ${targetControls('target',joinTargets)}

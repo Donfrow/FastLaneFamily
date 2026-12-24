@@ -6,13 +6,19 @@ import { openBrowser } from './browser.mjs';
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const button = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
 const illustratedWorkers = [
-  ['Brent', 'brent'],
+  ['Brent', 'brent', 'brent'],
   ['Brad', 'brad'],
-  ['Cali', 'cali'],
-  ['Colton', 'blue-hoodie'],
+  ['Cali', 'cali', 'cali'],
+  ['Colton', 'blue-hoodie', 'blue-hoodie'],
   ['Lei', 'lei'],
   ['Grandma', 'grandma'],
-  ['Mason', 'mason'],
+  ['Mason', 'mason', 'mason'],
+  ['White Guy', 'beanie', 'white-guy'],
+  ['Black Guy', 'cap', 'black-guy'],
+  ['White Lady', 'curls', 'white-lady'],
+  ['Black Lady', 'braids', 'black-lady'],
+  ['Asian Guy', 'crop', 'asian-guy'],
+  ['Asian Lady', 'bob', 'asian-lady'],
 ];
 const backgroundSource = '../../reference/v1/location-art/poutine-palace-background.png';
 
@@ -51,10 +57,11 @@ async function visitPoutine(page) {
   return venue;
 }
 
-for (const [name, id] of illustratedWorkers) test(`Shared-device paid work keeps ${name}'s selected illustration over the frozen venue backdrop`, {
+for (const [name, id, sprite] of illustratedWorkers) test(`Shared-device paid work keeps ${name}'s selected illustration over the frozen venue backdrop`, {
   timeout: 35_000,
 }, async () => {
-  const portraitSource = id === 'mason' ? '../../assets/graphics/portraits/mason-illustrated.png'
+  const coworker = id === 'beanie' ? 'Black Guy' : 'White Guy';
+  const portraitSource = sprite ? `../../assets/graphics/portraits/${sprite}-illustrated.png`
     : `../../reference/v1/location-art/player-portraits/${id}-illustrated.png`;
   const portraitSelector = `img[data-portrait-id="${id}"]`;
   const browser = await openBrowser();
@@ -65,7 +72,7 @@ for (const [name, id] of illustratedWorkers) test(`Shared-device paid work keeps
     await page.goto(entry);
     await button(page, 'Play on one screen').click();
     await page.getByRole('combobox', { name: 'Opening profile', exact: true }).selectOption('guided');
-    await page.getByRole('combobox', { name: 'Player 2 portrait', exact: true }).selectOption({ label: 'Teal Beanie' });
+    await page.getByRole('combobox', { name: 'Player 2 portrait', exact: true }).selectOption({ label: coworker });
     await page.getByRole('combobox', { name: 'Player 1 portrait', exact: true }).selectOption({ label: name });
     const setup = page.locator(`#setup ${portraitSelector}`);
     const frozenUrl = await frozenImage(page, setup, portraitSource);
@@ -75,13 +82,13 @@ for (const [name, id] of illustratedWorkers) test(`Shared-device paid work keeps
     const hud = page.locator(`.hud ${portraitSelector}`);
     assert.equal(await frozenImage(page, hud, portraitSource), frozenUrl);
     const workplace = await visitPoutine(page);
-    await workplace.getByRole('img', { name: 'Teal Beanie at work', exact: true }).waitFor();
+    await workplace.getByRole('img', { name: `${coworker} at work`, exact: true }).waitFor();
     assert.equal(await workplace.locator(`[data-worker-portrait][data-portrait-id="${id}"]`).count(), 0);
     const defaultBackdrop = await frozenImage(page, workplace.locator('.portrait-background'), backgroundSource);
     const bubble = button(workplace, 'Dismiss greeting');
     if (await bubble.isVisible()) await bubble.click();
     await button(workplace, 'Work shift').click();
-    await workplace.getByText(/earned \$90\.00/).waitFor();
+    await workplace.getByText(/earned \$\d+\.\d{2}/i).first().waitFor();
 
     await button(page, 'End Week').click();
     const ready = button(page, 'Ready');

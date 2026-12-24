@@ -286,7 +286,12 @@ html:not([data-release="2.3"],[data-release="2.4"]) .map-frame[data-map=industry
 #setup input, #setup select { min-width: 0; max-width: 100%; }
 .setup-seat { min-width: 0; display: grid; gap: 5px; }
 .portrait-picker { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.portrait-picker .portrait-setup { width: clamp(45px,9vw,72px); height: auto; background: var(--vga-control); border: 1px solid var(--vga-frame); }
+.portrait-picker .portrait-preview {
+  width: clamp(45px,9vw,72px);
+  background: radial-gradient(ellipse, #243344, #111b27 55%, #080b10 90%);
+  border: 1px solid var(--vga-frame);
+}
+.portrait-preview .portrait-setup { width: 100%; height: auto; }
 .portrait-picker select { min-width: 0; flex: 1; padding-inline: 4px; }
 .setup-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .venue {

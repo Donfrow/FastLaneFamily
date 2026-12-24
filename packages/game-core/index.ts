@@ -79,7 +79,7 @@ export const isTargets = (value:unknown):value is Targets => Boolean(value && ty
     const option = (value as Targets)[key as keyof Targets]
     return Number.isInteger(option) && option >= 1 && option <= 100
   }))
-export const portraits: readonly {id:string; name:string; sprite?:string}[] = [
+export const portraits: readonly {id:string; name:string; sprite:string}[] = [
   {id:'brent', name:'Brent', sprite:'brent-illustrated.png'},
   {id:'brad', name:'Brad', sprite:'brad-illustrated.png'},
   {id:'cali', name:'Cali', sprite:'cali-illustrated.png'},
@@ -87,12 +87,12 @@ export const portraits: readonly {id:string; name:string; sprite?:string}[] = [
   {id:'lei', name:'Lei', sprite:'lei-illustrated.png'},
   {id:'grandma', name:'Grandma', sprite:'grandma-illustrated.png'},
   {id:'mason', name:'Mason', sprite:'mason-illustrated.png'},
-  {id:'beanie', name:'Teal Beanie'},
-  {id:'braids', name:'Rose Braids'},
-  {id:'curls', name:'Golden Curls'},
-  {id:'cap', name:'Denim Cap'},
-  {id:'bob', name:'Plum Bob'},
-  {id:'crop', name:'Silver Crop'},
+  {id:'beanie', name:'White Guy', sprite:'white-guy-illustrated.png'},
+  {id:'cap', name:'Black Guy', sprite:'black-guy-illustrated.png'},
+  {id:'curls', name:'White Lady', sprite:'white-lady-illustrated.png'},
+  {id:'braids', name:'Black Lady', sprite:'black-lady-illustrated.png'},
+  {id:'crop', name:'Asian Guy', sprite:'asian-guy-illustrated.png'},
+  {id:'bob', name:'Asian Lady', sprite:'asian-lady-illustrated.png'},
 ]
 const portraitIds = new Set(portraits.map(({id}) => id))
 export const isPortrait = (id: unknown): id is string => typeof id === 'string' && portraitIds.has(id)
