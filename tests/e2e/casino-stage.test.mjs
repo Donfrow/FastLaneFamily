@@ -341,3 +341,83 @@ test('one direct LAN wager locks the stage until reveal and keeps cash and outco
     await browser.close();
   }
 });
+
+test('V2.4 TV shows the full casino stage, wager, payout and buffet together',{
+  skip:!lan,timeout:60000,
+},async()=>{
+  const browser = await openBrowser({confirmTravelDestination:false,showActionTimes:true});
+  try {
+    const opts = {baseURL:lan,ignoreHTTPSErrors:true,reducedMotion:'reduce'};
+    const tv = await browser.newPage(opts);
+    const phone = await browser.newPage({...opts,isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+    const guest = await browser.newPage(opts);
+    for (const page of [tv,phone]) page.setDefaultTimeout(7000);
+    async function post(page,path,data) {
+      const reply = await page.request.post('/api/'+path,{headers:{Origin:new URL(lan).origin},data});
+      assert(reply.ok(),path);
+      return reply.json();
+    }
+    const {snapshot:{code}} = await post(tv,'rooms',{gameVersion:'2.4',capacity:2,mode:'turn-cast',initialScene:'clear'});
+    await post(phone,'join',{code,name:'Cedar'});
+    await post(guest,'join',{code,name:'Maple'});
+    await post(tv,'host/display',{code});
+    await Promise.all([tv.goto('/display'),phone.goto('/network'),guest.goto('/network')]);
+    await post(tv,'host/start',{code});
+    await btn(phone,'End Week').waitFor();
+    const casino = await visitCasino(phone);
+    const mirror = tv.frameLocator('iframe[data-turn-cast]').locator('.venue[data-venue=casino]');
+    const issues = [];
+    async function inspect(width,key) {
+      await mirror.locator('.casino-stage img').evaluate(img=>img.decode());
+      await screenshot(tv,'casino-tv-'+width+'-'+key+'.png');
+      const overflow = await mirror.evaluate(venue=>{
+        const clipped = [];
+        const bounds = selector=>venue.querySelector(selector).getBoundingClientRect();
+        const stage = bounds('.casino-stage');
+        const controls = bounds('.casino-controls');
+        const panel = bounds('.catalog');
+        const speech = venue.querySelector('.greeting')?.getBoundingClientRect();
+        if (speech && speech.right > panel.left+1) clipped.push(['speech over stage',speech.toJSON()]);
+        if (stage.height < 120 || Math.abs(stage.width-stage.height*1.5)>2 ||
+            stage.top < panel.top-1 || stage.bottom > controls.top || controls.bottom > panel.bottom+1)
+          clipped.push(['stage and controls',stage.toJSON(),controls.toJSON()]);
+        for (const el of venue.querySelectorAll('.catalog,.rail,.casino-controls,.casino-service,.right-rail-details,.result')) {
+          if (el.scrollHeight > el.clientHeight+1 || el.scrollWidth > el.clientWidth+1)
+            clipped.push([el.className,el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]);
+        }
+        return clipped;
+      });
+      if (overflow.length) issues.push({width,key,overflow});
+    }
+    for (const [width,height,scale] of [[1280,720,'Standard'],[1920,1080,'Large'],[800,450,'Extra Large'],[3440,1440,'Extra Large'],[1366,768,'Extra Large']]) {
+      await tv.setViewportSize({width,height});
+      await btn(tv,'TV controls').click();
+      await tv.locator('[data-tv-option=scale]').selectOption(scale);
+      await tv.keyboard.press('Escape');
+      for (const [index,name] of names.entries()) {
+        await btn(casino,name).tap();
+        const key = ['dice','slots','buffet'][index];
+        await mirror.locator('[data-service-option='+key+'][aria-pressed=true]').waitFor();
+        await inspect(width,key);
+        if (width !== 1366) continue;
+        if (index < 2) {
+          const stake = casino.locator('#casino-stake');
+          await btn(casino,'Max wager using cash on hand').tap();
+          const max = await stake.inputValue();
+          await mirror.locator('#casino-stake[value="'+max+'"]').waitFor();
+          await inspect(width,key+'-max');
+          await stake.fill('9999999.99');
+          await mirror.locator('.casino-block').waitFor();
+          await inspect(width,key+'-invalid');
+          await stake.fill('10.00');
+        }
+        await casino.locator('.casino-play').tap();
+        await mirror.locator('.result').waitFor();
+        await inspect(width,key+'-result');
+        await btn(casino,'Dismiss result').tap();
+        await mirror.locator('.result').waitFor({state:'detached'});
+      }
+    }
+    assert.deepEqual(issues,[]);
+  } finally { await browser.close(); }
+});

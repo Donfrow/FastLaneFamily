@@ -1,5 +1,5 @@
 import {placePawns,type BoardView} from './map-view.ts'
-import {isV21,isV22,isV23} from './release.ts'
+import {isV21,isV22,isV23,isV24} from './release.ts'
 import {drawCourseLinks} from './career-view.ts'
 import {compactControllerQuery} from './quick-navigation.ts'
 import type {CastAudioFrame} from './turn-cast-audio.ts'
@@ -20,6 +20,16 @@ import './touch-select.css'
 type ScrollPosition = [number,number,number]
 export type CastFrame = {sequence:number;seat:number;week:number;html:string;scroll?:ScrollPosition[];audio?:CastAudioFrame}
 export type CastPacket = {type:'cast';frame:CastFrame|null}
+
+// Only a TV already showing this turn may retain its last frame during a socket gap.
+export function heldProjection(frame:CastFrame|null,game:BoardView|null,
+  room:{mode?:string;bulletin?:unknown;seats:{id:number;presence:string}[]}) {
+  if (!isV24() || !frame || room.mode !== 'turn-cast' || room.bulletin ||
+      game?.phase !== 'active' || game.active !== frame.seat || game.week !== frame.week ||
+      !game.seats.some(s=>s.id === frame.seat && s.phase === 'playing') ||
+      !room.seats.some(s=>s.id === frame.seat && s.presence !== 'removed')) return null
+  return frame.audio ? {...frame,audio:undefined} : frame
+}
 
 const scrollAreas = `.venue-content,.catalog,.career-catalog,.hiring-catalog,.delivery-catalog,${weeklyNoticePage},.phone-content,.newspaper-page,.purchase,.review-content`
 const roomControls = '.turn-management,.room-kick,[data-action="management"]'
@@ -94,7 +104,10 @@ export function captureTurn(board:HTMLElement) {
   }
   const scroll:ScrollPosition[] = []
   const areas = [...castScrollAreas(board)].filter(area=>!area.closest(roomControls))
+  const copiedAreas = isV24() ? [...castScrollAreas(copy)] : []
   areas.forEach((area,index)=>{
+    if (copiedAreas[index] && area.clientHeight && area.scrollHeight <= area.clientHeight + 1)
+      copiedAreas[index].setAttribute('data-tv-fits','')
     if (scroll.length < 50 && (area.scrollTop || area.scrollLeft)) scroll.push([index,area.scrollTop,area.scrollLeft])
   })
   const picker = board.ownerDocument.querySelector('.touch-select-dialog[open][data-cast-picker]')
@@ -166,6 +179,22 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
   let renderedMap:string|undefined
   let animation:number|undefined
   let observedStage:HTMLElement|undefined
+  let pageTimer:number|undefined
+  type Page = {area:Element;key:string;top:number}
+  let pages = new Map<number,Page>()
+  function stopPaging() {
+    clearInterval(pageTimer)
+    pageTimer = undefined
+    pages.clear()
+  }
+  function advancePages() {
+    for (const page of pages.values()) {
+      const {area,top} = page
+      const limit = area.scrollHeight - area.clientHeight
+      page.top = top >= limit - 1 ? 0 : Math.min(limit,top + Math.ceil(area.clientHeight * .82))
+      area.scrollTop = page.top
+    }
+  }
   const resize = new ResizeObserver(()=>draw())
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   motion.addEventListener('change',()=>paintPawns())
@@ -214,14 +243,21 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         screen.style.width = Math.ceil(width/scale)+'px'
         screen.style.height = Math.ceil(height/scale)+'px'
         screen.style.transform = `scale(${scale})`
+        const textScale = isV24() ? Number(board.style.getPropertyValue('--tv-scale')) || 1 : 1
         screen.contentDocument?.querySelector<HTMLElement>('#board')?.style.setProperty(
-          '--tv-venue-text',Math.min(36,Math.max(22,20/scale))+'px')
+          '--tv-venue-text',Math.min(36,Math.max(22,20/scale)*textScale)+'px')
       }
     }
     const mirror = screen.contentDocument?.querySelector<HTMLElement>('#board')
     if (!mirror) return
     if (rendered !== frame.html) {
       const content = readOnlyMarkup(mirror.ownerDocument,frame.html)
+      // TV viewers cannot dismiss casino chatter. Keep the game and payouts visible.
+      if (isV24() && screen.hasAttribute('data-tv-projection')) {
+        const casino = content.querySelector('.venue[data-venue=casino]')
+        const greeting = casino?.querySelector('.portrait > .greeting')
+        if (greeting) casino?.querySelector('.casino-floor')?.after(greeting)
+      }
       const existingMap = mirror.querySelector<HTMLElement>('.map-frame')
       const nextMap = content.querySelector<HTMLElement>('.map-frame')
       const mapMarkup = nextMap?.outerHTML
@@ -276,6 +312,9 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     const options = mirror.querySelector<HTMLElement>('.cast-picker .touch-select-options')
     if (options) options.scrollTop = Number(options.dataset.scrollFraction) * (options.scrollHeight - options.clientHeight)
     const areas = [...castScrollAreas(mirror)]
+    const overlay = isV24() && screen.hasAttribute('data-tv-projection')
+      ? [...mirror.querySelectorAll(':scope > :is(.overlay,.cast-picker,.week-start-panel,.newspaper-reader)')].at(-1) : null
+    const nextPages = new Map<number,Page>()
     const positions = new Map((frame.scroll ?? []).map(([index,top,left])=>[index,{top,left}]))
     areas.forEach((area,index)=>{
       let {top,left} = positions.get(index) ?? {top:0,left:0}
@@ -286,8 +325,25 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
           top = Math.max(0,Math.min(top,area.scrollHeight-area.clientHeight))
         }
       }
+      if (overlay?.contains(area) && area.clientHeight && area.scrollHeight > area.clientHeight + 1 &&
+          area.hasAttribute('data-tv-fits') && !positions.has(index)) {
+        // Follow a selection first, then show the remaining pages even if the phone never scrolls.
+        const picked = area.querySelector('[aria-expanded=true],[aria-pressed=true],[aria-selected=true],[aria-current=page]')
+        const key = [area.className,area.textContent,picked?.outerHTML,area.clientHeight,area.scrollHeight].join('|')
+        const previous = pages.get(index)
+        if (previous?.key === key) top = previous.top
+        else if (picked) {
+          const rect = picked.getBoundingClientRect()
+          const center = area.scrollTop + rect.top - area.getBoundingClientRect().top + rect.height/2
+          top = Math.max(0,Math.min(center - area.clientHeight/2,area.scrollHeight-area.clientHeight))
+        }
+        nextPages.set(index,{area,key,top})
+      }
       if (area.scrollTop !== top || area.scrollLeft !== left) area.scrollTo(left,top)
     })
+    if (!nextPages.size || [...nextPages].some(([index,page])=>pages.get(index)?.key !== page.key)) stopPaging()
+    pages = nextPages
+    if (pages.size && pageTimer === undefined) pageTimer = window.setInterval(advancePages,6000)
     paintPawns()
     // Follow the public map only between decisions. Keep shops and prompts mirrored.
     const mapOnly = isV21() && board.hasAttribute('data-tv-follow') &&
@@ -297,6 +353,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
   }
 
   function clear() {
+    stopPaging()
     stopAnimation()
     resize.disconnect()
     observedStage = undefined
@@ -312,6 +369,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     observeStage,
     update(next:CastFrame|null,view:BoardView|null,project = false) {
       if (!next || view?.phase !== 'active' || view.active !== next.seat || view.week !== next.week) {
+        stopPaging()
         if (project && screen?.parentNode === board && view && view.phase !== 'over') {
           // Keep the styled iframe ready while the public map shows between turns.
           screen.style.visibility = 'hidden'
@@ -415,7 +473,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         }
         ${projectedVenueStyles}
       </style>` : ''
-      screen.srcdoc = `<!doctype html><html data-release="${isV23() ? '2.3' : isV22() ? '2.2' : isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
+      screen.srcdoc = `<!doctype html><html data-release="${isV24() ? '2.4' : isV23() ? '2.3' : isV22() ? '2.2' : isV21() ? '2.1' : '2'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">${styles}${projectionStyles}</head><body><main id="board" inert></main></body></html>`
       rendered = undefined
       screen.addEventListener('load',draw,{once:true})
       board.prepend(screen)

@@ -139,7 +139,7 @@ async function start(browser,width,height,picket=false) {
   const {errors} = browserDiagnostics(page);
   await page.goto(home);
   await button(page,'Play on one screen').click();
-  assert.equal(await page.locator('select[name=gameVersion]').inputValue(),'2.3');
+  assert.equal(await page.locator('select[name=gameVersion]').inputValue(),'2.4');
   if (picket) {
     await button(page,'Demo event').tap();
     await button(page.getByRole('dialog',{name:'Demo event'}),'Picket').tap();
@@ -147,7 +147,7 @@ async function start(browser,width,height,picket=false) {
   await button(page,'Start game').click();
   await button(page,'Ready').click();
   if (width>height) await page.getByRole('combobox',{name:'Map view'}).selectOption('west');
-  await page.locator('html[data-release="2.3"] .map-frame[data-map=west]').waitFor();
+  await page.locator('html[data-release="2.4"] .map-frame[data-map=west]').waitFor();
   await page.evaluate(()=>document.fonts.ready);
   return {page,errors};
 }
@@ -193,7 +193,7 @@ async function layout(frame) {
   });
 }
 
-test('V2.3 storefronts and reciprocal road signs are reachable at Fit', {timeout:120000},async()=>{
+test('V2.4 storefronts and reciprocal road signs are reachable at Fit', {timeout:120000},async()=>{
   const browser = await openBrowser();
   try {
     const failures = [];

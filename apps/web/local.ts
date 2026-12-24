@@ -1343,7 +1343,7 @@ board.addEventListener('click',event => {
       const receipt = send(command)
       result = receipt.message
       venueFeedback = applicationFeedback(application,receipt)
-      audio.actionCue(receipt,receipt.hired ? 'gotjob' : 'nojob')
+      audio.actionCue(receipt,receipt.hired || receipt.raised ? 'gotjob' : 'nojob')
     } else if (study && pane === 'uni') {
       const command = studyCommand(player,study)
       if (!command) return
@@ -1609,7 +1609,7 @@ board.addEventListener('submit',event => {
   const names = Array.from({length:setupCount},(_,index) => String(form.get('player-'+index) ?? ''))
   const selections = Array.from({length:setupCount},(_,index) => String(form.get('portrait-'+index) ?? ''))
   const {gameVersion,...rules} = readStartingRules(form)
-  state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,grid:gameVersion === '2.3',...rules,targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
+  state = createMatch({names,portraits:selections,mode:'local',economyVersion:2,grid:gameVersion === '2.3' || gameVersion === '2.4',marketWages:gameVersion === '2.4',...rules,targets:names.map((_,index)=>readTargets(form,`target-${index}`)),
     advancedFood:form.get('advanced-food') === 'on',transportProfile:readTransport(form),...readLearning(form)})
   setRelease(gameVersion,state.town.grid)
   clearPortraitPreferences()

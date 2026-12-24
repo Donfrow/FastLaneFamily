@@ -15,7 +15,7 @@ const factory = 'Box Factory';
 const work = /^Go to work$/i;
 const shortcuts = [work, 'Fast Food', /^Go home$/i, /^Go to university$/i];
 const toolbar = page => page.getByRole('group', { name: 'Map shortcuts', exact: true });
-const layoutOrder = ['work','food','home','university','phone','city'];
+const layoutOrder = ['work','food','home','university','employment','phone','city'];
 const opts = { viewport: { width: 1366, height: 768 }, ignoreHTTPSErrors: true, reducedMotion: 'reduce' };
 const btn = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' });
 const town = page => page.getByRole('region', { name: 'Town board', exact: true });
@@ -75,7 +75,7 @@ async function boardActions(page) {
     return {targeting:true,order:buttons.map(button=>button.dataset.mapIcon),
       fitted:range(shellBox,viewportBox) && range(panelBox,viewportBox) && range(ending,panelBox),
       panelPlacement:(matchMedia('(min-width: 880px), (min-width: 480px) and (orientation: landscape)').matches ? beside : below) && range(map,shellBox),
-      toolbarPlacement:document.documentElement.dataset.release === '2.3'
+      toolbarPlacement:document.documentElement.dataset.release === '2.4'
         ? header.contains(group) && buttons.every(button=>compact ? button.offsetHeight >= 44 : clickable(button)) : compact ? shortcutsOnMap : panel.contains(group),
       endSeparate:!group.contains(end),finderSeparate:!shell.contains(menus),
       endReachable:clickable(end)};
@@ -208,7 +208,7 @@ async function pass(page, name) {
   await closeWeeklyUpdates(page);
   const next = btn(page.locator('.newspaper-reader'),'Close newspaper');
   if (await next.isVisible()) await next.tap();
-  assert.equal(await toolbar(page).getByRole('button').count(), 6);
+  assert.equal(await toolbar(page).getByRole('button').count(), layoutOrder.length);
 }
 
 test('Frozen V1 map shortcuts connect the same destinations and conceal workplace at handoff', async () => {
@@ -266,7 +266,7 @@ test('Desktop and phone shortcuts stay on the map through resize and handoff', {
   }
 });
 
-test('V2.3 desktop Work and Home travel from the map header', {timeout:40_000},async () => {
+test('V2.4 desktop Work, Home and Jobs travel from the map header', {timeout:40_000},async () => {
   const browser = await openBrowser();
   try {
     const page = await browser.newPage(opts);
@@ -276,7 +276,7 @@ test('V2.3 desktop Work and Home travel from the map header', {timeout:40_000},a
     await btn(page,'Start game').click();
     await btn(page,'Ready').click();
     const header = page.locator('.map-header');
-    for (const [width,height,label,destination] of [[1366,768,work,diner],[1024,600,/^Go home$/i,home]]) {
+    for (const [width,height,label,destination] of [[1366,768,work,diner],[1024,600,/^Go home$/i,home],[1366,768,'Go to Employment Office','Employment Office']]) {
       await page.setViewportSize({width,height});
       assert.equal(await toolbar(page).count(),1);
       await btn(header,label).click();
@@ -389,7 +389,7 @@ test('Local touch map icons travel directly while building clicks can still revi
     assert.equal(await map.inputValue(), 'city');
     assert.equal(await city.getAttribute('aria-pressed'), 'true');
     assert.deepEqual(await stats(page), initial);
-    assert.equal(await toolbar(page).getByRole('button').count(), 6);
+    assert.equal(await toolbar(page).getByRole('button').count(), layoutOrder.length);
     assert.equal(await btn(board(page), 'Phone').count(), 1);
     await chooseMap(page,'Main Street');
     await route(page, diner, diner, { ...standard, rotate: { width: 844, height: 390 }, cancel: true });

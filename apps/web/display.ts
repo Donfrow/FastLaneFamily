@@ -5,7 +5,7 @@ import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view
 import {action} from './ui-controls.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
 import {screenAwake} from './screen-awake.ts'
-import {turnCastViewer,type CastFrame} from './turn-cast.ts'
+import {heldProjection,turnCastViewer,type CastFrame} from './turn-cast.ts'
 import {mapAnimationClock} from './map-animation-clock.ts'
 import {turnCastAudioOutput,turnCastAudioScreen} from './turn-cast-audio.ts'
 import {tvPanelContent,tvPanelScroll} from './tv-panel-scroll.ts'
@@ -385,7 +385,7 @@ async function sync() {
     const exhausted = snapshot?.code === next.code && next.mode === 'turn-cast' && timeExpiredOnBoard(snapshot.game,next.game)
     snapshot = next
     if (next.mode === 'turn-cast' && (cast !== undefined || changed)) {
-      if (cast !== undefined) castFrame = cast
+      if (cast !== undefined) castFrame = cast ?? heldProjection(castFrame,next.game,next)
       if (!next.game || next.game.phase !== 'active' || next.game.active !== castFrame?.seat || next.game.week !== castFrame.week) castFrame = null
     } else if (next.mode !== 'turn-cast' && castFrame) {
       castFrame = null

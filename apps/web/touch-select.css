@@ -46,8 +46,8 @@ select[data-touch-select] { display: none !important; }
 }
 .touch-select-dialog h2 { margin: 0; font-size: 1rem; }
 .touch-select-dialog button { min-height: 44px; }
-html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .touch-select-dialog header button { min-width: 44px; }
-html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .touch-select-dialog button:focus-visible {
+html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) .touch-select-dialog header button { min-width: 44px; }
+html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) .touch-select-dialog button:focus-visible {
   outline: 2px solid var(--vga-amber);
   outline-offset: -3px;
 }

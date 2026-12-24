@@ -1,6 +1,6 @@
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
-import { localTurnNotice, openBrowser,browserDiagnostics } from './browser.mjs'
+import { closeWeeklyUpdates, localTurnNotice, openBrowser,browserDiagnostics } from './browser.mjs'
 
 const browserEntry = process.env.FASTLANE_N51_WEB_URL ?? process.env.FASTLANE_WEB_URL
 test('real shared-device entry shows the market notice privately and reopens office hiring', {
@@ -15,11 +15,18 @@ test('real shared-device entry shows the market notice privately and reopens off
     const button = (scope,name) => scope.getByRole('button',{name,exact:true})
     const board = page.locator('main#board')
     const employment = page.getByRole('complementary',{name:'Employment',exact:true})
+    let layoff
     const nextSeat = async name => {
       await button(page,'End Week').click()
       await localTurnNotice(page, name).waitFor()
       assert(!/laid off|Queue Clerk/.test(await board.innerText()))
       await button(page,'Ready').click()
+      await closeWeeklyUpdates(page,async card=>{
+        const message = await card.innerText()
+        if (/laid off.*Week 5/i.test(message)) layoff = name
+      })
+      const paper = button(page,'Close newspaper')
+      if (await paper.isVisible()) await paper.click()
       await page.locator('.hud').getByText(name,{exact:true}).waitFor()
     }
     const visit = async (district,name) => {
@@ -53,14 +60,11 @@ test('real shared-device entry shows the market notice privately and reopens off
     await nextSeat('Affected owner')
     await nextSeat('Comparison owner')
     await nextSeat('Affected owner')
-    await employment.getByText(/laid off.*Week 5/i).waitFor()
-    await button(employment,'Dismiss employment update').click()
+    assert.equal(layoff,'Affected owner')
     const frozen = await office()
-    assert(await button(frozen,'Apply for Queue Clerk at Trusty Dollars Bank').isDisabled())
-    await frozen.locator('.office-job-card')
-      .filter({has:button(page,'Apply for Queue Clerk at Trusty Dollars Bank')})
-      .locator('.office-job-summary')
-      .filter({hasText:'Hiring is temporarily frozen through Week 5.'}).waitFor()
+    assert.doesNotMatch(await frozen.locator('.office-job-list').innerText(),/temporarily frozen/)
+    await button(frozen,'Apply for Queue Clerk at Trusty Dollars Bank').click()
+    await frozen.locator('[data-venue-feedback="application"]').getByText(/temporarily frozen through Week 5/).first().waitFor()
     await button(frozen,'Close venue').click()
     const library = await visit('Campus & Civic','Magic Bullet Book Repository')
     const beforeBrowsing = await page.locator('.hud').innerText()

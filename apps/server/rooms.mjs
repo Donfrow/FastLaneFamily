@@ -168,9 +168,9 @@ export function openRooms(path, { grace, briefing, changed }) {
     };
   }
 
-  function create({ gameVersion = '2.3', capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
+  function create({ gameVersion = '2.4', capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
     openingProfile, initialScene, cbcPenalty, targets }, now) {
-    requireRoom(gameVersion === '2.3' || gameVersion === '2.2' || gameVersion === '2.1' || gameVersion === '2', 400, 'Choose V2.3, V2.2, V2.1 or V2.');
+    requireRoom(gameVersion === '2.4' || gameVersion === '2.3' || gameVersion === '2.2' || gameVersion === '2.1' || gameVersion === '2', 400, 'Choose V2.4, V2.3, V2.2, V2.1 or V2.');
     let code;
     do {
       code = Array.from({ length: 6 }, () => roomAlphabet[randomInt(roomAlphabet.length)]).join('');
@@ -181,7 +181,7 @@ export function openRooms(path, { grace, briefing, changed }) {
     const room = save({
       schemaVersion: 1, gameVersion, code, capacity, mode, seed, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash,
       openingProfile, initialScene, cbcPenalty, created: now, revision: 0,
-      ...(gameVersion === '2.3' ? {grid:true} : {}),
+      ...(gameVersion === '2.4' || gameVersion === '2.3' ? {grid:true} : {}),
       ...(mode === 'device-turns' ? { hidePlayerTurns } : {}),
       host: playerManaged ? null : verifier(token), hostRecovery: verifier(recoverySecret),
       seats: playerManaged ? [makeSeat(1, name, portrait, token, now,targets)] : [],
@@ -310,7 +310,8 @@ export function openRooms(path, { grace, briefing, changed }) {
     room.match = createMatch({ names: room.seats.map(({ name }) => name), portraits: room.seats.map(({ id, portrait }) => portrait ?? portraitForSeat(id)),
       mode: isPlayerManagedMode(room.mode) || room.mode === 'turn-cast' ? 'turn-based' : room.mode ?? 'simultaneous', seed: room.seed, advancedFood: room.advancedFood ?? false,
       studyPercent: room.studyPercent, careerTime: room.careerTime, transportProfile:room.transportProfile, economyVersion:2,
-      grid:room.gameVersion === '2.3' && room.grid === true,
+      marketWages:room.gameVersion === '2.4',
+      grid:(room.gameVersion === '2.4' || room.gameVersion === '2.3') && room.grid === true,
       startingCash:room.startingCash, home:room.home, openingProfile:room.openingProfile, initialScene:room.initialScene, cbcPenalty:room.cbcPenalty,
       targets:room.seats.map(seat=>seat.targets) });
     room.briefingUntil = now + briefing;

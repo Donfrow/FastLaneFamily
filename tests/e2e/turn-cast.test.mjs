@@ -453,9 +453,11 @@ async function checkTvComposition(tv,venueLabel) {
     inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
   assert(fits(projection,{x:0,y:0,...size}),'The entire scaled projection fits on the TV');
   for (const box of boxes) assert(fits(box,projection),'The mirrored interface fits inside the projection');
-  const [,map,venue,clocks,end] = boxes;
-  assert(fits(venue,map),`The full shop window fits on the map with the rails in view ${JSON.stringify({map,venue})}`);
-  assert(Math.abs(map.x + map.width / 2 - venue.x - venue.width / 2) <= 2,'The venue is centered on the map');
+  const [hud,map,venue,clocks,end] = boxes;
+  const left = hud.y < venue.y + venue.height - 1 ? hud.x + hud.width : projection.x;
+  assert(venue.x >= left - 1 && venue.width >= (projection.x + projection.width - left) * .94,
+    'The shop fills the TV stage beside or above the status panel');
+  assert(venue.y + venue.height <= clocks.y + 1,'The venue leaves the clocks visible');
   assert(clocks.y >= map.y + map.height - 1,'The TV docks the clocks under the map like a desktop browser');
   assert(end.y >= venue.y + venue.height - 1 || end.x + end.width <= venue.x + 1,
     'End Week remains visible below or beside the shop');

@@ -331,7 +331,7 @@ test('a last partial stage shift keeps the displayed time, tips and late-work fa
     }
     const partial = current.minutes;
     const remaining = [Math.floor(partial/60) ? Math.floor(partial/60)+'h' : '', partial%60 ? partial%60+'m' : ''].filter(Boolean).join(' ');
-    const rest = btn(club,'Work rest of week');
+    const rest = btn(club,'Work for Week');
     assert.equal(await rest.getAttribute('aria-description'),remaining);
     const inspected = (await snapshot(owner)).player;
     assert.deepEqual([inspected.version,inspected.cash,inspected.minutes,inspected.club.stats,inspected.ledger],

@@ -1,3 +1,4 @@
+import {isV24} from './release.ts'
 import {duration,money} from '../../packages/game-core/index.ts'
 import type {ClubAction,clubProjection} from '../../packages/game-core/club.ts'
 import {escape} from './ui-assets.ts'
@@ -39,7 +40,7 @@ export function clubSections(player:ClubPlayer,category:string|null,selected:str
       `data-club-action="cover"${cover.blocked ? ' disabled' : ''}`)+showBlock(cover.blocked)}
     ${work.job ? `<p>${escape(work.job.title)} · ${money(work.job.hourly)}/hour + tips</p>
       ${action('club-action','Work shift',`data-club-action="shift"${time(work.minutes)}${work.blocked ? ' disabled' : ''}`)}
-      ${action('club-action','Work rest of week',`data-club-action="week"${time(player.minutes)}${work.blocked ? ' disabled' : ''}`)}
+      ${action('club-action',isV24() ? 'Work for Week' : 'Work rest of week',`data-club-action="week"${time(player.minutes)}${work.blocked ? ' disabled' : ''}`)}
       ${showBlock(work.blocked)}` : ''}
     ${action('club-action','Relax · '+money(relax.price),`data-club-action="relax"${time(relax.minutes)}${relax.blocked ? ' disabled' : ''}`)}
     ${showBlock(relax.blocked)}

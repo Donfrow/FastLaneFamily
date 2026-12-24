@@ -31,7 +31,7 @@
   overflow-wrap: anywhere;
 }
 
-html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .public-group-anchor {
+html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) .public-group-anchor {
   position: absolute;
   transform: translate(-50%, -50%) rotate(45deg);
   width: 11px;
@@ -41,7 +41,7 @@ html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) .public-
   box-shadow: 0 0 0 1px #fff5cf;
 }
 
-html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) #board[data-tv-display] {
+html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) #board[data-tv-display] {
   & .tv-view-options {
     display: grid;
     gap: 6px;

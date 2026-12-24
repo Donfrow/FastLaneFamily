@@ -2,11 +2,21 @@
 
 ## Choosing a version
 
-New local games and new network rooms default to **V2.3**. Choose **V2.2**, **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.3 again. Cancelling leaves the current game intact.
+New local games and new network rooms default to **V2.4**. Choose **V2.3**, **V2.2**, **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.4 again. Cancelling leaves the current game intact.
 
 The creator's choice applies to the room, including the host, joining players, recovered seats and the TV. Refresh open browsers after updating the server so they load the current client. A game cannot switch interfaces midway through play.
 
-All four versions share prices and turn rules. The V2.3 grid changes individual travel routes and their costs. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+V2 through V2.3 retain their existing hiring rules. The grid used by V2.3 and V2.4 changes individual travel routes and their costs. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+
+## What changed in V2.4
+
+Use **Jobs** to travel to the Employment Office. Every other job has an **Apply** button. The office checks openings and qualifications when you apply. Your current job has **Ask for Raise** instead. You can ask only in person at the Employment Office. Each request takes two hours, even if declined. As with applications, any time beyond the end of the week carries over. Weekly work and relaxation buttons now show a calendar and a label.
+
+New V2.4 matches enable market wages independently of the opening profile and economy version. An offer uses the job's base hourly rate adjusted by the current market percentage, rounded to cents. Your starting job and every new hire lock in that day's rate. If today's offer is higher, a raise matches it from your next shift. A lower offer leaves your pay intact. Tips remain separate.
+
+On TV, locations use the available space between status panels. Apartment actions sit beside the artwork and the club cover price sits below the stage. The room code is larger. Phone screens follow the TV text size. Content that fits on the controller but overflows on TV advances every six seconds. Switching apps keeps the last shared view on that TV during the same active turn. Ending the turn clears the view.
+
+On mobile, Phone and Current Stats stay centered through rotation. Scroll inside the panel to keep the exit available.
 
 ## What changed in V2.3
 
@@ -57,7 +67,7 @@ Planning, repeat actions, tutorials and balance changes are outside this release
 
 ## Compatibility and restoration
 
-The server records `gameVersion` on the room. New requests that omit the field use `"2.3"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
+The server records `gameVersion` on the room. New requests that omit the field use `"2.4"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
 
 The **V2** Git tag points to the original deployed source at `9540739b4cc523e605410d2672284bf588a14b4f`. Selecting V2 in setup uses the original presentation in the shared client. To inspect or rebuild the exact original release separately, run `git worktree add --detach ../FastLaneFamily-V2 V2` and build from that worktree using `npm ci` and `npm run build`. Keep the current worktree and saved-room volume intact.
 

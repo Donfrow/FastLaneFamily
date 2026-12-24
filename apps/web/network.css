@@ -481,3 +481,11 @@ button.tv-controls-icon {
     width: min(500px, 52vw);
   }
 }
+
+html[data-release="2.4"] #board:is([data-tv-display], .cast-host) .host-info .room-banner h1 {
+  font-size: clamp(17px, 1.65vw, 28px);
+  color: var(--vga-amber);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}

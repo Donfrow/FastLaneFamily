@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { openBrowser } from './browser.mjs';
+import { localTurnNotice, openBrowser } from './browser.mjs';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
@@ -72,7 +72,8 @@ async function edit(input, pattern, expected) {
 async function stats(page) {
   const text = await hud(page).innerText();
   const cash = text.match(/Cash\s*\$([\d,]+\.\d{2})/);
-  const time = text.match(/Hours\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
+  const clock = await page.locator('.map-clock-time progress').getAttribute('aria-valuetext');
+  const time = clock.match(/used this week, (?:(\d+)h)?\s*(?:(\d+)m)? remaining/);
   assert(cash && time);
   return { cash: Math.round(Number(cash[1].replaceAll(',', '')) * 100), minutes: Number(time[1] ?? 0) * 60 + Number(time[2] ?? 0) };
 }
@@ -193,6 +194,7 @@ test('Local office filters jobs and shows the active player’s study and employ
     page.setDefaultTimeout(10_000);
     await page.goto(localEntry);
     await btn(page, 'Play on one screen').click();
+    await page.locator('[name=openingProfile]').selectOption('guided');
     await page.getByLabel('Player 1', { exact: true }).fill(first);
     await page.getByLabel('Player 2', { exact: true }).fill(second);
     await btn(page, 'Start game').click();
@@ -210,21 +212,24 @@ test('Local office filters jobs and shows the active player’s study and employ
     await btn(dlg(page,'Phone'),'Close Phone').click();
     const employment = await visit(page, office, 'South End');
     await see(employment, 'Current Job');
-    await see(employment, /Crew Member.*Poutine Palace.*\$11\.25\/h base/);
+    await see(employment, /Crew Member.*Poutine Palace.*\$12\.50\/h base/);
     const input = query(employment);
     await employment.locator('[data-job="bank:president"]').click();
     const president = employment.locator('.office-job-details');
-    await see(president,'No opening this week.');
+    await president.waitFor();
+    assert.doesNotMatch(await president.innerText(),/No opening|Hiring:/);
     assert.equal(await president.getByText(forecast,{exact:true}).count(),0);
-    assert(await employment.locator('[data-apply="bank:president"]').isDisabled());
+    assert.equal(await employment.locator('[data-apply]:disabled').count(),0);
     await btn(page,'Phone').click();
     await btn(dlg(page,'Phone'),'Game Settings').click();
     await presentation.getByRole('checkbox',{name:'Show Comprehensive Info',exact:true}).check();
     await btn(presentation,'Back to Phone').click();
     await btn(dlg(page,'Phone'),'Close Phone').click();
-    await see(employment, forecast);
-    await see(president,'Hiring: No opening');
-    assert(await employment.locator('[data-apply="bank:president"]').isDisabled());
+    assert.doesNotMatch(await president.innerText(),/No opening|Hiring:|Next opening/);
+    await employment.locator('[data-apply="bank:president"]').click();
+    await see(employment.locator('[data-venue-feedback="application"]'),/opening|available/i);
+    await btn(employment,'Ask for Raise as Crew Member at Poutine Palace').click();
+    await see(employment.locator('[data-venue-feedback="application"]'),/going rate/);
     const backdrop = await employment.locator('.portrait-background').elementHandle();
     await employment.locator('[data-job="dollar:manager"]').click();
     const beforeApplication = await stats(page);
@@ -269,7 +274,7 @@ test('Local office filters jobs and shows the active player’s study and employ
     await see(employment, /Hired as Box Folder/);
     await see(response,'Congratulations, you got the job.');
     await btn(response,'Dismiss application response').click();
-    await see(employment, /Box Folder.*Box Factory.*\$10\.25\/h base/);
+    await see(employment, /Box Folder.*Box Factory.*\$12\.10\/h base/);
 
     await btn(employment, 'My Education').click();
     const record = employment.getByRole('region', { name: 'My Education', exact: true });
@@ -279,13 +284,13 @@ test('Local office filters jobs and shows the active player’s study and employ
     assert.equal(await record.getByRole('button').count(), 0);
     assert.equal(await employment.locator('[data-study]').count(), 0);
     await btn(page, 'End Week').click();
-    await see(page, 'Pass to ' + second);
+    await localTurnNotice(page, second).waitFor();
     assert.doesNotMatch(await page.locator('main#board').textContent(), /Programming Fundamentals|Box Folder|b\?x\*ory|My Education/);
     await btn(page, 'Ready').click();
     const peerOffice = await visit(page, office, 'South End');
     assert.equal(await query(peerOffice).inputValue(), '');
     assert.equal(await peerOffice.locator('select[name="office-job-level"]').inputValue(), 'all');
-    await see(peerOffice, /Crew Member.*Poutine Palace.*\$11\.25\/h base/);
+    await see(peerOffice, /Crew Member.*Poutine Palace.*\$12\.50\/h base/);
     await btn(peerOffice, 'My Education').click();
     const peerRecord = peerOffice.getByRole('region', { name: 'My Education', exact: true });
     await see(peerRecord, 'No courses in progress.');

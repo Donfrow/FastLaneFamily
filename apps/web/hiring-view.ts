@@ -24,7 +24,7 @@ export function hiringLink(channel:OnlineChannel, label = 'Job Applications',ext
 }
 
 function applicationDetails(hiring:Hiring,job:Job,channel:OnlineChannel,preferences:HiringDisplayPreferences,
-  includeEmpty:boolean,planTarget?:string) {
+  includeEmpty:boolean,planTarget?:string,currentJob?:string) {
   const terms = hiring.channels.find(item => item.channel === channel)!
   const offer = hiring.offers.find(item => item.job === job.id)
   const pending = hiring.pending.find(item => item.job === job.id)
@@ -43,7 +43,8 @@ function applicationDetails(hiring:Hiring,job:Job,channel:OnlineChannel,preferen
     ${careerPlanAction(job,planTarget)}
     ${saved?.message ? `<p>${escape(saved.message)}</p>` : ''}
     ${pending ? `<p>Decision due Week ${pending.dueWeek}.</p>` : ''}
-    ${offer ? action('review-job-offer','Accept offer',`class="primary"${hiring.acceptedOnline || job.hiringBlock ? ' disabled' : ''}`)
+    ${currentJob === job.id ? '<p>You hold this job. Visit the Employment Office to request a raise in person.</p>'
+      : offer ? action('review-job-offer','Accept offer',`class="primary"${hiring.acceptedOnline || job.hiringBlock ? ' disabled' : ''}`)
       : `<p>Application fee ${money(terms.fee)} · Time ${duration(terms.minutes)}</p>
         ${blocked ? `<p>${escape(blocked)}</p>` : ''}
         ${action('file-online-job','Apply online',`class="primary"${blocked ? ' disabled' : ''}`)}`}
@@ -78,12 +79,14 @@ export function hiringPanel(player:HiringPlayer,channel:OnlineChannel,draft:Hiri
         ${employerSearchField('remote-employer',draft.employer)}` : ''}</aside>
       <section class="catalog career-catalog hiring-catalog" aria-label="Online job listings">${catalog}</section>
       <aside class="right-rail hiring-details" aria-label="Application details">${result ? `<p role="status" class="purchase">${escape(result)}</p>` : ''}
-        ${picked ? applicationDetails(hiring,picked,channel,preferences,channel !== 'computer' || player.location !== 'library',player.career.planTarget?.id) : ''}</aside>
+        ${picked ? applicationDetails(hiring,picked,channel,preferences,channel !== 'computer' || player.location !== 'library',
+          player.career.planTarget?.id,player.career.marketWages ? player.career.job : undefined) : ''}</aside>
     </div>
   </section>`
 }
 
 export function reviewOnlineHiring(player:HiringPlayer,jobId:string|null,channel:OnlineChannel,accept:boolean):HiringReview|undefined {
+  if (player.career.marketWages && jobId === player.career.job) return
   const {hiring,version:quoteVersion} = player
   const job = hiring.jobs.find(item => item.id === jobId)
   if (!job || job.hiringBlock || !hiring.access[channel]) return

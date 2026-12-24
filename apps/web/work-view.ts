@@ -1,3 +1,4 @@
+import {isV24} from './release.ts'
 import {duration,jobs,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {action} from './ui-controls.ts'
 import {escape} from './ui-assets.ts'
@@ -58,7 +59,7 @@ export function workActions(player:Player,venue:string,showTimes = true,closed =
   const shiftLabel = retail ? 'Work' : 'Work shift'
   return action('work',showDuration ? `${shiftLabel} · ${shift}` : shiftLabel,
     `aria-label="Work shift" ${showDuration ? `aria-description="${shift}"` : disabled}`)
-    +action('work-for-week',retail ? 'Work For Week' : 'Work for week',
+    +action('work-for-week',isV24() ? 'Work for Week' : retail ? 'Work For Week' : 'Work for week',
       `aria-label="Work for week" ${showDuration ? `aria-description="${week}" title="Work for week · ${week}"` : disabled}`)
     +workHazardMarkup(player.workHazard)
     +(blocked ? `<p>${escape(blocked)}</p>` : '')

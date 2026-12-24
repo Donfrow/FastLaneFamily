@@ -642,7 +642,7 @@
 }
 
 @media (orientation: portrait) and (max-width: 720px) {
-  html[data-release="2.3"] #board:not([inert]):has(> .map-viewport > .map-shell > .portrait-camera)
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]):has(> .map-viewport > .map-shell > .portrait-camera)
     > .venue.apartment > .apartment-scene {
     /* Keep the whole 3:2 scene and the equipment's percentage anchors together.
        Reserve the rest of the window for a separately scrollable action list. */

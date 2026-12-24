@@ -70,7 +70,7 @@ h3 { font-size: 1rem; color: var(--gold); }
   image-rendering: pixelated;
 }
 .map-frame :is(.map-art, .pawns, .road-protesters) img { display: block; position: absolute; pointer-events: none; }
-html:not([data-release="2.3"]) .map-frame[data-map=industry]::before {
+html:not([data-release="2.3"],[data-release="2.4"]) .map-frame[data-map=industry]::before {
   /* Extend the straight warehouse frontage with the existing road and curb tiles. */
   content: "";
   position: absolute;
@@ -427,14 +427,14 @@ html:not([data-release="2.3"]) .map-frame[data-map=industry]::before {
   pointer-events: none;
 }
 .venue[data-venue] .ambient-greeting .close { pointer-events: auto; }
-html[data-release="2.3"] #board > .venue[data-venue] .ambient-greeting .close {
+html:is([data-release="2.3"],[data-release="2.4"]) #board > .venue[data-venue] .ambient-greeting .close {
   color: #fff0c0;
   background: #51312f;
   border-color: #916248;
   text-shadow: none;
 }
 @media (max-width: 720px), (max-height: 520px) {
-  html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .ambient-greeting {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[data-venue] .ambient-greeting {
     font: 500 clamp(15px, 4cqw, 16px)/1.3 system-ui, sans-serif;
     .close {
       width: 44px;

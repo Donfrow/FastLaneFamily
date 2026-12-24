@@ -1,7 +1,7 @@
 ﻿import {districts,locationById,money,travelDestinationBlock,type Command,type Receipt,type TravelMode} from '../../packages/game-core/index.ts'
 import {defaultTargets,portraitForSeat} from '../../packages/game-core/index.ts'
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls} from './setup-view.ts'
-import {defaultRelease,isV21,setRelease,type GameVersion} from './release.ts'
+import {defaultRelease,isV21,isV24,setRelease,type GameVersion} from './release.ts'
 import {rejoinControls,type PendingRejoin} from './rejoin-view.ts'
 import {mountPortrait,resetPortrait} from './portrait-map.ts'
 import {announcePublicTravel,escape,mapMarkup,previewPortraitRoute,needsCityRoute,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,seatColor,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
@@ -48,7 +48,7 @@ import {pickClubStageCostume} from './club-stage-view.ts'
 import {devicePresentation,shouldReviewTravel,type ReviewedTripQuote} from './presentation-settings.ts'
 import {preserveSettingsSearch,updateSettingsSearch} from './settings-search.ts'
 import {tripRevision} from '../../packages/game-core/travel-redirect.ts'
-import {captureTurn,turnCastViewer,type CastFrame,type CastPacket} from './turn-cast.ts'
+import {captureTurn,heldProjection,turnCastViewer,type CastFrame,type CastPacket} from './turn-cast.ts'
 import {mapAnimationClock} from './map-animation-clock.ts'
 import {turnCastAudioOutput,turnCastAudioPublisher,turnCastAudioScreen} from './turn-cast-audio.ts'
 import {tvPanelContent,tvPanelScroll} from './tv-panel-scroll.ts'
@@ -231,7 +231,8 @@ function scheduleCast() {
   castTimer = window.setTimeout(()=>{
     castTimer = undefined
     const room = snapshot
-    if (!room?.game || !canCastTurn(room) || socket?.readyState !== WebSocket.OPEN || signal) return
+    if (!room?.game || !canCastTurn(room) || socket?.readyState !== WebSocket.OPEN || signal ||
+        (room.mode === 'turn-cast' && isV24() && document.hidden)) return
     if (socket.bufferedAmount > 0) {
       scheduleCast()
       return
@@ -398,7 +399,8 @@ function update(next:Snapshot) {
     return
   }
   const previous = snapshot
-  if (next.code !== previous?.code || next.game?.phase !== previous?.game?.phase ||
+  if (next.code !== previous?.code || next.role !== previous?.role || (next.gameVersion === '2.4' && next.bulletin) ||
+      next.game?.phase !== previous?.game?.phase ||
       next.game?.active !== previous?.game?.active || next.game?.week !== previous?.game?.week) {
     castFrame = null
     lastCast = ''
@@ -493,7 +495,7 @@ function connect() {
       const game = snapshot?.game
       const next = packet.frame
       if (next && (game?.phase !== 'active' || next.seat !== game.active || next.week !== game.week)) return
-      castFrame = next
+      castFrame = next ?? (snapshot?.role === 'host' ? heldProjection(castFrame,publicGame(snapshot),snapshot) : null)
       if (snapshot?.role === 'player' && allowsTurnCast(snapshot) && game?.phase === 'active' && !canPlay(snapshot)) {
         renderCastWaiting(snapshot)
       } else showCast()
@@ -540,7 +542,13 @@ async function refreshSession() {
 window.addEventListener('pageshow',event=>{ if (event.persisted) void refreshSession() })
 window.addEventListener('online',()=>{ void refreshSession() })
 document.addEventListener('visibilitychange',()=>{
-  if (document.visibilityState === 'visible') void refreshSession()
+  if (document.visibilityState === 'visible') {
+    void refreshSession()
+    if (snapshot?.mode === 'turn-cast' && isV24()) {
+      lastCast = ''
+      scheduleCast()
+    }
+  }
 })
 
 class ApiError extends Error {
@@ -2294,7 +2302,7 @@ board.addEventListener('click',event => {
           venue.result = receipt.message
           venue.feedback = applicationFeedback(application,receipt)
         }
-        sound.actionCue(receipt,receipt.hired ? 'gotjob' : 'nojob')
+        sound.actionCue(receipt,receipt.hired || receipt.raised ? 'gotjob' : 'nojob')
       })
       return
     } else if (study && venue.pane === 'uni' && !prompt && !phone && !busy) {

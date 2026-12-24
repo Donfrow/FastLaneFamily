@@ -60,7 +60,7 @@ export type ClubOwner = {
   club?:ClubState
 }
 
-type ClubOptions = {venueBlock?:string;balanced?:boolean;hourly?:number}
+type ClubOptions = {venueBlock?:string;balanced?:boolean;hourly?:number;offerHourly?:(id:string)=>number}
 
 export type ClubAction =
   | {type:'payClubCover'}
@@ -187,7 +187,8 @@ function relaxQuote(owner:ClubOwner, week:number, options:ClubOptions) {
 }
 
 function workQuote(owner:ClubOwner, options:ClubOptions) {
-  const job = clubJob(owner.job,options.balanced)
+  const role = clubJob(owner.job,options.balanced)
+  const job = role && options.hourly !== undefined ? {...role,hourly:options.hourly} : role
   const minutes = Math.min(shiftMinutes,owner.minutes)
   const blocked = canUseClub(owner,options) || (!job ? 'You need a job here to work a shift.'
     : minutes <= 0 ? 'No time left this week.'
@@ -200,7 +201,10 @@ function workQuote(owner:ClubOwner, options:ClubOptions) {
 export function clubProjection(owner:ClubOwner, week:number, options:ClubOptions = {}) {
   return {
     cover:coverQuote(owner,week,options),relax:relaxQuote(owner,week,options),work:workQuote(owner,options),
-    roles:owner.location === clubVenue ? clubJobs.map(job => clubHiringQuote(owner,job.id,week,options.balanced)!) : [],
+    roles:owner.location === clubVenue ? clubJobs.map(job => {
+      const quote = clubHiringQuote(owner,job.id,week,options.balanced)!
+      return options.offerHourly ? {...quote,job:{...quote.job,hourly:options.offerHourly(job.id)}} : quote
+    }) : [],
     stats:owner.club?.ledger?.week === week ? {...owner.club.ledger,work:{...owner.club.ledger.work},
       dismissals:[...owner.club.ledger.dismissals]} : undefined,
   }

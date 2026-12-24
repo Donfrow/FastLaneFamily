@@ -1,6 +1,6 @@
 /* Prevent iPhone focus zoom from carrying over into the next venue. */
 @media (pointer: coarse) and (max-width: 1024px) {
-  html[data-release="2.3"] #board:not([inert]) :is(input:not([type=checkbox], [type=radio], [type=range]), textarea, select) {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) :is(input:not([type=checkbox], [type=radio], [type=range]), textarea, select) {
     font-size: 16px !important;
   }
 }
@@ -8,7 +8,7 @@
 /* Keep the club's controls together above the catalog on phones. The two
    tabs share this layout, including while viewing a role or working here. */
 @media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
-  html[data-release="2.3"] #board:not([inert]) > .overlay.venue[data-venue=bare] {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .overlay.venue[data-venue=bare] {
     .rail {
       max-height: none;
       padding: 4px;
@@ -70,14 +70,14 @@
 
 @media (orientation: landscape) and (max-height: 520px) {
   /* The map is covered. Reuse its toolbar space for the Phone button. */
-  html[data-release="2.3"] #board:not([inert]):has(> .venue[data-venue=bare]) {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]):has(> .venue[data-venue=bare]) {
     > .hud [data-action=recenter] { display: none; }
     > .map-viewport { visibility: hidden; }
   }
 }
 
 /* Speech intercepts taps over venue actions at every controller size. */
-html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
+html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[data-venue] .greeting {
   pointer-events: auto;
   cursor: pointer;
 }
@@ -85,7 +85,7 @@ html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
 /* The item inspector can shrink the portrait to 36px. Keep the tail at
    the speaker's midline even as the reply wraps or the portrait resizes. */
 @media (orientation: portrait) and (max-width: 720px) {
-  html[data-release="2.3"] #board:not([inert]) > .venue[data-venue]
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[data-venue]
     .portrait > .greeting:not([data-venue-feedback]) {
     top: max(0px, 50% - 18px);
     right: calc(100% + 10px);
@@ -238,7 +238,7 @@ html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
 
 /* V2.1 leaves the map and the projected desktop stage outside the shop rules. */
 @media (max-width: 720px), (max-height: 520px), (pointer: coarse) {
-  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) #board:not([inert]) {
+  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) #board:not([inert]) {
     > :is(.venue, .confirm, .phone) > .panel-header {
       flex: none;
       padding-block: 3px;
@@ -291,7 +291,7 @@ html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
 /* Keep confirmation actions reachable without scrolling past a long options list.
    On short screens allow the full page to scroll so the footer never hides fields. */
 @media (max-width: 720px) and (min-height: 500px), (pointer: coarse) and (min-height: 500px) {
-  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) #board > .confirm > .review-content footer {
+  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) #board > .confirm > .review-content footer {
     position: sticky;
     bottom: 0;
     z-index: 1;
@@ -299,7 +299,7 @@ html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
 }
 
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
-  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"]) #board > .venue.retail-venue {
+  html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) #board > .venue.retail-venue {
     .venue-content {
       grid-template: "filters catalog inspector" minmax(0,1fr) / minmax(108px,26%) minmax(0,1fr) minmax(85px,23%);
     }
@@ -309,6 +309,31 @@ html[data-release="2.3"] #board:not([inert]) > .venue[data-venue] .greeting {
       grid-template-columns: minmax(0,1fr);
       overflow: visible;
       button { white-space: normal; overflow-wrap: anywhere; }
+    }
+  }
+}
+
+/* Anchor the handset to the viewport regardless of the underlying map grid.
+   Only the content scrolls so the close button stays within reach. */
+@media (max-width: 1024px), (max-height: 520px), (pointer: coarse) {
+  html[data-release="2.4"] #board:not([inert]) > .overlay.phone[role=dialog] {
+    position: fixed;
+    grid-area: auto;
+    inset: 50% auto auto 50%;
+    translate: none;
+    transform: translate(-50%, -50%);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: hidden;
+    &:not(.current-stats) { display: flex; flex-direction: column; }
+    > .panel-header { flex: none; min-width: 0; }
+    .panel-header h2 { min-width: 0; overflow-wrap: anywhere; }
+    .panel-header .close { flex: none; }
+    > .phone-content {
+      min-height: 0;
+      min-width: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
     }
   }
 }

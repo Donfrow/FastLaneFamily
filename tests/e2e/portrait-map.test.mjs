@@ -14,7 +14,7 @@ async function start(browser,version) {
   await page.goto(home);
   await button(page,'Play on one screen').tap();
   const select = page.locator('select[name=gameVersion]');
-  assert.equal(await select.inputValue(),'2.3');
+  assert.equal(await select.inputValue(),'2.4');
   if (version) {
     await button(page,'Game version').tap();
     await button(page.getByRole('dialog',{name:'Game version'}),version==='2'?'V2 (original)':'V'+version).tap();

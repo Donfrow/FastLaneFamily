@@ -236,14 +236,14 @@ button.map-shortcut {
 
 @media (min-width: 721px) and (min-height: 521px) {
   @container (min-width: 900px) {
-    html[data-release="2.3"] .map-week-controls button.map-shortcut {
+    html:is([data-release="2.3"],[data-release="2.4"]) .map-week-controls button.map-shortcut {
       display: flex;
       width: auto;
       padding-inline: 8px;
       font: 650 13px/1.15 system-ui, sans-serif;
       white-space: nowrap;
     }
-    html[data-release="2.3"] .map-week-controls .map-shortcut-label { display: inline; }
+    html:is([data-release="2.3"],[data-release="2.4"]) .map-week-controls .map-shortcut-label { display: inline; }
   }
 }
 
@@ -328,7 +328,7 @@ button.map-shortcut {
 }
 @media (min-width: 721px) and (min-height: 521px) {
   /* Center on the map row so the shortcut strip stays above the venue. */
-  html[data-release="2.3"] #board:not([inert]):has(> .map-viewport > .map-action-panel) > .venue:not(.hiring) {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]):has(> .map-viewport > .map-action-panel) > .venue:not(.hiring) {
     top: 50%;
   }
 }
@@ -478,4 +478,44 @@ button.map-shortcut:is(:hover, [aria-pressed=true]):not(:disabled) { background:
 }
 @media (max-width: 720px) {
   .map-frame[data-map=city] .destination .workplace-marker { opacity: 1; }
+}
+
+/* The job board is separate from the player's current workplace. */
+.map-employment-icon {
+  border: 2px solid currentColor;
+  background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 4px) center / 9px 10px no-repeat;
+}
+@media (orientation: portrait) and (max-width: 720px) {
+  html[data-release="2.4"] #board:has(> .map-viewport > .map-action-panel) .map-header .map-week-controls {
+    .map-shortcuts { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    @media (min-height: 700px) {
+      .map-shortcuts { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+      button.map-shortcut { grid-column: span 3; gap: 3px; }
+      button.map-shortcut:nth-child(n+5) { grid-column: span 4; }
+      button.map-shortcut .map-shortcut-label { overflow-wrap: anywhere; }
+      @media (max-width: 385px) {
+        button.map-shortcut:nth-child(-n+4) > [aria-hidden] { display: none; }
+      }
+    }
+  }
+}
+html[data-release="2.4"] #board > .venue.apartment[data-venue] .apartment-relax-row {
+  grid-template-columns: minmax(0, 1fr);
+  button[data-action=relax-for-week] { display: block; font-size: inherit; }
+  button[data-action=relax-for-week]::before { content: none; }
+}
+html[data-release="2.4"] #board .venue button:is([data-action=work-for-week], [data-action=relax-for-week], [data-club-action=week]) {
+  white-space: normal;
+  &::after {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: .95em;
+    vertical-align: -.08em;
+    margin-left: .35em;
+    box-sizing: border-box;
+    border: 1px solid;
+    border-top-width: .22em;
+    background: radial-gradient(circle, currentColor 32%, transparent 36%) 0 0 / calc(100% / 3) 50%;
+  }
 }

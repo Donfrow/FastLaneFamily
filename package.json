@@ -1,6 +1,6 @@
 {
   "name": "fastlanefamily",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -53,7 +53,7 @@
     "test:final-hour": "node --test tests/e2e/final-hour.test.mjs",
     "test:host-recovery": "node --test tests/e2e/host-recovery.test.mjs",
     "test:device-matrix": "node --test tests/e2e/device-matrix.test.mjs",
-    "test:quick-navigation": "node --test tests/e2e/quick-navigation.test.mjs tests/e2e/phone-scores.test.mjs",
+    "test:quick-navigation": "node --test tests/e2e/quick-navigation.test.mjs tests/e2e/phone-scores.test.mjs tests/e2e/v24-actions.test.mjs",
     "test:stock-holdings": "node --test tests/e2e/stock-holdings.test.mjs",
     "test:retail-quantity": "node --test tests/e2e/retail-quantity.test.mjs",
     "test:delivery-discovery": "node --test tests/e2e/delivery-discovery.test.mjs",
@@ -70,7 +70,7 @@
     "test:keyboard-drafts": "node --test tests/e2e/keyboard-drafts.test.mjs",
     "test:social-drinks": "node --test tests/e2e/social-drinks.test.mjs",
     "test:tv-continuity": "node --test tests/e2e/tv-week-continuity.test.mjs",
-    "test:tv-turns": "node --test tests/e2e/turn-cast.test.mjs",
+    "test:tv-turns": "node --test tests/e2e/turn-cast.test.mjs tests/e2e/tv-projection.test.mjs",
     "test:tv-notices": "node --test tests/e2e/tv-notices.test.mjs",
     "test:device-turns": "node --test tests/e2e/device-turns.test.mjs tests/e2e/shared-turn-presentation.test.mjs",
     "test:employee-speaking": "node --test tests/e2e/employee-speaking.test.mjs",

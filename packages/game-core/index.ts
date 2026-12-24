@@ -142,6 +142,7 @@ type Seat = {
   turnStartHours?: {losses:TimeLoss[]; carryover:number}
   target: Targets
   job: string
+  contractedHourly?: number
   tier?: number
   version: number
   randomDraw: number
@@ -188,6 +189,7 @@ type Town = TownView & {events?:RoundEvents}
 export type Match = {
   schemaVersion: 1
   economyVersion?: EconomyVersion
+  marketWages?: boolean
   seed: number
   mode: Mode
   advancedFood?: boolean
@@ -247,7 +249,7 @@ export type Command = {
   | (ClubAction & {quoteVersion:number})
   | (NewsAction & {quoteVersion:number})
 )
-export type Receipt = {ok:boolean; message:string; amount?:number; arrived?:string; settled?:boolean; exhausted?:boolean; hired?:boolean;
+export type Receipt = {ok:boolean; message:string; amount?:number; arrived?:string; settled?:boolean; exhausted?:boolean; hired?:boolean; raised?:boolean;
   art?:string; payout?:number; casinoValues?:number[]|string[]; refund?:number; consultation?:Consultation;
   newsSpeech?:string; buffetHappinessGain?:number; rideshareMissed?:boolean;
   newspaper?:{week:number; headline:string}}
@@ -268,7 +270,7 @@ function roundTown(week:number, seed:number, previous?:Town, vacancyAvailable = 
 
 export function createMatch(options: {names:string[]; mode:Mode; seed?:number; startingCash?:number; home?:string; targets?:Targets[]; portraits?:string[];
   advancedFood?:boolean; studyPercent?:number; careerTime?:CareerTime; transportProfile?:TransportProfile; starterRideshare?:boolean;
-  openingProfile?:OpeningProfile; initialScene?:InitialScene; cbcPenalty?:Penalty; economyVersion?:EconomyVersion; grid?:boolean}) {
+  openingProfile?:OpeningProfile; initialScene?:InitialScene; cbcPenalty?:Penalty; economyVersion?:EconomyVersion; grid?:boolean; marketWages?:boolean}) {
   const {names, mode, seed=42, startingCash=200000, home='slum', targets=[], portraits:choices=[],
     advancedFood=false, studyPercent=100, careerTime='fast', transportProfile='starter', starterRideshare=true,
     openingProfile='guided',initialScene='clear',cbcPenalty='standard'} = options
@@ -278,6 +280,7 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
   const classic = openingProfile === 'classic'
   const state: Match = {
     schemaVersion:1,
+    ...(options.marketWages ? {marketWages:true} : {}),
     ...(options.economyVersion ? {economyVersion:options.economyVersion} : {}),
     seed,
     mode,
@@ -304,6 +307,9 @@ export function createMatch(options: {names:string[]; mode:Mode; seed?:number; s
     winners:[],
     receipts:{},
   }
+  if (state.marketWages && guided) {
+    for (const seat of state.seats) seat.contractedHourly = jobForMatch(state,jobs[seat.job]).hourly
+  }
   preparePawnWeek(pawnMarket,state.seats,1,seed,pawnRates(state))
   updateHiringMarket(state)
   return state
@@ -314,7 +320,14 @@ function balancedMatch(match:Match) {
 }
 
 function jobForMatch(match:Match, job:typeof jobs[string]) {
-  return balancedMatch(match) ? {...job,hourly:balancedHourly(job.tier,job.hourly)} : job
+  const hourly = balancedMatch(match) ? balancedHourly(job.tier,job.hourly) : job.hourly
+  return {...job,hourly:match.marketWages ? marketPrice(hourly,match.town.events?.market) : hourly}
+}
+
+// Market changes affect new offers. Existing contracts change only at hire or on request.
+function heldJob(match:Match,seat:Seat) {
+  const job = jobForMatch(match,jobs[seat.job])
+  return match.marketWages && seat.contractedHourly !== undefined ? {...job,hourly:seat.contractedHourly} : job
 }
 
 function itemForMatch(match:Match, item:Product):Product {
@@ -493,7 +506,7 @@ export function projectPlayer(state: Match, id: number) {
   if (!seat || seat.phase === 'waiting' || seat.phase === 'removed') return null
   if (state.mode !== 'simultaneous' && (state.active !== id || state.phase === 'handoff')) return null
   const {target:_, randomDraw:__, lastWorkedVenue:___, inventory:____, pantry:_____, housing:______,
-    education, careerPlanJob, workHistory, bank, pawn:_______, delivery:________, deliveryNotices, retail, retailNotices,
+    education, careerPlanJob, workHistory, contractedHourly, bank, pawn:_______, delivery:________, deliveryNotices, retail, retailNotices,
     eventNotices:_________, transport:__________, hiring:___________, club:____________, hiringNotices:_____________, newsDesk:______________,
     nextTimeLosses:_______________, carryoverSources, startedWeekWithTime,
     employmentNotices, cbcNotices, pendingLaundryCash, pendingBikeRepairCost, ...view} = seat
@@ -519,7 +532,8 @@ export function projectPlayer(state: Match, id: number) {
     food:foodProjection(seat,state.advancedFood ?? false), housing:housingProjection(seat,state.week,remoteRent(seat),price,balancedMatch(state)), portrait,
     education:educationView(education ?? initialEducation(),seat.cash,seat.minutes,state.studyPercent ?? 100,seat.location === 'uni',
       (base,subject)=>retailStudyQuote(retail,base,subject).minutes,price,seat.location === 'employment'),
-    career:{score:jobs[seat.job].tier*10,job:seat.job,hourly:jobForMatch(state,jobs[seat.job]).hourly,history:workHistory ?? [],planTarget,plan,
+    career:{score:jobs[seat.job].tier*10,job:seat.job,hourly:heldJob(state,seat).hourly,history:workHistory ?? [],planTarget,plan,
+      ...(state.marketWages ? {marketWages:true} : {}),
       offers:seat.location === 'employment' ? jobList.map(job => currentJobOffer(state,seat,job.id)) : []},
     hiring:{...profile,jobs:jobRows,betterJobAlerts:betterJobAlerts(state,seat,jobRows,profile)},
     cbcNotices:cbcNotices ?? [],
@@ -1083,7 +1097,7 @@ function betterJobAlerts(match:Match,seat:Seat,offers:ReturnType<typeof currentJ
   const enabled = phone.betterJobAlerts ?? false
   const disabled = seat.location === parkHome || Boolean(seat.trip) || seat.phase !== 'playing'
   const blocked = phoneServiceBlock(seat)
-  const hourly = jobForMatch(match,jobs[seat.job === unemployed ? 'poutine:crew' : seat.job]).hourly
+  const hourly = seat.job === unemployed ? jobForMatch(match,jobs['poutine:crew']).hourly : heldJob(match,seat).hourly
   const submitted = new Set([...profile.pending,...profile.senior,...profile.offers].map(entry=>entry.job))
   const suggestions = enabled && !disabled && !blocked ? offers.filter(offer=>offer.available && offer.hourly > hourly &&
     !submitted.has(offer.id) && !offer.reapplyWeek && !offer.club?.blocked &&
@@ -1097,6 +1111,7 @@ function betterJobAlerts(match:Match,seat:Seat,offers:ReturnType<typeof currentJ
 function hire(match:Match, seat:Seat, job:string) {
   const previous = seat.job
   seat.job = job
+  if (match.marketWages) seat.contractedHourly = jobForMatch(match,jobs[job]).hourly
   seat.hiredWeek = match.week
   if (previous === 'dollar:stock') match.town.vacancy.available = true
   if (job === 'dollar:stock') match.town.vacancy.available = false
@@ -1143,7 +1158,7 @@ function hiringEnvironment(match:Match):HiringEnvironment {
 function newsEnvironment(match:Match, random = weekendRandom(match.seed ^ 0x434243,match.week,0)):NewsEnvironment {
   const position = (id:string, seat?:Seat) => {
     if (!isJob(id)) return
-    const {venue,title,tier,hourly} = jobForMatch(match,jobs[id])
+    const {venue,title,tier,hourly} = seat ? heldJob(match,seat) : jobForMatch(match,jobs[id])
     return {id,venue,title,tier,hourly,version:hireSerial(match,id),hiredWeek:seat?.hiredWeek,
       permanentlyClosed:venue === 'warehouse' && match.town.warehouseClosed}
   }
@@ -1197,7 +1212,7 @@ function loanFor(match:Match, seat:Seat) {
     return total + (shift.paid ?? Math.round(shift.minutes * hourly / 60))
   },0)
   const essentials = balancedMatch(match) ? Math.ceil((housingFor(seat,match.week).rent ?? 0)/4)+budgetMealPrice(match) : undefined
-  return loanOffer(jobForMatch(match,jobs[seat.job]).hourly,Math.round(recent/4),match.town.events?.market,essentials)
+  return loanOffer(heldJob(match,seat).hourly,Math.round(recent/4),match.town.events?.market,essentials)
 }
 
 function canBank(seat:Seat) {
@@ -1385,7 +1400,8 @@ function fileHiringAction(match:Match, seat:Seat, action:HiringAction) {
 }
 
 function clubOptions(match:Match,seat:Seat) {
-  return {venueBlock:venueEventBlock(match.town.events,'bare'),balanced:balancedMatch(match),hourly:jobForMatch(match,jobs[seat.job]).hourly}
+  return {venueBlock:venueEventBlock(match.town.events,'bare'),balanced:balancedMatch(match),hourly:heldJob(match,seat).hourly,
+    offerHourly:match.marketWages ? (id:string)=>jobForMatch(match,jobs[id]).hourly : undefined}
 }
 
 function clubAction(match:Match, seat:Seat, action:ClubAction) {
@@ -1767,7 +1783,7 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     return accepted(`Paid ${money(payment.amount)} toward rent arrears. ${money(housingFor(seat,match.week).arrears)} remains.`,{amount:payment.amount})
   }
   if (action.type === 'work' || action.type === 'workForWeek') {
-    const job = jobForMatch(match,jobs[seat.job])
+    const job = heldJob(match,seat)
     const allWeek = action.type === 'workForWeek'
     if (job.venue === 'bare') return clubAction(match,seat,{type:'workClub',allWeek})
     const blocked = ordinaryWorkBlock(match,seat)
@@ -1846,6 +1862,18 @@ function run(match: Match, seat: Seat, action: Command, now: number): Receipt {
     if (seat.location !== 'employment') return rejected('Apply at the Employment Office.')
     if (!isJob(action.job)) return rejected('Choose an available job.')
     if (action.quoteVersion !== seat.version) return rejected('The offer changed. Review the job again.')
+    if (match.marketWages && action.job === seat.job) {
+      if (!seat.minutes) return rejected('No time left this week.')
+      const carry = spendActionTime(seat,officeMinutes,'due to last week’s raise request')
+      const rate = jobForMatch(match,jobs[seat.job]).hourly
+      const held = heldJob(match,seat).hourly
+      const raised = rate > held
+      if (raised) seat.contractedHourly = rate
+      const result = raised ? `Raise approved! Your pay goes from ${money(held)}/h to ${money(rate)}/h starting with your next shift.`
+        : rate < held ? `No raise. You're lucky to be making ${money(held)}/h. We're offering ${money(rate)}/h today.`
+        : `No raise today. You're already earning the going rate of ${money(held)}/h.`
+      return accepted(result + (carry ? ` ${duration(carry)} carries into next week.` : ''),{raised,exhausted:!seat.minutes})
+    }
     if (scarceSeniorJob(jobs[action.job])) {
       return fileHiringAction(match,seat,{type:'fileJobApplication',job:action.job,channel:'office',vacancyVersion:action.vacancyVersion})
     }

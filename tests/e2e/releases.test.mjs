@@ -8,14 +8,14 @@ const button = (page,name)=>page.getByRole('button',{name,exact:true});
 const version = page=>page.locator('select[name="gameVersion"]');
 const release = (page,value)=>page.locator('html[data-release="'+value+'"]').waitFor();
 
-test('V2 is opt-in and cancelling a new V2.3 setup keeps the active game on V2',async()=>{
+test('V2 is opt-in and cancelling a new V2.4 setup keeps the active game on V2',async()=>{
   const browser = await openBrowser();
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);
     await page.goto(home);
     await button(page,'Play on one screen').click();
-    assert.equal(await version(page).inputValue(),'2.3');
+    assert.equal(await version(page).inputValue(),'2.4');
     await version(page).selectOption('2');
     await page.getByLabel('Players',{exact:true}).selectOption({label:'3'});
     assert.equal(await version(page).inputValue(),'2');
@@ -24,12 +24,12 @@ test('V2 is opt-in and cancelling a new V2.3 setup keeps the active game on V2',
     await button(page,'Ready').click();
     await button(page,'Phone').click();
     await button(page,'New Game').click();
-    assert.equal(await version(page).inputValue(),'2.3');
+    assert.equal(await version(page).inputValue(),'2.4');
     await button(page,'Cancel').click();
     await release(page,'2');
     await button(page,'New Game').click();
     await button(page,'Start game').click();
-    await release(page,'2.3');
+    await release(page,'2.4');
     await button(page,'Ready').waitFor();
   } finally { await browser.close(); }
 });
@@ -133,7 +133,7 @@ test('Portrait shopping and private handoff on a small phone',async()=>{
   } finally { await browser.close(); }
 });
 
-test('V2.3 turn TV can follow a portrait player and return to the full city',{
+test('V2.4 turn TV can follow a portrait player and return to the full city',{
   skip:!origin,timeout:40000,
 },async()=>{
   const browser = await openBrowser();
@@ -187,11 +187,11 @@ test('Network creation defaults, explicit V2, reloading a player and opening the
     host.setDefaultTimeout(6500);
     for (const mode of ['turns','tv-turns','device-turns','together']) {
       await host.goto('/network?menu=1&play='+mode);
-      assert.equal(await version(host).inputValue(),'2.3');
+      assert.equal(await version(host).inputValue(),'2.4');
     }
-    for (const selected of ['2','2.1','2.2','2.3']) {
+    for (const selected of ['2','2.1','2.2','2.3','2.4']) {
       await host.goto('/network?menu=1&play=together');
-      if (selected!=='2.3') await version(host).selectOption(selected);
+      if (selected!=='2.4') await version(host).selectOption(selected);
       const response = host.waitForResponse(r=>r.url().endsWith('/api/rooms'));
       await button(host,'Create room').click();
       const {snapshot} = await (await response).json();

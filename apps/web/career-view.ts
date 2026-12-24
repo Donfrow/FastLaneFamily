@@ -286,7 +286,9 @@ function educationRecord(education:Player['education']) {
 
 function employment(player:Player,view:CareerDisplay):CareerSections {
   const current = view.category ?? 'all'
-  const offers = player.career.offers
+  const blind = Boolean(player.career.marketWages)
+  // Keep skill hints independent of vacancies, including tooltip and accessibility text.
+  const offers = player.career.offers.map(job=>blind ? {...job,blocked:undefined,available:true} : job)
   const level = officeLevels.find(choice=>choice.id === view.officeLevel) ?? officeLevels[0]
   const business = view.officeBusiness ?? 'all'
   const employer = view.officeEmployer ?? ''
@@ -318,21 +320,32 @@ function employment(player:Player,view:CareerDisplay):CareerSections {
           `<option value="${escape(location.id)}"${location.id === business ? ' selected' : ''}>${escape(location.name)}</option>`).join('')}</select>
       </label>
     </nav>`}`
+  // Keep one raise request accessible even when the current role is outside the search.
+  const showRaise = blind && held?.tier && (education || !visible.some(job=>job.id === player.job))
   const record = `<section class="office-record" aria-labelledby="office-record-title">
     <h3 id="office-record-title">${held?.tier ? 'Current Job' : 'Current Jobs'}</h3>
-    ${held?.tier ? `<ul><li>${escape(held.title)} · ${escape(jobVenue(held.venue))} · ${money(player.career.hourly)}/h base</li></ul>` : '<p>Unemployed.</p>'}</section>`
+    ${held?.tier ? `<ul><li>${escape(held.title)} · ${escape(jobVenue(held.venue))} · ${money(player.career.hourly)}/h base</li></ul>` : '<p>Unemployed.</p>'}
+    ${showRaise ? raiseButton(held,view.showActionTimes !== false) : ''}</section>`
   const catalog = record + (education ? educationRecord(player.education)
     : `<div class="office-search"><label>Search employers <input type="search" name="office-employer" value="${escape(employer)}"
         maxlength="80" autocomplete="off" aria-controls="office-job-list" aria-describedby="office-search-help"></label>
       <small id="office-search-help">* matches any text. ? matches one character.</small></div>
       <div class="job-list office-job-list" id="office-job-list">${visible.length ? visible.map(job=>
-        officeJobCard(job,selected?.id === job.id,hints ? qualificationHint(job,foodExperience) : '',view.showActionTimes !== false)).join('')
+        officeJobCard(job,selected?.id === job.id,hints ? qualificationHint(job,foodExperience) : '',view.showActionTimes !== false,
+          blind && job.id === player.job)).join('')
         : '<p class="office-no-jobs">No matching roles.</p>'}</div>`)
-  const details = selected ? jobDetails(selected,player.hiring,view,player.career.planTarget?.id) : '<div id="office-job-inspector" hidden></div>'
+  const details = selected ? jobDetails(selected,player.hiring,blind ? {...view,showComprehensiveInfo:false} : view,player.career.planTarget?.id) : '<div id="office-job-inspector" hidden></div>'
   return {categories,catalog,details}
 }
 
-function officeJobCard(job:Job,expanded:boolean,fit:string,showTimes:boolean) {
+function raiseButton(job:Pick<Job,'id'|'title'|'venue'>,showTimes:boolean) {
+  const terms = 'In person at the Employment Office' + (showTimes ? ' · Time '+duration(officeMinutes) : '')
+  return action('apply-job','Ask for Raise',`class="office-job-apply" data-apply="${escape(job.id)}"
+    aria-label="Ask for Raise as ${escape(job.title)} at ${escape(jobVenue(job.venue))}"
+    title="${terms}" aria-description="${terms}"`)
+}
+
+function officeJobCard(job:Job,expanded:boolean,fit:string,showTimes:boolean,raise:boolean) {
   const id = escape(job.id)
   const employer = escape(jobVenue(job.venue))
   const title = escape(job.title)
@@ -343,7 +356,7 @@ function officeJobCard(job:Job,expanded:boolean,fit:string,showTimes:boolean) {
     <div class="office-job-row">
       <h3>${action('office-job',title,`class="office-job-disclosure" data-job="${id}" aria-label="${fullName}"
         aria-expanded="${expanded}" aria-controls="office-job-inspector"`)}</h3>
-      ${action('apply-job','Apply',`class="office-job-apply" data-apply="${id}" aria-label="Apply for ${fullName}"
+      ${raise ? raiseButton(job,showTimes) : action('apply-job','Apply',`class="office-job-apply" data-apply="${id}" aria-label="Apply for ${fullName}"
         ${fit ? `data-job-fit="${fit.toLowerCase()}"` : ''}${terms ? ` aria-description="${terms}"` : ''}
         ${job.blocked || terms ? `title="${escape(job.blocked || terms)}"` : ''}${blocked ? ' disabled' : ''}`)}
       <p class="office-job-summary">${employer} · ${money(job.hourly)}/h base${job.blocked ? ` · ${escape(job.blocked)}` : ''}</p>
@@ -413,7 +426,7 @@ export function focusStudyButton(board:HTMLElement,course:string,prerequisite:bo
 
 export function officeApplication(player:Player,id:string) {
   const job = player.career.offers.find(item => item.id === id)
-  if (!job || job.blocked || !job.available) return
+  if (!job || (!player.career.marketWages && (job.blocked || !job.available))) return
   return {type:'applyJob',job:id,quoteVersion:player.version,vacancyVersion:job.version} as const
 }
 

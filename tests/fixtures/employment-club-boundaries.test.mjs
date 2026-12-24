@@ -1,9 +1,9 @@
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
-import {apply,beginWeek,createMatch,projectPlayer,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
+import {apply,beginWeek,createMatch,officeMinutes,projectPlayer,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
 
-function fixture(seed) {
-  let state = beginWeek(createMatch({names:['Worker','Neighbor'],mode:'simultaneous',seed,startingCash:500000}))
+function fixture(seed,options = {}) {
+  let state = beginWeek(createMatch({names:['Worker','Neighbor'],mode:'simultaneous',seed,startingCash:500000,...options}))
   let serial = 0
   function send(action,{seat = 1,now = 0,ok = true} = {}) {
     const command = {id:'employment-club-' + ++serial,seat,week:state.week,
@@ -44,6 +44,60 @@ function fixture(seed) {
     },
   }
 }
+
+test('V2.4 raises follow the market once, survive lower offers and reset on hire',()=>{
+  const game = fixture(42,{marketWages:true,economyVersion:2})
+  const ask = (job=game.owner.job,options) => game.send({type:'applyJob',job,
+    vacancyVersion:game.player().career.offers.find(item=>item.id===job)?.version ?? 0},options)
+  const original = game.player().career.hourly
+  const minutes = game.owner.minutes
+  game.state.town.events.market = {percent:20}
+  assert.match(ask(undefined,{ok:false}).message,/Employment Office/)
+  game.at('employment')
+  assert.equal(game.player().career.hourly,original)
+  assert.equal(ask().raised,true)
+  assert.equal(game.owner.minutes,minutes-officeMinutes)
+  const raised = Math.round(original*1.2)
+  assert.equal(game.player().career.hourly,raised)
+  assert.equal(ask().raised,false)
+  game.state.town.events.market = {percent:-10}
+  assert.match(ask().message,/lucky/)
+  assert.equal(game.owner.minutes,minutes-3*officeMinutes)
+  assert.equal(projectPlayer(JSON.parse(JSON.stringify(game.state)),1).career.hourly,raised)
+  game.at('poutine')
+  assert.equal(game.send({type:'work'}).amount,8*raised)
+  game.at('employment')
+  const folder = game.player().career.offers.find(item=>item.id==='box-factory:folder')
+  assert(ask(folder.id).hired)
+  game.state.town.events.market = null
+  assert.equal(game.player().career.hourly,folder.hourly)
+  assert(ask().raised)
+  assert.equal(projectPlayer(game.state,2).career.hourly,original)
+})
+
+test('V2.4 raises require an office visit and carry over the same time as applying',()=>{
+  const game = fixture(42,{marketWages:true,economyVersion:2})
+  game.at('best')
+  game.send({type:'buyPhone',itemId:'fewster-smart'})
+  game.at('library')
+  const {job,minutes,career,hiring} = game.player()
+  const vacancyVersion = hiring.jobs.find(row=>row.id===job).version
+  game.state.town.events.market = {percent:20}
+  for (const channel of ['phone','computer']) {
+    assert(hiring.access[channel])
+    const receipt = game.send({type:'fileJobApplication',job,channel,vacancyVersion},{ok:false})
+    assert.match(receipt.message,/already hold/)
+  }
+  assert.equal(game.player().career.hourly,career.hourly)
+  assert.equal(game.owner.minutes,minutes)
+  game.at('employment')
+  game.owner.minutes = 30
+  const request = {type:'applyJob',job,vacancyVersion}
+  const receipt = game.send(request)
+  assert(receipt.raised && receipt.exhausted)
+  assert.equal(game.owner.actionCarryover,officeMinutes-30)
+  assert.match(game.send(request,{ok:false}).message,/No time left/)
+})
 
 test('only the strongest work outfit wears each week and losing it closes a senior shift', () => {
   const game = fixture(1)
