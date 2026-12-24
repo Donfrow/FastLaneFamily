@@ -354,6 +354,31 @@ html:not([data-release="2.3"],[data-release="2.4"]) .map-frame[data-map=industry
 .rail nav button, .venue-actions button { text-align: left; }
 .venue button[data-action="garbage"] { text-align: center; }
 .venue-actions { margin-top: auto; }
+#board .venue .weekly-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) max(34px, 2em);
+  gap: 4px;
+  flex: 1 0 auto;
+
+  > button {
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    padding-inline: 3px;
+  }
+  > button:last-child {
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    min-height: 32px;
+  }
+  svg { width: max(20px, 1.25em); height: auto; pointer-events: none; }
+  @media (pointer: coarse), (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    > button { min-height: 44px; }
+  }
+}
 .club-services { display: grid; gap: 5px; }
 .club-context p + p { margin-top: 5px; }
 .purchase { color: #fff5d4; background: #182725; border: 1px solid #ddc67e; padding: 8px; overflow: auto; max-height: min(20em, 42dvh); }

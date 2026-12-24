@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+import { closeWeeklyUpdates, localTurnNotice, openBrowser, screenshot } from './browser.mjs';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
@@ -57,6 +57,52 @@ async function pass(page, name) {
   assert.doesNotMatch(await page.locator('main#board').textContent(), /\$\d|Next rent|Rent arrears|Moved to Gated|Move scheduled/);
   await button(page, 'Ready').click();
 }
+
+test('Current rent replaces advance rent only until the due week is paid', { timeout: 45_000 }, async () => {
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'reduce'});
+    page.setDefaultTimeout(6000);
+    await page.goto(localEntry);
+    await button(page, 'Play on one screen').tap();
+    await page.locator('[name=openingProfile]').selectOption('guided', {force:true});
+    await page.getByLabel('Player 2', {exact:true}).fill(secondName);
+    await button(page, 'Start game').tap();
+    for (let turn = 1; turn <= 7; turn++) {
+      await button(page, 'Ready').tap();
+      await closeWeeklyUpdates(page);
+      if (await button(page, 'Close newspaper').isVisible()) {
+        await button(page, 'Close newspaper').tap();
+        await closeWeeklyUpdates(page);
+      }
+      if (turn === 5 || turn === 7) {
+        await button(page, 'Go Home').tap();
+        const home = page.locator('.venue.apartment');
+        const rent = await openHousingInspector(home, 'Pay Rent');
+        if (turn === 7) {
+          await see(home.locator('.apartment-rent'), 'Next rent: This week');
+          await see(rent, 'Next rent: This week');
+          assert.equal(await button(rent, 'Pay rent in advance').count(), 0);
+          await button(rent, 'Pay current rent').tap();
+          await button(page, 'Cancel').tap();
+          assert.equal(await button(rent, 'Pay rent in advance').count(), 0);
+          await button(rent, 'Pay current rent').tap();
+          await button(page, 'Confirm current rent').tap();
+          await see(rent, 'Next rent: Week 8');
+          await button(rent, 'Pay rent in advance').waitFor();
+          assert.equal(await button(rent, 'Pay current rent').count(), 0);
+          break;
+        }
+        await see(rent, 'Next rent: Week 4');
+        await button(rent, 'Pay rent in advance').waitFor();
+        await button(home, 'Close venue').tap();
+      }
+      await button(page, 'End Week').tap();
+    }
+  } finally {
+    await browser.close();
+  }
+});
 
 test('Housing fixture uses the frozen V1 rent and grace constants', async () => {
   const town = await readFile(new URL('../../reference/v1/fewsters-town.js', import.meta.url), 'utf8');

@@ -159,7 +159,7 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[
     }
 
     :is(.rail, .catalog, .right-rail-details, .park-result, .apartment-info, .park-controls, .home-inspector-content)
-      button:not(.close, .touch-select-trigger, [data-action=relax-for-week]) {
+      button:not(.close, .touch-select-trigger) {
       min-height: 32px;
       white-space: normal;
       overflow-wrap: anywhere;
@@ -174,7 +174,6 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[
       font-size: 18px;
     }
 
-    .apartment-relax-row [data-action=relax-for-week] { font-size: 0; }
 
     :is(.press-desk-inspector h3, .office-inspector h3, .office-job-row > h3, .office-record h3, .office-education h3,
       .course-stage h4, .casino-controls h3) {
@@ -256,7 +255,6 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[
     }
 
     > :is(.venue, .confirm, .phone) .close { width: 44px; height: 44px; }
-    > .venue.apartment .apartment-relax-row { grid-template-columns: minmax(0, 1fr) 44px; }
     > .venue :is(.catalog, .rail, .apartment-info, .park-controls, .right-rail-details) {
       min-height: 0;
       overscroll-behavior: contain;

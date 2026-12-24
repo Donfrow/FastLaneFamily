@@ -565,24 +565,7 @@
   .apartment-lease-card p { margin: 0; }
   :is(.apartment-rent, .apartment-actions) button { min-height: 28px; padding: 3px 5px; }
 }
-.venue.apartment {
-  .apartment-actions, .apartment-relax-row { display: grid; gap: 4px; }
-  .apartment-relax-row { grid-template-columns: minmax(0, 1fr) 30px; }
-  .apartment-relax-row [data-action=relax-for-week] {
-    display: grid;
-    place-items: center;
-    min-width: 0;
-    font-size: 0;
-  }
-  .apartment-relax-row [data-action=relax-for-week]::before {
-    content: "";
-    width: 13px;
-    height: 11px;
-    border: 2px solid currentColor;
-    background: linear-gradient(currentColor 0 2px, transparent 2px);
-    box-sizing: border-box;
-  }
-}
+.venue.apartment .apartment-actions { display: grid; gap: 4px; }
 
 .venue.park:is([data-venue=west-park], [data-venue=river-park]) {
   --rail: #293d32;

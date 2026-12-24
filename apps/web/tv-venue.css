@@ -98,6 +98,17 @@
   grid-template-areas: "filters catalog inspector";
 }
 
+#board > .venue.retail-venue[data-venue] .retail-filters {
+  grid-auto-rows: max-content;
+  flex-shrink: 0;
+  /* Leave space for the receipt and store actions even with large TV text. */
+  max-height: max(40%, 100% - 6em);
+}
+
+#board > .venue.retail-venue[data-venue] .retail-rail-footer {
+  flex-shrink: 1;
+}
+
 #board > .venue.retail-venue[data-venue] .catalog {
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
@@ -159,6 +170,12 @@
 
 #board > .venue.retail-venue[data-venue] .right-rail > .portrait { max-height: 34%; }
 #board > .venue.retail-venue[data-venue] .right-rail-details > .item-art { max-height: min(24dvh, 42%); }
+#board > .venue.retail-venue[data-venue] .right-rail-details:has(> .retail-inspector:not([hidden])) > .item-art {
+  flex: none;
+  width: calc(100% - 10px);
+  height: auto;
+  object-fit: contain;
+}
 
 /* The projection scales a desktop layout. Keep speech at the full TV text size. */
 html:is([data-release="2.3"],[data-release="2.4"]) #board[inert] > .venue[data-venue] .greeting:not([data-venue-feedback]) {
@@ -193,6 +210,27 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board[inert] > .venue[data-v
   }
 }
 
+#board > .venue[data-venue=employment] {
+  .office-filters {
+    display: block;
+    flex: none;
+    margin-top: 6px;
+  }
+  .office-filters > :not(.tv-office-selection) { display: none; }
+  .tv-office-selection {
+    display: grid;
+    gap: 4px;
+    font: 600 var(--tv-venue-text, 24px)/1.2 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .tv-office-selection strong {
+    padding: 4px;
+    color: var(--office-ink);
+    background: var(--office-control);
+  }
+}
+
 #board > .venue:not(.retail-venue) {
   :is(.rail, .catalog, .right-rail-details, .apartment-info, .home-inspector, .park-controls, .park-result) {
     min-width: 0;
@@ -220,8 +258,6 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board[inert] > .venue[data-v
   .apartment-info { width: min(48%, 420px); max-width: none; }
   .park-controls { width: min(48%, 380px); }
   .home-inspector { width: min(45%, 410px); }
-  .apartment-relax-row { grid-template-columns: minmax(0, 1fr); }
-  .apartment-relax-row [data-action=relax-for-week]::before { content: none; }
 }
 
 /* Size the read-only projection against the stage left by both status panels.

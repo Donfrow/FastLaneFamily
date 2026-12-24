@@ -40,6 +40,16 @@ test('Travel clock updates leave meals, other stats and the map in place',async(
     for (const [width,height] of [[320,568],[360,800],[390,844],[430,932],[844,390],[1280,720]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(()=>document.fonts.ready);
+      if (width <= 720 || height <= 520) {
+        const meters = page.locator('.hud + .map-clocks progress');
+        assert.equal(await meters.count(),2);
+        assert(await meters.evaluateAll(bars => bars.every(bar => {
+          const box = bar.getBoundingClientRect();
+          return box.width >= 80 && box.height >= 10 && box.left >= 0 && box.right <= innerWidth &&
+            box.top >= document.querySelector('.hud').getBoundingClientRect().bottom &&
+            box.bottom <= document.querySelector('.map-viewport').getBoundingClientRect().top + 1;
+        })), 'Mobile meters fit between the HUD and map at '+width);
+      }
       const layouts = await page.locator('.hud [data-hud-time]').evaluate(clock=>{
         const original = clock.textContent;
         const elements = [...document.querySelectorAll('.hud .stats > span,.map-viewport'),clock];

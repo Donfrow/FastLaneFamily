@@ -10,7 +10,7 @@ const { districts, locations } = JSON.parse(await readFile(
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const primary = [
   '.retail-item-title', '.retail-buy', '.course-title', '[data-study]', '.bank-buttons button',
-  '.treatment-card button', '.press-desk-card button', '.office-business', '.casino-floor button',
+  '.treatment-card button', '.press-desk-card button', '.tv-office-selection strong', '.casino-floor button',
   '.club-services button', '.apartment-info button', '.park-controls button', '.workplace-context',
   '.venue-actions button', '.catalog > p',
 ].join(',');
@@ -41,7 +41,7 @@ async function inspectVenue(tv, id) {
   }, { scale, primary });
 }
 
-async function withTurnCast(browser, baseURL, run) {
+async function withTurnCast(browser, baseURL, run, gameVersion) {
   const options = { baseURL, ignoreHTTPSErrors: true, reducedMotion: 'reduce' };
   const hostContext = await browser.newContext(options);
   const phoneContext = await browser.newContext({
@@ -55,7 +55,7 @@ async function withTurnCast(browser, baseURL, run) {
     await tv.setViewportSize({ width: 1280, height: 720 });
     const post = (context, path, data) => context.request.post(path, { headers: { Origin: baseURL }, data });
     const created = await post(hostContext, '/api/rooms', {
-      capacity: 2, mode: 'turn-cast', transportProfile: 'career', openingProfile: 'guided', initialScene: 'clear', seed: 42,
+      capacity: 2, mode: 'turn-cast', gameVersion, transportProfile: 'career', openingProfile: 'guided', initialScene: 'clear', seed: 42,
     });
     assert.equal(created.status(), 201);
     const { snapshot: { code } } = await created.json();
@@ -93,21 +93,22 @@ async function visit(phone, location) {
 async function checkPortraitVenue(venue) {
   const layout = await venue.evaluate(node => {
     const board = node.closest('#board');
-    const hud = board.querySelector(':scope > .hud').getBoundingClientRect();
+    const meters = board.querySelector(':scope > .map-clocks').getBoundingClientRect();
     const box = node.getBoundingClientRect();
+    const gutter = parseFloat(getComputedStyle(node).getPropertyValue('--venue-gutter')) || 0;
     const reachable = element => {
       const r = element.getBoundingClientRect();
       return r.width > 0 && r.height > 0 &&
         element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     };
     return {
-      gaps: [box.top - hud.bottom, innerHeight - box.bottom, box.left, innerWidth - box.right],
+      gutter, gaps: [box.top - meters.bottom, innerHeight - box.bottom, box.left, innerWidth - box.right],
       phone: reachable(board.querySelector('.hud .map-hud-phone button')),
       close: reachable(node.querySelector('.panel-header .close')),
       exposed: [...board.querySelectorAll('.map-viewport button')].filter(reachable).length,
     };
   });
-  assert(layout.gaps.every(gap => Math.abs(gap) <= 1) && layout.phone && layout.close &&
+  assert(layout.gaps.every(gap => Math.abs(gap - layout.gutter) <= 1) && layout.phone && layout.close &&
     layout.exposed === 0, JSON.stringify(layout));
 }
 
@@ -121,32 +122,36 @@ async function auditDistrict(browser, baseURL, district) {
         const bubble = venue.locator('.greeting');
         const cast = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]')
           .locator(`[data-venue="${location.id}"] .greeting`);
-        await cast.waitFor({timeout:4000});
-        assert.equal(await cast.locator('span').innerText(), await bubble.locator('span').innerText());
-        const scale = await tv.locator('iframe[data-turn-cast]').evaluate(frame =>
-          new DOMMatrix(getComputedStyle(frame).transform).a);
-        const readable = await cast.evaluate((el,scale)=>{
-          const box = el.getBoundingClientRect();
-          const venue = el.closest('.venue').getBoundingClientRect();
-          const portrait = el.closest('.portrait')?.getBoundingClientRect();
-          const tail = getComputedStyle(el,'::before');
-          const y = box.top + el.clientTop + parseFloat(tail.top) + parseFloat(tail.height)/2;
-          return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)*scale >= 19.9 &&
-            box.left>=venue.left && box.right<=venue.right && box.top>=venue.top && box.bottom<=venue.bottom &&
-            (!portrait || Math.abs(y-portrait.top-portrait.height/2)*scale <= 3);
-        },scale);
-        assert(readable,'TV bubble should fit the venue and point at the speaker');
-        assert(await bubble.evaluate(el=>{
-          const rect = el.getBoundingClientRect();
-          return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)>=15 &&
-            [[5,5],[rect.width/2,rect.height/2],[5,rect.height-5]].every(([x,y])=>
-              el.contains(document.elementFromPoint(rect.left+x,rect.top+y)));
-        }),'The entire bubble should intercept taps');
-        await button(venue,'Dismiss greeting').waitFor();
-        if (location.id==='slum') await button(venue,'Dismiss greeting').tap();
-        else if (location.id==='corner') await bubble.tap({position:{x:5,y:5}});
-        else await bubble.locator('span').tap();
-        await Promise.all([bubble,cast].map(el=>el.waitFor({state:'hidden',timeout:2500})));
+        if (['slum', 'gated', 'west-park', 'river-park'].includes(location.id)) {
+          assert.equal(await bubble.count(), 0);
+          assert.equal(await cast.count(), 0);
+        } else {
+          await cast.waitFor({timeout:4000});
+          assert.equal(await cast.locator('span').innerText(), await bubble.locator('span').innerText());
+          const scale = await tv.locator('iframe[data-turn-cast]').evaluate(frame =>
+            new DOMMatrix(getComputedStyle(frame).transform).a);
+          const readable = await cast.evaluate((el,scale)=>{
+            const box = el.getBoundingClientRect();
+            const venue = el.closest('.venue').getBoundingClientRect();
+            const portrait = el.closest('.portrait')?.getBoundingClientRect();
+            const tail = getComputedStyle(el,'::before');
+            const y = box.top + el.clientTop + parseFloat(tail.top) + parseFloat(tail.height)/2;
+            return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)*scale >= 19.9 &&
+              box.left>=venue.left && box.right<=venue.right && box.top>=venue.top && box.bottom<=venue.bottom &&
+              (!portrait || Math.abs(y-portrait.top-portrait.height/2)*scale <= 3);
+          },scale);
+          assert(readable,'TV bubble should fit the venue and point at the speaker');
+          assert(await bubble.evaluate(el=>{
+            const rect = el.getBoundingClientRect();
+            return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)>=15 &&
+              [[5,5],[rect.width/2,rect.height/2],[5,rect.height-5]].every(([x,y])=>
+                el.contains(document.elementFromPoint(rect.left+x,rect.top+y)));
+          }),'The entire bubble should intercept taps');
+          await button(venue,'Dismiss greeting').waitFor();
+          if (location.id==='corner') await bubble.tap({position:{x:5,y:5}});
+          else await bubble.locator('span').tap();
+          await Promise.all([bubble,cast].map(el=>el.waitFor({state:'hidden',timeout:2500})));
+        }
         await checkPortraitVenue(venue);
         assert(measured.fits && measured.centered && measured.width >= .9, JSON.stringify(measured));
         assert(measured.heading >= 23, JSON.stringify(measured));
@@ -163,6 +168,35 @@ async function auditDistrict(browser, baseURL, district) {
   });
 }
 
+test('TV shows the selected business and job level without clipping', {
+  timeout: 45_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
+      phone.setDefaultTimeout(8000);
+      const venue = await visit(phone, locations.find(place => place.id === 'employment'));
+      await button(venue, 'Dismiss greeting').tap();
+      const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]');
+      const summary = mirror.locator('.tv-office-selection');
+      await summary.getByText('All businesses').waitFor({timeout:5000});
+      await pick(phone, venue, 'Business', 'Leaky Valve Chemical');
+      await pick(phone, venue, 'Job level', 'Management');
+      await summary.getByText('Management').waitFor({timeout:5000});
+      assert.deepEqual(await summary.locator('strong').allTextContents(), ['Leaky Valve Chemical', 'Management']);
+      assert.equal(await mirror.locator('#office-business-label').isVisible(), false);
+      assert(await summary.evaluate(node => {
+        const rail = node.closest('.rail').getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+        return box.left >= rail.left && box.right <= rail.right && box.top >= rail.top &&
+          box.bottom <= rail.bottom && node.scrollWidth <= node.clientWidth;
+      }));
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
 test('every town location uses the readable TV venue layout', {
   timeout: 240_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
 }, async () => {
@@ -174,6 +208,70 @@ test('every town location uses the readable TV venue layout', {
         .map(district => auditDistrict(browser, new URL(entry).origin, district))));
     }
     assert.deepEqual(new Set(visits.flatMap(visited => [...visited])), new Set(locations.map(place => place.id)));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('TV store previews fill the available width and stay readable through purchase', {
+  timeout: 60_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    for (const [version, store, item] of [['2.3', 'pizza', 'high-ground-signature'], ['2.4', 'corner', 'corner-beans']]) {
+      await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
+        const venue = await visit(phone, locations.find(place => place.id === store));
+        await button(venue, 'Dismiss greeting').tap();
+        await venue.locator(`.retail-item-title[data-item="${item}"]`).tap();
+        const cast = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]').locator('.retail-venue');
+        await cast.locator('.retail-inspector').waitFor();
+        const art = cast.locator('.right-rail-details > .item-art');
+        const preview = await art.evaluate(async image => {
+          await image.decode();
+          const panel = image.parentElement;
+          const body = panel.querySelector('.retail-inspector-body');
+          return {
+            height: image.clientHeight,
+            expected: (panel.clientWidth - 10) * image.naturalHeight / image.naturalWidth,
+            description: body.clientHeight,
+          };
+        });
+        assert(preview.height >= preview.expected * .95 && preview.description > 0, JSON.stringify(preview));
+        await venue.locator(`[data-buy-item="${item}"]`).tap();
+        await cast.locator('.purchase').waitFor();
+        assert(preview.height >= await art.evaluate(image => image.clientHeight) - 1);
+      }, version);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('large TV categories keep their height when a store receipt appears', {
+  timeout: 60_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
+}, async () => {
+  const browser = await openBrowser();
+  try {
+    for (const store of ['corner', 'dollar']) {
+      await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
+        await tv.setViewportSize({ width: 1280, height: 600 });
+        const venue = await visit(phone, locations.find(place => place.id === store));
+        await button(venue, 'Dismiss greeting').tap();
+        await tv.locator('select[data-tv-option=scale]').selectOption('Extra Large', { force: true });
+        const cast = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]').locator('.retail-venue');
+        const filters = cast.locator('.retail-filters');
+        const heights = () => filters.locator('button').evaluateAll(rows => rows.map(row => row.clientHeight));
+        await filters.waitFor();
+        const before = await heights();
+        assert(before.length > 0);
+        await venue.locator(`[data-buy-item="${store}-beans"]`).tap();
+        await cast.locator('.purchase').waitFor();
+        assert.deepEqual(await heights(), before, store);
+        assert(await filters.evaluate(nav => nav.scrollHeight <= nav.clientHeight + 1 &&
+          [...nav.querySelectorAll('button')].every(row => row.scrollHeight <= row.clientHeight + 1)), store);
+        assert(await cast.locator('.purchase').evaluate(el => el.clientHeight >= parseFloat(getComputedStyle(el).lineHeight)));
+      }, '2.4');
+    }
   } finally {
     await browser.close();
   }

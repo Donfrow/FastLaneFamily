@@ -1,6 +1,5 @@
-import {isV24} from './release.ts'
 import {duration,jobs,money,type projectPlayer} from '../../packages/game-core/index.ts'
-import {action} from './ui-controls.ts'
+import {action,weeklyActions} from './ui-controls.ts'
 import {escape} from './ui-assets.ts'
 import './workplace.css'
 
@@ -49,18 +48,17 @@ export function workplaceSections(player:Player,venue:string,selection:string|nu
   return {catalog,details}
 }
 
-export function workActions(player:Player,venue:string,showTimes = true,closed = false,retail = false) {
+export function workActions(player:Player,venue:string,showTimes = true,closed = false) {
   if (jobs[player.job].venue !== venue) return ''
   const blocked = player.workBlocked ?? (closed ? warehouseClosure : undefined)
   const disabled = blocked ? 'disabled' : ''
   const showDuration = showTimes && !blocked && player.minutes > 0
   const shift = duration(Math.min(8 * 60,player.minutes))
   const week = duration(player.minutes)
-  const shiftLabel = retail ? 'Work' : 'Work shift'
-  return action('work',showDuration ? `${shiftLabel} · ${shift}` : shiftLabel,
+  const single = action('work',showDuration ? `Work · ${shift}` : 'Work',
     `aria-label="Work shift" ${showDuration ? `aria-description="${shift}"` : disabled}`)
-    +action('work-for-week',isV24() ? 'Work for Week' : retail ? 'Work For Week' : 'Work for week',
-      `aria-label="Work for week" ${showDuration ? `aria-description="${week}" title="Work for week · ${week}"` : disabled}`)
+  return weeklyActions(single,'work-for-week','Work for week',
+    showDuration ? `aria-description="${week}"` : disabled,showDuration ? `Work for week · ${week}` : 'Work for week')
     +workHazardMarkup(player.workHazard)
     +(blocked ? `<p>${escape(blocked)}</p>` : '')
 }

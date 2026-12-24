@@ -17,12 +17,28 @@ html:is([data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) .hud [da
 
 @media (max-width: 720px), (max-height: 520px) {
   html:is([data-release="2.1"],[data-release="2.2"],[data-release="2.3"],[data-release="2.4"]) #board:has(> .map-viewport > .map-action-panel) {
-    --map-clock-height: 0px;
+    --map-clock-height: 24px;
     --map-header-height: 48px;
     --map-min-width: min(100%, 288px);
 
-    /* Week, player, time left and health are already in the HUD. */
-    .map-clocks, .map-status, .map-shell:has(.map-week-controls)::before { display: none; }
+    /* Keep both meters below the HUD without repeating the player and numbers. */
+    .map-status, .map-shell:has(.map-week-controls)::before { display: none; }
+    > .map-clocks {
+      grid-template-columns: minmax(0, 1fr);
+      margin: 1px 3px 0;
+      padding: 2px 5px;
+      gap: 8px;
+    }
+    > .map-clocks:has(.map-clock-health) { grid-template-columns: 1.25fr 1fr; }
+    .map-clocks :is(.map-player, [data-map-time]), .hud meter[aria-label="Health"] { display: none; }
+    .map-clock > span {
+      padding: 0;
+      background: none;
+      border: 0;
+      font-size: 11px;
+      text-transform: none;
+    }
+    .map-time-label::after { content: "used"; }
     .city-district-links { display: none; }
     > .hud { margin: 2px 3px 0; padding: 2px 5px; gap: 2px 5px; }
     .hud :is(.who,.stats,.shortcuts) { gap: 3px var(--hud-stat-gap, 6px); }

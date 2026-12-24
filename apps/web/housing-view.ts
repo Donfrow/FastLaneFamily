@@ -9,10 +9,24 @@ type LeaseQuote = NonNullable<Housing['leaseOffer']>
 type AdvanceQuote = NonNullable<Housing['prepay']>
 export type HousingReview =
   | {type:'scheduleLease'; quoteVersion:number; quote:LeaseQuote}
-  | {type:'prepayRent'; quoteVersion:number; quote:AdvanceQuote; remote?:boolean}
+  | {type:'prepayRent'; quoteVersion:number; quote:AdvanceQuote; remote:boolean; dueNow:boolean}
   | {type:'payRentArrears'; quoteVersion:number; amount?:number; total:number; remaining:number}
 
 export const homeName = (id:string) => locationById.get(id)?.name ?? id
+
+function rentDueNow({housing,startedWeek}:Player) {
+  return housing.dueWeek !== null && housing.dueWeek <= startedWeek
+}
+
+export function nextRent(player:Player) {
+  const {dueWeek} = player.housing
+  return dueWeek === null ? '' : `<p>Next rent: ${rentDueNow(player) ? 'This week' : 'Week '+dueWeek}</p>`
+}
+
+function rentBlock(player:Player,quote:AdvanceQuote) {
+  return quote.blocked && rentDueNow(player) && player.cash < quote.total
+    ? 'You do not have enough cash to pay the current rent.' : quote.blocked
+}
 
 const row = (label:string, value:string) => `<dt>${label}</dt><dd>${value}</dd>`
 const amountRow = (label:string, value:number) => row(label,money(value))
@@ -37,7 +51,7 @@ export function housingReview(player:Player, type:HousingReview['type'], payment
   if (type === 'prepayRent') {
     const quote = remote ? housing.remotePrepay : housing.prepay
     if (!quote) return 'Visit your apartment to pay rent in advance.'
-    return quote.blocked || {type,quoteVersion,quote,remote}
+    return rentBlock(player,quote) || {type,quoteVersion,quote,remote,dueNow:rentDueNow(player)}
   }
   const amount = parseAmount(payment)
   if (amount === null) return 'Enter a positive dollar amount such as $25.00.'
@@ -58,8 +72,8 @@ export function housingConfirmation(review:Exclude<HousingReview,{type:'schedule
   let title:string, confirm:string, rows:string
   if (type === 'prepayRent') {
     const {quote} = review
-    title = 'Review advance rent'
-    confirm = 'Confirm advance rent'
+    title = review.dueNow ? 'Review current rent' : 'Review advance rent'
+    confirm = review.dueNow ? 'Confirm current rent' : 'Confirm advance rent'
     rows = amountRow('Four weeks of rent',quote.rent)+(quote.overdue ? amountRow('Current lease overdue',quote.overdue) : '')
       +amountRow('Total due now',quote.total)+weekRow('Next rent due',quote.nextDueWeek)
   } else {
@@ -75,9 +89,9 @@ export function housingConfirmation(review:Exclude<HousingReview,{type:'schedule
   </section>`
 }
 
-export function housingStatus(housing:Housing) {
-  const {rent,dueWeek,arrears,currentDebt,deadline,move} = housing
-  return `${rent !== null && dueWeek !== null ? `<p>Rent ${money(rent)} every four weeks.</p><p>Next rent: Week ${dueWeek}</p>` : ''}
+export function housingStatus(player:Player,showRent = true) {
+  const {rent,dueWeek,arrears,currentDebt,deadline,move} = player.housing
+  return `${showRent && rent !== null && dueWeek !== null ? `<p>Rent ${money(rent)} every four weeks.</p>${nextRent(player)}` : ''}
     ${arrears ? `<p>Rent arrears ${money(arrears)}</p>` : ''}
     ${currentDebt && deadline !== null ? `<p>Pay ${money(currentDebt)} overdue on this lease by the end of Week ${deadline} to stay in the apartment.</p>` : ''}
     ${move ? `<p>Move to ${escape(homeName(move.home))} scheduled for Week ${move.moveWeek}.</p>` : ''}`
@@ -112,22 +126,25 @@ export function rentalTerms(housing:Housing) {
     ${quote.blocked ? `<p>${escape(quote.blocked)}</p>` : ''}`
 }
 
-export function prepayOffer(housing:Housing, remote = false) {
+export function rentPaymentOffer(player:Player, remote = false) {
+  const {housing} = player
   const quote = remote ? housing.remotePrepay : housing.prepay
   if (!quote) return ''
-  return `${quote.blocked ? `<p>${escape(quote.blocked)}</p>` : ''}
-    ${action(remote ? 'remote-prepay-rent' : 'prepay-rent','Pay rent in advance',quote.blocked ? 'disabled' : '')}`
+  const blocked = rentBlock(player,quote)
+  const label = rentDueNow(player) ? 'Pay current rent' : 'Pay rent in advance'
+  return `${blocked ? `<p>${escape(blocked)}</p>` : ''}
+    ${action(remote ? 'remote-prepay-rent' : 'prepay-rent',label,blocked ? 'disabled' : '')}`
 }
 
 export function housingPhone(player:Player,payment:string,result:string) {
   const {housing,cash} = player
-  return `${housingStatus(housing)}
+  return `${housingStatus(player)}
     ${!housing.powered ? '<p>No power at West End Park.</p>' : ''}
     ${!housing.arrears ? '<p>No rent arrears.</p>'
       : `<label>Payment amount ($)<input type="text" inputmode="decimal" maxlength="18" autocomplete="off" name="arrears-amount"
            placeholder="Maximum" value="${escape(payment)}"></label><p>Leave blank to pay up to ${money(Math.min(cash,housing.arrears))}.</p>
          ${action('pay-arrears','Pay arrears',cash ? 'class="primary"' : 'disabled')}`}
-    ${prepayOffer(housing,true)}${receiptMarkup(result)}`
+    ${rentPaymentOffer(player,true)}${receiptMarkup(result)}`
 }
 
 export function receiptMarkup(result:string) {

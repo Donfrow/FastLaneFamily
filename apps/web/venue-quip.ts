@@ -14,6 +14,7 @@ function pick(lines:readonly string[]) {
 }
 
 export function venueEntryQuip(venue:string,fallback = '',casino?:{compUsed:boolean;buffetPaid?:boolean;buffet:{price:number}}) {
+  if (['slum','gated','west-park','river-park'].includes(venue)) return ''
   if (venue === 'casino' && !casino?.buffetPaid) {
     if (casino?.compUsed) return 'Your buffet comp ended when you left. The sliders remember you.'
     if (casino?.buffet.price === 0) return 'The house always wins, but today you do too. Enjoy a complimentary buffet, valued customer. And please, keep gambling.'

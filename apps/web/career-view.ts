@@ -309,6 +309,11 @@ function employment(player:Player,view:CareerDisplay):CareerSections {
     </nav>${education ? '' : `<label class="office-hints"><input type="checkbox" name="office-hints" aria-label="Show job hints"${hints ? ' checked' : ''}>
       <span class="office-control-full">Show job hints</span><span class="office-control-short" aria-hidden="true">Hints</span></label>
     <nav class="office-filters" aria-labelledby="office-business-label">
+      <div class="tv-office-selection">
+        <strong>${escape(businesses.find(location=>location.id === business)?.name ?? businesses[0].name)}</strong>
+        <span>Job level</span>
+        <strong>${escape(level.label)}</strong>
+      </div>
       <h3 id="office-business-label">Businesses</h3>
       <select class="office-level" aria-label="Job level" aria-controls="office-job-list" name="office-job-level">${officeLevels.map(choice=>
         `<option value="${choice.id}"${choice === level ? ' selected' : ''}>${choice.label}</option>`).join('')}</select>

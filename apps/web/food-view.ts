@@ -4,7 +4,7 @@ import {vitaminHealth} from '../../packages/game-core/retail.ts'
 import {parkHome,parkMugging} from '../../packages/game-core/housing.ts'
 import {asset,escape} from './ui-assets.ts'
 import {action,ambientVenueGreeting,close,heading,venueScenery} from './ui-controls.ts'
-import {housingNotices,housingPhone,housingStatus,prepayOffer,receiptMarkup,rentOffer,rentalTerms} from './housing-view.ts'
+import {housingNotices,housingPhone,housingStatus,nextRent,rentPaymentOffer,receiptMarkup,rentOffer,rentalTerms} from './housing-view.ts'
 import {bankNotices,bankSections,type BankDraft} from './bank-view.ts'
 import {pawnNotices} from './pawn-view.ts'
 import {deliveryNotices} from './delivery-view.ts'
@@ -292,20 +292,20 @@ export function apartmentView(player:Player, venue:string, name:string, purchase
   const actionResult = homeActionResult(result,resultArt,options,' apartment-result camp-result')
   const deskOpen = Boolean(computer && computerOpen && !rentOpen && !actionResult)
   const inspector = rentOpen
-    ? homeInspector('Pay Rent',housingStatus(housing)+prepayOffer(housing),'close-home-inspector','Close rent details')
+    ? homeInspector('Pay Rent',housingStatus(player)+rentPaymentOffer(player),'close-home-inspector','Close rent details')
     : termsOpen ? homeInspector('Rental terms',rentalTerms(housing),'close-home-inspector','Close rental terms')
       : actionResult || (deskOpen ? homeInspector('Home computer',computerPrograms(player),'close-computer','Close computer',
         ' home-computer-inspector',' data-home-computer-heading tabindex="-1"') : '')
   const commonActions = action('garbage','Eat From Garbage',player.minutes ? '' : 'disabled') + workActions(player,venue,showActionTimes)
   const home = `<div class="apartment-rent">
-    ${housing.dueWeek === null ? '' : `<p>Next rent: Week ${housing.dueWeek}</p>`}
+    ${nextRent(player)}
     ${action('show-rent-info','Pay Rent',`aria-controls="home-inspector" aria-expanded="${rentOpen}"`)}
-    ${housingStatus({...housing,rent:null,dueWeek:null})}
+    ${housingStatus(player,false)}
   </div>
     ${receiptMarkup(purchase)}
     <div class="apartment-actions">
       ${commonActions}
-      <div class="apartment-relax-row">${relaxActions(player,venue)}</div>
+      ${relaxActions(player,venue)}
       ${action('belongings','My Belongings','class="primary"')}
     </div>
     ${homeSupplies(player)}`
@@ -354,10 +354,10 @@ export function parkView(player:Player,venue:string,name:string,result:string,re
       ${venueScenery(roomImage(scene),description,'apartment-image',inspector ? 'Dismiss park result' : undefined)}</div>
       ${workerPortraitImage(player.workerPortrait)}
       <section class="park-controls" aria-label="Park activities"><p>${context}</p>
-        ${resident ? `<p>Your home</p><p>No power at West End Park.</p>${housingStatus(player.housing)}` : ''}
+        ${resident ? `<p>Your home</p><p>No power at West End Park.</p>${housingStatus(player)}` : ''}
         ${action('garbage','Eat From Garbage',player.minutes ? '' : 'disabled')}
         ${workActions(player,venue,showActionTimes)}
-        <div class="apartment-relax-row">${relaxActions(player,venue)}</div>
+        ${relaxActions(player,venue)}
         ${resident ? action('belongings','My Belongings','class="primary"')+homeSupplies(player,true) : ''}
       </section>
       ${inspector}

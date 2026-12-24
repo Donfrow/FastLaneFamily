@@ -202,7 +202,7 @@ export function venueView(player:Player, view: VenueState) {
     ${mobilePicker('Category',categoryTabs,categoryTabs.find(([,name])=>name === category)?.[0] ?? categoryTabs[0][0])}` : ''
   const actions = [
     hasGarbage(pane) ? action('garbage','Eat From Garbage',`${player.minutes <= 0 ? 'disabled' : ''}${garbageHint}`) : '',
-    hasWork ? workActions(player,pane,view.showActionTimes,warehouseClosed,retailSubview) : '',
+    hasWork ? workActions(player,pane,view.showActionTimes,warehouseClosed) : '',
     club?.controls ?? '',
   ].join('')
   const visiblePurchase = filmInspected && category === 'All' ? '' : purchase

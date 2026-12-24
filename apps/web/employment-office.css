@@ -62,7 +62,7 @@
   .office-filters { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 13px; }
   .office-filters :is(h3, h4) { margin: 0 0 2px 2px; color: #e7d3b4; font: 700 10px/1.2 "Courier New", monospace; letter-spacing: .1em; text-transform: uppercase; }
   .office-businesses { display: grid; align-content: start; gap: 4px; margin: 3px 0 0; padding: 0 2px; overflow: auto; list-style: none; }
-  .office-business-picker { display: none; }
+  .office-business-picker, .tv-office-selection { display: none; }
 
   :is(.office-tabs button, .office-level, .office-business, .office-business-picker select) {
     width: 100%;

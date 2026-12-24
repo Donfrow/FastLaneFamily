@@ -17,6 +17,17 @@ export function boardButton(target:Element) {
 
 export const action = (command:string, name:string, extra = '') =>
   `<button type="button" data-action="${command}" ${extra}>${name}</button>`
+
+const calendar = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+  <rect x="3" y="5" width="18" height="16" rx="2"/>
+  <path d="M7 2v6m10-6v6M3 10h18M6 14h2m3 0h2m3 0h2M6 18h2m3 0h2m3 0h2"/>
+</svg>`
+
+export function weeklyActions(single:string, command:string, label:string, extra:string, title = label) {
+  return `<div class="weekly-actions">${single}${action(command,calendar,
+    `aria-label="${escape(label)}" title="${escape(title)}" ${extra}`)}</div>`
+}
+
 export const close = (command:string, name:string) =>
   action(command,'×',`class="close" aria-label="${name}"`)
 export const heading = (title:string, command:string, label:string) =>

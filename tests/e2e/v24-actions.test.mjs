@@ -21,13 +21,20 @@ test('V2.4 weekly controls, office raises and blind applications across a handof
       const greeting = button(page,'Dismiss greeting');
       if (await greeting.isVisible()) await greeting.tap();
     };
-    for (const [where,action,label] of [['Go Home','relax-for-week','Relax for Week'],['Go to Work','work-for-week','Work for Week']]) {
+    for (const [where,action,label] of [['Go Home','relax-for-week','Relax for the rest of the week'],['Go to Work','work-for-week','Work for week']]) {
       await tap(where);
       const control = page.locator('[data-action="'+action+'"]');
       await control.waitFor();
-      await dismiss();
-      assert.equal(await control.innerText(),label);
-      assert(await control.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12));
+      if (where === 'Go Home') assert.equal(await page.locator('.venue .greeting').count(),0);
+      else await dismiss();
+      assert.equal(await control.getAttribute('aria-label'),label);
+      assert.equal(await control.innerText(),'');
+      assert(await control.locator('svg').isVisible());
+      assert(await control.evaluate(el=>{
+        const single = el.previousElementSibling.getBoundingClientRect();
+        const week = el.getBoundingClientRect();
+        return week.width >= 44 && week.height >= 44 && week.left > single.right && Math.abs(week.top-single.top)<1;
+      }));
       await control.tap({trial:true});
       await tap('Close venue');
     }

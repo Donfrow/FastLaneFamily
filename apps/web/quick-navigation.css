@@ -499,23 +499,3 @@ button.map-shortcut:is(:hover, [aria-pressed=true]):not(:disabled) { background:
     }
   }
 }
-html[data-release="2.4"] #board > .venue.apartment[data-venue] .apartment-relax-row {
-  grid-template-columns: minmax(0, 1fr);
-  button[data-action=relax-for-week] { display: block; font-size: inherit; }
-  button[data-action=relax-for-week]::before { content: none; }
-}
-html[data-release="2.4"] #board .venue button:is([data-action=work-for-week], [data-action=relax-for-week], [data-club-action=week]) {
-  white-space: normal;
-  &::after {
-    content: "";
-    display: inline-block;
-    width: 1em;
-    height: .95em;
-    vertical-align: -.08em;
-    margin-left: .35em;
-    box-sizing: border-box;
-    border: 1px solid;
-    border-top-width: .22em;
-    background: radial-gradient(circle, currentColor 32%, transparent 36%) 0 0 / calc(100% / 3) 50%;
-  }
-}
