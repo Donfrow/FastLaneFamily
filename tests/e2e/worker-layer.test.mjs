@@ -13,6 +13,8 @@ const illustratedWorkers = [
   ['Lei', 'lei'],
   ['Grandma', 'grandma'],
   ['Mason', 'mason', 'mason'],
+  ['Yullia', 'yullia', 'yullia'],
+  ['Konstantine', 'konstantine', 'konstantine'],
   ['White Guy', 'beanie', 'white-guy'],
   ['Black Guy', 'cap', 'black-guy'],
   ['White Lady', 'curls', 'white-lady'],

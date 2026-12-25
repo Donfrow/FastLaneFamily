@@ -15,6 +15,27 @@
   background: var(--vga-ink);
 }
 [data-tv-projection] { transform-origin: top left; }
+#board .travel-strip[data-docked] {
+  inset: var(--dock-y) auto auto var(--dock-x);
+  width: var(--dock-size);
+  height: var(--dock-size);
+}
+.travel-strip[data-docked] .cam-card {
+  width: 100%;
+  height: 100%;
+  border-width: 3px;
+  box-shadow: none;
+}
+.travel-strip[data-docked] .cam-caption {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: #171629ed;
+  padding: 3px 6px;
+  font: 700 clamp(13px, 1.05vw, 20px)/1.2 system-ui, sans-serif;
+}
+.travel-strip[data-docked] .cam-caption :is(b,strong) { display: none; }
+.travel-strip[data-docked] .cam-caption span { display: block; color: #fff4d4; font-size: inherit; }
 #board:has(> .host-info) > [data-turn-cast],
 #board:has(.host-overlays > .host-info) > [data-turn-cast] { grid-area: 1 / 1; }
 .cast-watching > [data-turn-cast] { height: calc(100% - 50px); }

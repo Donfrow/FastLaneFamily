@@ -93,6 +93,8 @@ export const portraits: readonly {id:string; name:string; sprite:string}[] = [
   {id:'braids', name:'Black Lady', sprite:'black-lady-illustrated.png'},
   {id:'crop', name:'Asian Guy', sprite:'asian-guy-illustrated.png'},
   {id:'bob', name:'Asian Lady', sprite:'asian-lady-illustrated.png'},
+  {id:'yullia', name:'Yullia', sprite:'yullia-illustrated.png'},
+  {id:'konstantine', name:'Konstantine', sprite:'konstantine-illustrated.png'},
 ]
 const portraitIds = new Set(portraits.map(({id}) => id))
 export const isPortrait = (id: unknown): id is string => typeof id === 'string' && portraitIds.has(id)

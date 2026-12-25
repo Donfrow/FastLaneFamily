@@ -456,6 +456,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 board.dataset.mode = 'network'
 board.dataset.tvDisplay = ''
-board.textContent = 'Loading room...'
+// render() replaces element children while preserving the live turn iframe.
+board.innerHTML = '<span role="status">Loading room...</span>'
 void sync()
 move()

@@ -19,6 +19,8 @@ const fittings:Record<string,Fit> = {
   braids:['denim',3,31,.92,'#955439'], cap:['denim',0,30,1,'#844527'],
   crop:['classic',3,30,.96,'#b77652'], bob:['blouses',3,31,.94,'#d79b76'],
   curls:['blouses',0,31,.95,'#e3ad80'],
+  yullia:['blouses',0,31,.96,'#e0a080'],
+  konstantine:['classic',0,32,1,'#df9e77'],
 }
 
 const sheetUrl = (name:string)=>asset('graphics/travel/'+name+'.png')
@@ -93,12 +95,12 @@ function camera(id:string,look:TravelLook,still:boolean,duration:number) {
 }
 export function playerTravelCam(player:Player,reduced:boolean) {
   const trip = player.trip
-  if (!trip || trip.hold) return ''
+  if (!trip) return ''
   const clothes = player.retail?.clothes
   const active = clothes?.find(item=>item.active)?.id
   const outfit = active === 'threads-business' || active === 'threads-dress' || active === 'threads-casual'
     ? active : clothes?.length && !active ? 'empty' : 'unknown'
-  return camera(player.portrait,{mode:trip.mode,outfit},reduced,trip.endsAt-trip.startedAt)
+  return camera(player.portrait,{mode:trip.mode,outfit},reduced || Boolean(trip.hold),trip.endsAt-trip.startedAt)
 }
 
 export function tvTravelCams(game:BoardView|null|undefined,looks:Record<number,TravelLook>|undefined,reduced:boolean) {
@@ -107,7 +109,7 @@ export function tvTravelCams(game:BoardView|null|undefined,looks:Record<number,T
     const look = looks[id]
     if (!trip || !look || !Object.hasOwn(travelModes,look.mode)) return []
     const label = trip.hold ? 'Paused' : travelModes[look.mode].label
-    return [`<div class="cam-card" style="--seat:${seatColor(id)}">
+    return [`<div class="cam-card" data-seat="${id}" style="--seat:${seatColor(id)}">
       ${camera(portrait,look,reduced || Boolean(trip.hold),trip.endsAt-trip.startedAt)}
       <div class="cam-caption"><b>${id}</b><strong>${escape(name)}</strong><span>${label}</span></div></div>`]
   })

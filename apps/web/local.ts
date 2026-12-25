@@ -7,7 +7,7 @@ import {
 import {defaultOpening,readStartingRules,readTargets,startingRules,targetControls,versionPicker} from './setup-view.ts'
 import {defaultRelease,isV21,setRelease} from './release.ts'
 import {clearPortraitPreferences,mountPortrait,resetPortrait} from './portrait-map.ts'
-import {escape, mapMarkup, previewPortraitRoute,needsCityRoute, placePawns} from './map-view.ts'
+import {escape, mapMarkup, previewPortraitRoute,needsCityRoute, placePawns,seatColor} from './map-view.ts'
 import {action,availableHomeSite,close,heading,faces,homeActionResult,isRetailSubview,purchaseQuip,renderPlayerMarkup,venueCatalogRow,venueCategories,venueView,type Player} from './venue-view.ts'
 import {portraitImage,portraitName,portraitOptions} from './portrait-view.ts'
 import {gameAudio,playLocationMusic,travelMusic,venueMusic} from './game-audio.ts'
@@ -32,7 +32,7 @@ import {redirectCommand,redirectReview} from './trip-view.ts'
 import {playerTravelCam,preloadTravelHeads} from './travel-cam.ts'
 import {weeklyTime} from './week-time.ts'
 import {missedRideshare,preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,rideshareTipOptions,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview,type TravelPrompt} from './transport-view.ts'
-import {isTravelMode,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
+import {isTravelMode,travelModes,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
 import {hiringConfirmation,hiringLink,hiringPanel,newHiringDraft,reviewOnlineHiring,type HiringReview,type OnlineChannel} from './hiring-view.ts'
 import {clubCommand,isClubRequest} from './club-view.ts'
 import {focusNewsAction,newsResult,newsRivalResponse,newsSubmission,type NewsResult} from './news-view.ts'
@@ -57,6 +57,7 @@ const audio = gameAudio(board)
 const weekendMusic = weekendPlayback()
 const presentation = devicePresentation()
 const narrow = matchMedia(compactControllerQuery)
+const desktopPanel = matchMedia('(min-width: 1200px) and (min-height: 640px) and (orientation: landscape) and (pointer: fine)')
 type Pending = TravelPrompt |
   PurchaseReview |
   {kind:'housing'; review:Exclude<HousingReview,{type:'scheduleLease'}>} |
@@ -412,11 +413,20 @@ function playerMapControls(player:Player) {
     endDisabled:Boolean(busy || hiringChannel)})
 }
 
-function hud(player: Player,compactPhone?:string) {
+function playerFrame(player:Player,cam:string) {
+  const trip = player.trip
+  const label = trip ? (trip.hold ? 'Paused' : travelModes[trip.mode].label) : ''
+  return `<div class="player-frame" style="--seat:${seatColor(player.id)}">
+    ${cam || portraitImage(player.portrait,'hud')}${label ? `<span class="player-mode">${label}</span>` : ''}
+  </div>`
+}
+
+function hud(player: Player,side:boolean,cam:string,compactPhone?:string) {
   const recenter = locationById.get(player.location)?.district
   const cash = displayedCash(player)
-  return `<header class="hud private" aria-label="Player controls">
-    <div class="who">${portraitImage(player.portrait,'hud','',player.trip ? undefined : player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
+  const portrait = side ? playerFrame(player,cam) : portraitImage(player.portrait,'hud','',player.trip ? undefined : player.clubOutfit)
+  return `<header class="hud private${side ? ' player-panel' : ''}" aria-label="Player controls">
+    <div class="who">${portrait}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
     <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>${isV21() ? 'Time left' : 'Hours'} <strong data-hud-time>${escape(hudDuration(player.minutes))}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${action('recenter','Recenter',recenter ? '' : 'disabled')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}</div>
   </header>`
@@ -441,7 +451,7 @@ function phoneView(player: Player) {
   return `<section class="overlay phone private${phone === 'recap' ? ' weekly-recap' : phone === 'stats' ? ' current-stats' : ''}" role="dialog" aria-label="${title}">${heading(title,phone === 'menu' ? 'close-phone' : 'back-phone','Close '+title)}<div class="phone-content">${content}</div></section>`
 }
 
-function reviewView(player:Player) {
+function reviewView(player:Player,cam:string) {
   if (player.trip?.hold) return redirectReview(player.trip)
   if (pending?.kind === 'rideshare-missed') return missedRideshare(pending.message,'cancel-review',Boolean(player.minutes))
   if (pending?.kind === 'delivery') return deliveryConfirmation(pending.review,'cancel-review')
@@ -463,7 +473,7 @@ function reviewView(player:Player) {
       <footer>${action('cancel-review','Cancel')}${action('confirm-travel','Confirm trip',quote?.affordable ? 'class="primary"' : 'disabled')}</footer></div>
     </section>`
   }
-  if (player.trip) return `<aside class="overlay transit private" role="status">${playerTravelCam(player,presentation.reducedMotion)}<div>Traveling to ${escape(locationById.get(player.trip.destination)!.name)}
+  if (player.trip) return `<aside class="overlay transit private" role="status">${cam}<div>Traveling to ${escape(locationById.get(player.trip.destination)!.name)}
     ${travelNotice ? `<p>${escape(travelNotice)}</p>` : ''}</div>${action('interrupt','Interrupt trip')}</aside>`
   return travelNotice ? `<aside class="overlay transit private" role="status">${escape(travelNotice)}</aside>` : ''
 }
@@ -514,6 +524,8 @@ function render() {
   const travelModeFocused = current?.name === 'travel-mode' ? current.value : ''
   const controls = player && state?.phase === 'active' && !updates && !bulletin && !setup ? playerMapControls(player) : undefined
   const clocks = dockMapClocks(controls,narrow.matches)
+  const side = Boolean(controls && desktopPanel.matches)
+  const cam = player && controls ? playerTravelCam(player,presentation.reducedMotion) : ''
   const privatePawn = controls && player ? {home:player.home,seatId:player.id,clubOutfit:player.trip ? undefined : player.clubOutfit} : undefined
   renderPlayerMarkup(board,mapMarkup(pan,view,Boolean(controls && !newspaper),workplace(player),false,controls,privatePawn) + (
     !state ? setupView() : state.phase === 'handoff' ? turnNoticeView(state) : state.phase === 'continuation'
@@ -521,7 +533,7 @@ function render() {
       ? matchResultView(state)+(player ? phoneView(player) : '')
       : player && updates ? weekStartView(state.week,updates,player.name)
       : bulletin ? newspaperView(bulletin,'player')
-      : player ? hud(player,controls?.phone)+clocks+venueView(player,{pane,category,selection,preview,greeting,speaking,result,
+      : player ? hud(player,side,cam,controls?.phone)+clocks+venueView(player,{pane,category,selection,preview,greeting,speaking,result,
           purchase:pane && isRetailSubview(pane,category,bankOpen) ? retailVisit.receipt : purchase,resultArt,
           purchasedPreview:retailVisit.purchasedPreview,retailResult:retailVisit.outcome,retailError:retailVisit.error,
           belongings,showEducationTree:universityView.read(String(player.id)).showTree,officeLevel,officeBusiness,officeEmployer,officeHints,showActionTimes:presentation.preferences.showActionTimes,showStatInfo:presentation.preferences.showStatInfo,
@@ -531,7 +543,7 @@ function render() {
           serviceStake,feedback:venueFeedback,casinoResult,buffetReport:lastBuffet,newsTarget,newsResult:newsOutcome,
           stageCostume,stageFlourishedAt,stageReducedMotion:presentation.reducedMotion})
         +(hiringChannel ? hiringPanel(player,hiringChannel,hiringDraft,hiringResult,presentation.preferences,
-          hiringChannel === 'computer' && homeComputerOpen ? homeComputerNavigation('online',player) : '') : phoneView(player))+reviewView(player)+newspaperView(newspaper)
+          hiringChannel === 'computer' && homeComputerOpen ? homeComputerNavigation('online',player) : '') : phoneView(player))+reviewView(player,side ? '' : cam)+newspaperView(newspaper)
       : ''
   ) + (state && setup ? setupView() : ''))
   if (state && setup) {
@@ -1743,6 +1755,7 @@ window.setInterval(() => {
 
 presentation.watch(refreshPresentation)
 narrow.addEventListener('change',render)
+desktopPanel.addEventListener('change',render)
 mapShortcutPlacement.addEventListener('change',render)
 render()
 

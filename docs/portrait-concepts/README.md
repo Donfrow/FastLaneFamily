@@ -9,6 +9,29 @@ Brent’s concept uses the supplied photo. Cali, Colton and Mason use their exis
 | Colton | ![Previous Colton](../../reference/v1/location-art/player-portraits/blue-hoodie-illustrated.png) | [![New Colton](colton.png)](colton.png) |
 | Mason | ![Previous Mason](mason-original.png) | [![New Mason](mason.png)](mason.png) |
 
+## Yullia and Konstantine
+
+[See Yullia](../../assets/graphics/portraits/yullia-illustrated.png) and [Konstantine](../../assets/graphics/portraits/konstantine-illustrated.png) at full size, [watch their walk cycle](yullia-konstantine-walk.png), or [compare the travel outfits and vehicles](yullia-konstantine-travel.png). Both previews use the browser's Travel Cam renderer.
+
+The built-in image generator used the supplied photos for likeness and [Brad](../../assets/graphics/portraits/brad-illustrated.png) for the illustration style. Both calls used the individual request below followed by the shared instructions.
+
+<details>
+<summary>Portrait prompts</summary>
+
+### Yullia
+
+Illustrate Yullia for FastLaneFamily. Use ONLY the first supplied photo, the woman in front of the Christmas tree, for identity. Preserve the specific middle-aged Russian woman's likeness and age, light skin, wide-set gray-blue eyes with fine dark winged eyeliner, arched brown brows, softly full cheeks with smile dimples, the shape of her nose, her tapered rounded chin, gentle closed smile with muted rose lips. Keep her long light brown hair, a near-center part, warm caramel highlights and loose curls falling over both shoulders, and her dark cocoa brown ribbed turtleneck. Remove the tree and room. Ignore the second person's photograph.
+
+### Konstantine
+
+Illustrate Konstantine for FastLaneFamily. Use ONLY the supplied photo of the man in the plain brown crew neck sweater indoors as identity. Faithfully re-create his distinctive face and expression, facing directly forward instead of the slight angle in the photo. Keep the middle-aged Russian man's likeness and age, fair complexion, blue eyes, light straight brow shape, a high forehead, short dark blond/light brown hair with close tapered sides swept up and across to the viewer's left, slightly pronounced ears, broad soft jaw, substantial rounded chin, characteristic nose, and subtle friendly asymmetric closed-mouth smile. Clean-shaven with a very light natural shadow on the jaw. Keep his chocolate brown crew neck sweatshirt with a ribbed collar. Remove the room.
+
+### Shared instructions
+
+Produce one full-bleed LANDSCAPE 3:2 game portrait at 1536x1024. Use the existing illustrated man in glasses and a navy hoodie (Brad) solely for visual style, lighting, head scale, composition and backdrop. Match his deluxe 1990s VGA adventure-game portrait technique: realistic anatomy, sculpted planes of color, distinct medium-fine pixel clusters, delicate checker dithering at transitions across the cheeks, forehead, hair and clothes, crisp stepped edges. Make it look hand-illustrated even at thumbnail size. Warm natural highlights from above, cool fill, balanced skin tones. Match the same dark charcoal to midnight navy blue subtle halftone vignette behind him. One figure centered exactly at x=50%, eye level, straight-on and looking into camera, head upright, squared shoulders. Top of hair 3% below top edge, eyes at 35% of height, chin near 68%, shoulders and upper chest reaching lower edge, ample backdrop on both sides. No other people, objects, writing, frames, glasses, facial hair, cartoon outlines, airbrushed or photographic finish. Keep the distinct identity of the requested person, never borrow facial features from the style reference.
+
+</details>
+
 ## Brent variations
 
 [Revised fine pixel portrait](brent-fine-revised.png) with a smoother collar on the viewer’s left.

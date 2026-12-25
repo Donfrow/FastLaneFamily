@@ -1,4 +1,5 @@
-import {placePawns,type BoardView} from './map-view.ts'
+import {placePawns,seatColor,type BoardView} from './map-view.ts'
+import {portraitImage} from './portrait-view.ts'
 import {isV21,isV22,isV23,isV24} from './release.ts'
 import {drawCourseLinks} from './career-view.ts'
 import {compactControllerQuery} from './quick-navigation.ts'
@@ -233,15 +234,45 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     resize.observe(stage)
   }
 
+  // The active player is mirrored inside a scaled iframe. Keep the actual travel
+  // animation in the unscaled parent and line it up with the same portrait box.
+  function placeTvPortrait(mirror:HTMLElement,scale:number) {
+    const strip = board.querySelector<HTMLElement>('.travel-strip')
+    strip?.removeAttribute('data-docked')
+    const seat = game?.seats.find(s=>s.id === frame?.seat && s.phase === 'playing')
+    const hud = mirror.querySelector<HTMLElement>(':scope > .hud')
+    const portrait = hud?.querySelector<HTMLElement>('.who .portrait-hud')
+    if (!seat || !hud || !portrait || portrait.dataset.portraitId !== seat.portrait ||
+        !mirror.hasAttribute('data-tv-side-hud') || screen?.style.visibility === 'hidden') {
+      mirror.removeAttribute('data-tv-portrait')
+      return
+    }
+    mirror.setAttribute('data-tv-portrait','')
+    mirror.style.setProperty('--tv-portrait-seat',seatColor(seat.id))
+    const box = portrait.getBoundingClientRect()
+    const side = Math.round(box.width*scale)
+    if (side < 112 || hud.scrollHeight > hud.clientHeight || hud.scrollWidth > hud.clientWidth) {
+      mirror.removeAttribute('data-tv-portrait')
+      return
+    }
+    if (!strip || !seat.trip || strip.querySelector('.cam-card:only-child')?.getAttribute('data-seat') !== String(seat.id)) return
+    strip.style.setProperty('--dock-x',Math.round(box.left*scale)+'px')
+    strip.style.setProperty('--dock-y',Math.round(box.top*scale)+'px')
+    strip.style.setProperty('--dock-size',side+'px')
+    strip.setAttribute('data-docked','')
+  }
+
   function draw() {
     if (!screen || !frame) return
-    if (screen.hasAttribute('data-tv-projection')) {
+    const project = screen.hasAttribute('data-tv-projection')
+    let scale = 1
+    if (project) {
       observeStage()
       const width = observedStage?.clientWidth ?? board.clientWidth
       const height = observedStage?.clientHeight ?? board.clientHeight
       if (width > 0 && height > 0) {
         // Exceed the compact touch breakpoints, then fit the entire desktop view.
-        const scale = Math.min(1,width/1440,height/850)
+        scale = Math.min(1,width/1440,height/850)
         screen.style.width = Math.ceil(width/scale)+'px'
         screen.style.height = Math.ceil(height/scale)+'px'
         screen.style.transform = `scale(${scale})`
@@ -254,6 +285,10 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     if (!mirror) return
     if (rendered !== frame.html) {
       const content = readOnlyMarkup(mirror.ownerDocument,frame.html)
+      // A costume in the controller HUD must not replace the public portrait.
+      const outfit = project && content.querySelector('.hud .who .portrait-outfit')
+      const active = outfit && game?.seats.find(s=>s.id === frame?.seat)
+      if (outfit && active) outfit.outerHTML = portraitImage(active.portrait,'hud')
       // TV viewers cannot dismiss casino chatter. Keep the game and payouts visible.
       if (isV24() && screen.hasAttribute('data-tv-projection')) {
         const casino = content.querySelector('.venue[data-venue=casino]')
@@ -300,8 +335,13 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
       const [mapWidth,mapHeight] = (shell?.style.getPropertyValue('--map-ratio') ?? '').split('/').map(Number)
       const gutter = mapWidth > 0 && mapHeight > 0
         ? mirror.clientWidth - (mirror.clientHeight - 50) * mapWidth / mapHeight - 12 : 0
-      mirror.toggleAttribute('data-tv-side-hud',gutter >= 160)
-      mirror.style.setProperty('--tv-side-width',gutter >= 160 ? Math.min(235,Math.floor(gutter))+'px' : '0px')
+      // On a wide TV, keep the portrait in place when a route switches
+      // between a square district and the wider city overview.
+      const wideStage = mirror.clientWidth * scale >= 980 && mirror.clientHeight * scale >= 600 &&
+        mirror.clientWidth >= 1.4 * mirror.clientHeight
+      const rail = wideStage && mapWidth && mapHeight ? 235 : gutter >= 160 ? Math.min(235,Math.floor(gutter)) : 0
+      mirror.toggleAttribute('data-tv-side-hud',rail > 0)
+      mirror.style.setProperty('--tv-side-width',rail+'px')
       const map = shell?.querySelector('.map-frame')?.getBoundingClientRect()
       if (map?.width && map.height) {
         const bounds = mirror.getBoundingClientRect()
@@ -351,10 +391,12 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     const mapOnly = isV21() && board.hasAttribute('data-tv-follow') &&
       mirror.querySelector('.map-frame') && !mirror.querySelector('.venue,.phone,.overlay,[role="dialog"],.newspaper-reader,.private-notices:not(:empty)')
     screen.style.visibility = mapOnly ? 'hidden' : ''
+    if (project) placeTvPortrait(mirror,scale)
     drawCourseLinks(mirror,false)
   }
 
   function clear() {
+    board.querySelector('.travel-strip[data-docked]')?.removeAttribute('data-docked')
     stopPaging()
     stopAnimation()
     resize.disconnect()
@@ -375,7 +417,10 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         if (project && screen?.parentNode === board && view && view.phase !== 'over') {
           // Keep the styled iframe ready while the public map shows between turns.
           screen.style.visibility = 'hidden'
-          screen.contentDocument?.querySelector('#board')?.replaceChildren()
+          const mirror = screen.contentDocument?.querySelector('#board')
+          mirror?.removeAttribute('data-tv-portrait')
+          mirror?.replaceChildren()
+          board.querySelector('.travel-strip[data-docked]')?.removeAttribute('data-docked')
           stopAnimation()
           frame = null
           rendered = undefined
@@ -459,6 +504,39 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
         }
         #board[data-tv-side-hud] > .hud :is(.who, .stats) { display: grid; gap: 8px; }
         #board[data-tv-side-hud] > .hud .who strong { min-width: 0; }
+        #board[data-tv-portrait] > .hud :is(.who,.stats) {
+          width: 100%;
+          min-width: 0;
+          grid-template-columns: minmax(0,1fr);
+          gap: 6px;
+        }
+        #board[data-tv-portrait] > .hud .who .portrait-hud {
+          order: -2;
+          width: 100%;
+          height: auto;
+          aspect-ratio: 1;
+          object-fit: cover;
+          border: 3px solid var(--tv-portrait-seat);
+          margin: 6px 0 4px;
+        }
+        #board[data-tv-portrait] > .hud .who strong { order: -1; font-size: 30px; }
+        #board[data-tv-portrait] > .hud .who > span { font-size: 20px; color: #f2d8b0; margin-bottom: 4px; }
+        #board[data-tv-portrait] > .hud .stats {
+          padding-top: 12px;
+          border-top: 1px solid #78738e;
+          gap: 14px;
+        }
+        #board[data-tv-portrait] > .hud .stats span { white-space: normal; }
+        #board[data-tv-portrait] > .transit {
+          grid-area: 1 / 1 / 2 / 2;
+          inset: auto 10px 80px 16px;
+          width: auto;
+          transform: none;
+          flex-direction: column;
+          align-items: stretch;
+          overflow-wrap: anywhere;
+          font: 600 18px/1.25 system-ui,sans-serif;
+        }
         #board[data-tv-side-hud] .map-action-panel {
           grid-area: 1 / 1;
           place-self: end stretch;

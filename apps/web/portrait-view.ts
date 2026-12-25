@@ -17,6 +17,8 @@ const figureDesigns:Record<string,Figure> = {
   lei:{skin:'#d6a07e', shade:'#995f4b', hair:'#2d2420', style:'bob', shirt:'#76736c'},
   grandma:{skin:'#edbaa0', shade:'#ac776e', hair:'#bec4cc', style:'bob', shirt:'#4b596b'},
   mason:{skin:'#e7a47b', shade:'#a86850', hair:'#271a21', hairHighlight:'#654036', style:'crop', shirt:'#76462e'},
+  yullia:{skin:'#efba94', shade:'#b97361', hair:'#734632', hairHighlight:'#c58b53', style:'waves', shirt:'#503631'},
+  konstantine:{skin:'#edba95', shade:'#b67860', hair:'#80644b', hairHighlight:'#d4b181', style:'swept', shirt:'#844d37'},
 }
 
 type Costume = [shirt:string, accent:string, accessory?:'tie'|'plaid'|'hat'|'helmet'|'shine'|'crown'|'cape']
@@ -94,6 +96,23 @@ function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Figure, [shirt,ac
     rect(x+7,y+2,4,1,person.hairHighlight??gold)
   }
   if (style==='crop') rect(x+5,y+3,6,1,person.hairHighlight??'#e6d6cf')
+  if (style==='waves') {
+    const glint = person.hairHighlight??gold
+    rect(x+2,y+5,5,10,hair)
+    rect(x+1,y+12,4,5,hair)
+    rect(x+2,y+17,3,2,hair)
+    rect(x+5,y+3,5,1,glint)
+    rect(x+4,y+6,1,5,glint)
+    rect(x+3,y+11,1,3,glint)
+    rect(x+2,y+14,1,2,glint)
+  }
+  if (style==='swept') {
+    rect(x+7,y+1,8,2,hair)
+    rect(x+12,y,3,1,hair)
+    rect(x+7,y+3,4,1,person.hairHighlight??gold)
+    rect(x+11,y+2,4,1,person.hairHighlight??gold)
+    rect(x+11,y+5,3,1,skin)
+  }
   if (style==='cap' || style==='visor') {
     rect(x+4,y,11,5,ink)
     rect(x+5,y+1,9,3,shirt)
@@ -125,6 +144,10 @@ function paintVgaPlayerFigure(canvas:HTMLCanvasElement, person:Figure, [shirt,ac
   rect(x+4,y+14,13,12,ink)
   rect(x+6,y+15,10,9,shirt)
   rect(x+7,y+15,6,1,accent)
+  if (style==='waves' && !accessory) {
+    rect(x+7,y+13,7,3,shirt)
+    for (const rib of [8,10,12]) rect(x+rib,y+13,1,2,'#ad7b59')
+  }
   rect(x+7,y+21,7,1,'#30202b55')
   rect(x+7,y+24,9,1,'#30202b99')
   if (accessory==='tie') rect(x+11,y+16,2,6,accent)

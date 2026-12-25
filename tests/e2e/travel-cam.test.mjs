@@ -3,13 +3,30 @@ import test from 'node:test'
 import {broadcastSnapshots,snapshot} from '../../apps/server/rooms.mjs'
 import {apply,beginWeek,createMatch,quoteTravel} from '../../packages/game-core/index.ts'
 import {releases} from '../../packages/game-core/releases.ts'
-import {openBrowser} from './browser.mjs'
+import {closeWeeklyUpdates,openBrowser} from './browser.mjs'
+import {holdLegacyRedirect} from './legacy-redirect.mjs'
 
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/'
 const button = (scope,name)=>scope.getByRole('button',{name,exact:true})
 const desktop = {width:1366,height:768}
 const mobile = {width:390,height:844}
 const start = 10_000
+
+async function leftSquare(locator) {
+  await locator.waitFor()
+  const box = await locator.boundingBox()
+  assert(box && box.x>=0 && box.x+box.width<desktop.width/3 && box.y>=0 && box.y+box.height<=desktop.height,
+    'The portrait is visible on the left')
+  assert(box.width>=112 && Math.abs(box.width-box.height)<=1,'The portrait uses a large square')
+  return box
+}
+
+async function tripControlsClearOfMap(scope) {
+  const [controls, map] = await Promise.all([scope.locator('.transit'),scope.locator('.map-shell')]
+    .map(node=>node.boundingBox()))
+  assert(controls && map && (controls.x + controls.width <= map.x || controls.x >= map.x + map.width),
+    'The trip controls leave the whole map and clock visible')
+}
 
 function travelRoom() {
   const mode = 'simultaneous'
@@ -74,6 +91,7 @@ test('host and TV render concurrent travelers and clear them on arrival',async()
       await strip.locator('[data-travel-cameo][data-mode="walk"][data-outfit="threads-casual"]').waitFor()
       await strip.locator('[data-travel-cameo][data-mode="rideshare"][data-outfit="empty"]').waitFor()
       assert.equal(await strip.locator('[data-travel-cameo]').count(),2)
+      assert.equal(await strip.getAttribute('data-docked'),null)
       assert.equal(await strip.locator('.travel-moving').count(),page === tv ? 0 : 2)
       assert.equal(await strip.locator('[data-mode="walk"] .cam-outfit').evaluate(el=>el.getAnimations().length),page === tv ? 0 : 1)
       assert.equal(await strip.locator('[data-mode="walk"] .cam-person').evaluate(el=>el.getAnimations().length),page === tv ? 0 : 1)
@@ -113,19 +131,44 @@ for (const version of releases) test('V'+version+' local player can interrupt tr
     await page.locator('#setup select[name="gameVersion"]').selectOption(version)
     await page.locator('#setup select[name="count"]').selectOption('2')
     await page.getByLabel('Player 2',{exact:true}).fill('Maple')
+    await page.getByLabel('Player 1 portrait',{exact:true}).selectOption('yullia')
+    await page.getByLabel('Player 2 portrait',{exact:true}).selectOption('konstantine')
     await button(page,'Start game').click()
-    for (const viewport of [desktop,mobile]) {
+    const frame = page.locator('.hud.player-panel .player-frame')
+    for (const [viewport,portrait,sheet] of [[desktop,'yullia','blouses'],[mobile,'konstantine','classic']]) {
       await page.setViewportSize(viewport)
       await button(page,'Ready').click()
+      const idle = frame.locator(`.portrait-hud[data-portrait-id="${portrait}"]`)
+      if (viewport===desktop) await leftSquare(idle)
+      else assert.equal(await frame.count(),0)
       // Exercise a full-length walk on desktop and a short hop on mobile.
       await button(page,viewport===desktop ? 'Wallymart' : 'Dollarish').click()
       const review = page.getByRole('dialog',{name:'Travel review'})
       await review.getByRole('radio',{name:'Walk',exact:true}).check()
       await button(review,'Confirm trip').click()
-      await page.locator('.transit [data-travel-cameo][data-mode="walk"][data-outfit="threads-casual"] .travel-moving').waitFor()
+      const walk = `[data-travel-cameo][data-mode="walk"][data-outfit="threads-casual"] .travel-moving [data-sheet="${sheet}"] img[data-portrait-id="${portrait}"]`
+      const transit = page.locator('.transit')
+      await (viewport===desktop ? frame : transit).locator(walk).waitFor()
+      assert.equal(await page.locator('[data-travel-cameo]').count(),1)
+      if (viewport===desktop) {
+        await leftSquare(frame)
+        assert.equal(await frame.locator('.portrait-hud').count(),0)
+        await frame.getByText('Walk',{exact:true}).waitFor()
+        await tripControlsClearOfMap(page)
+        if (version===releases[0]) {
+          await page.setViewportSize(mobile)
+          await transit.locator(walk).waitFor()
+          assert.equal(await page.locator('[data-travel-cameo]').count(),1)
+          assert.equal(await frame.count(),0)
+          await page.setViewportSize(desktop)
+          await frame.locator(walk).waitFor()
+          assert.equal(await page.locator('[data-travel-cameo]').count(),1)
+        }
+      }
       await button(page,'Interrupt trip').click()
       await page.locator('[data-travel-cameo]').waitFor({state:'detached'})
       if (viewport === desktop) {
+        await leftSquare(idle)
         await button(page,'End Week').click()
         await button(page,'Ready').waitFor()
         assert.equal(await page.locator('.private,[data-travel-cameo]').count(),0)
@@ -187,7 +230,7 @@ test('six TV seats fit beside the roster, including a paused trip and the shorte
     const tv = await browser.newPage({viewport:desktop})
     const room = travelRoom()
     const view = snapshot(room,{role:'display'},start)
-    const ids = ['blue-hoodie','lei','mason','brent','grandma','cali']
+    const ids = ['blue-hoodie','lei','mason','konstantine','yullia','cali']
     const modes = ['bike','scooter','walk','chauffeur','rideshare','walk']
     view.capacity = 6
     view.game.seats = ids.map((portrait,index)=>{
@@ -205,6 +248,12 @@ test('six TV seats fit beside the roster, including a paused trip and the shorte
     const cameras = tv.locator('.cam-card')
     await cameras.nth(5).waitFor({timeout:5000})
     assert.equal(await cameras.locator('.cam-window').count(),2)
+    const carWindow = mode=>cameras.locator(`[data-mode="${mode}"] .cam-window`).evaluate(el=>getComputedStyle(el).backgroundPositionY)
+    assert.notEqual(await carWindow('rideshare'),await carWindow('chauffeur'),'Each car uses its own window artwork')
+    await cameras.nth(4).getByText('Rideshare',{exact:true}).waitFor()
+    assert.deepEqual(await cameras.locator('.cam-person').evaluateAll(people=>people.map(person=>[
+      person.querySelector('img').dataset.portraitId,person.dataset.sheet,
+    ])),ids.map((id,i)=>[id,['classic','blouses','casual','classic','blouses','barrel'][i]]))
     assert.equal(await cameras.nth(5).locator('[data-sheet="barrel"]').count(),1)
     assert.equal(await cameras.nth(5).locator('.cam-outfit').count(),1)
     const sheets = await cameras.locator('.cam-outfit,.cam-window').evaluateAll(async sprites=>{
@@ -241,7 +290,7 @@ test('six TV seats fit beside the roster, including a paused trip and the shorte
 
 
 const lan = process.env.FASTLANE_LAN_URL
-test('live turn TV shows one camera when a phone starts a trip', {skip:!lan,timeout:35000},async()=>{
+test('live turn TV swaps the active portrait for one camera and clears it before handoff', {skip:!lan,timeout:35000},async()=>{
   const browser = await openBrowser()
   try {
     const baseURL = new URL(lan).origin
@@ -249,28 +298,63 @@ test('live turn TV shows one camera when a phone starts a trip', {skip:!lan,time
     const tv = await browser.newPage({...options,viewport:desktop})
     const phone = await browser.newPage({...options,viewport:mobile,hasTouch:true,isMobile:true})
     const guest = await browser.newPage(options)
+    for (const page of [tv,phone,guest]) page.setDefaultTimeout(7000)
     async function post(page,path,data) {
       const res = await page.request.post('/api/'+path,{headers:{Origin:baseURL},data})
       assert(res.ok(),path)
       return res.json()
     }
-    const {snapshot:{code}} = await post(tv,'rooms',{mode:'turn-cast',capacity:2,gameVersion:'2.4'})
-    for (const [page,name] of [[phone,'Cedar'],[guest,'Maple']]) {
-      await post(page,'join',{name,code})
+    const {snapshot:{code}} = await post(tv,'rooms',{mode:'turn-cast',capacity:2,gameVersion:'2.4',seed:42})
+    for (const [page,name,portrait] of [[phone,'Cedar','yullia'],[guest,'Maple','konstantine']]) {
+      if (page===guest) {
+        const duplicate = await guest.request.post('/api/join',{headers:{Origin:baseURL},data:{name,code,portrait:'yullia'}})
+        assert.equal(duplicate.status(),409)
+        assert.match(await duplicate.text(),/portrait has become unavailable/)
+      }
+      await post(page,'join',{name,code,portrait})
       await page.goto('/network')
       await page.getByText('Waiting for host to start',{exact:true}).waitFor()
+      const {snapshot:restored} = await (await page.request.get('/api/session')).json()
+      assert.equal(restored.seats.find(seat=>seat.id===restored.seat).portrait,portrait)
     }
     await post(tv,'host/display',{code})
     await tv.goto('/display')
     await post(tv,'host/start',{code})
     await button(phone,'End Week').waitFor()
-    await button(phone,'Dollarish').tap()
-    const mirror = tv.frameLocator('iframe[data-turn-cast]')
+    const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]')
+    const portrait = id=>mirror.locator(`#board[data-tv-portrait] > .hud .who .portrait-hud[data-portrait-id="${id}"]`)
+    const idle = await leftSquare(portrait('yullia'))
+    assert(!await tv.getByText('Loading room...',{exact:true}).count())
+    await button(phone,'West End Park').tap()
     await mirror.getByRole('dialog',{name:'Travel review'}).waitFor()
     await button(phone,'Confirm trip').tap()
-    await Promise.all([phone.locator('.transit [data-travel-cameo]').waitFor({timeout:2000}),
-      tv.locator('.travel-strip [data-travel-cameo]').waitFor({timeout:2000})])
+    const traveler = '[data-travel-cameo] [data-sheet="blouses"] img[data-portrait-id="yullia"]'
+    const dock = tv.locator('.travel-strip[data-docked] .cam-card')
+    await Promise.all([phone.locator('.transit '+traveler).waitFor({timeout:2000}),
+      dock.locator(traveler).waitFor({timeout:2000})])
+    await mirror.locator('.transit').waitFor()
+    await tripControlsClearOfMap(mirror)
+    await holdLegacyRedirect(phone,'poutine')
+    await dock.getByText('Paused',{exact:true}).waitFor()
+    assert.equal(await dock.locator('.travel-moving').count(),0)
+    assert.equal(await tv.locator('[data-travel-cameo]').count(),1)
     assert.equal(await mirror.locator('[data-travel-cameo]').count(),0)
-    await tv.locator('.travel-strip').waitFor({state:'detached',timeout:4000})
+    const camera = await leftSquare(dock)
+    for (const key of ['x','y','width','height']) assert(Math.abs(camera[key]-idle[key])<=1,'TV portrait and camera align on '+key)
+    await tv.setViewportSize({width:844,height:390})
+    await tv.locator('.travel-strip:not([data-docked]) '+traveler).waitFor()
+    assert.equal(await tv.locator('[data-travel-cameo]').count(),1)
+    await tv.setViewportSize(desktop)
+    await dock.getByText('Paused',{exact:true}).waitFor()
+    await button(phone,'Cancel redirect').tap()
+    await dock.getByText('Walk',{exact:true}).waitFor()
+    await tv.locator('.travel-strip').waitFor({state:'detached',timeout:6000})
+    await leftSquare(portrait('yullia'))
+    await button(phone,'Close venue').tap()
+    await button(phone,'End Week').tap()
+    await closeWeeklyUpdates(guest)
+    await button(guest,'End Week').waitFor()
+    await leftSquare(portrait('konstantine'))
+    assert.equal(await portrait('yullia').count(),0)
   } finally {await browser.close()}
 })

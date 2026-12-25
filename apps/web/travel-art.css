@@ -4,6 +4,20 @@
   pointer-events:none;
 }
 .cam-person { inset:0; }
+/* Behind the neck, fill the space between Yullia's long front locks. */
+.cam-person:has([data-portrait-id="yullia"])::before {
+  content:"";
+  position:absolute;
+  left:40.5%;
+  width:19%;
+  top:29%;
+  height:19%;
+  border-radius:35%;
+  background:linear-gradient(95deg,#4c2a1b,#201115 21%,#130d11 73%,#492817);
+}
+:is([data-mode="chauffeur"],[data-mode="rideshare"]) .cam-person:has([data-portrait-id="yullia"])::before {
+  top:40%;
+}
 .cam-neck {
   background:radial-gradient(ellipse 56% 42% at 50% 0,#35171ad9 53%,transparent 93%),
     linear-gradient(99deg,#62291e7a,#ffe1ae4d 31%,transparent 53%,#401e2266),var(--skin);
