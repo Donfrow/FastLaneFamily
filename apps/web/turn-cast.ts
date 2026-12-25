@@ -234,6 +234,9 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     resize.observe(stage)
   }
 
+  const tvRailWidth = 235
+  const minTvPortrait = 112
+
   // The active player is mirrored inside a scaled iframe. Keep the actual travel
   // animation in the unscaled parent and line it up with the same portrait box.
   function placeTvPortrait(mirror:HTMLElement,scale:number) {
@@ -251,7 +254,7 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     mirror.style.setProperty('--tv-portrait-seat',seatColor(seat.id))
     const box = portrait.getBoundingClientRect()
     const side = Math.round(box.width*scale)
-    if (side < 112 || hud.scrollHeight > hud.clientHeight || hud.scrollWidth > hud.clientWidth) {
+    if (side < minTvPortrait || hud.scrollHeight > hud.clientHeight || hud.scrollWidth > hud.clientWidth) {
       mirror.removeAttribute('data-tv-portrait')
       return
     }
@@ -332,14 +335,10 @@ export function turnCastViewer(board:HTMLElement,animationTime:()=>number) {
     else if (clocks && !small && clocks.parentElement === mirror) mirror.querySelector('.map-shell')?.append(clocks)
     if (screen.hasAttribute('data-tv-projection')) {
       const shell = mirror.querySelector<HTMLElement>('.map-shell')
-      const [mapWidth,mapHeight] = (shell?.style.getPropertyValue('--map-ratio') ?? '').split('/').map(Number)
-      const gutter = mapWidth > 0 && mapHeight > 0
-        ? mirror.clientWidth - (mirror.clientHeight - 50) * mapWidth / mapHeight - 12 : 0
-      // On a wide TV, keep the portrait in place when a route switches
-      // between a square district and the wider city overview.
-      const wideStage = mirror.clientWidth * scale >= 980 && mirror.clientHeight * scale >= 600 &&
-        mirror.clientWidth >= 1.4 * mirror.clientHeight
-      const rail = wideStage && mapWidth && mapHeight ? 235 : gutter >= 160 ? Math.min(235,Math.floor(gutter)) : 0
+      // Reserve the same column before fitting either map. The HUD uses 26px
+      // for its left margin, borders and horizontal padding.
+      const portraitSize = Math.round((tvRailWidth - 26) * scale)
+      const rail = shell && portraitSize >= minTvPortrait ? tvRailWidth : 0
       mirror.toggleAttribute('data-tv-side-hud',rail > 0)
       mirror.style.setProperty('--tv-side-width',rail+'px')
       const map = shell?.querySelector('.map-frame')?.getBoundingClientRect()

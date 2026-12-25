@@ -15,7 +15,8 @@ const start = 10_000
 async function leftSquare(locator) {
   await locator.waitFor()
   const box = await locator.boundingBox()
-  assert(box && box.x>=0 && box.x+box.width<desktop.width/3 && box.y>=0 && box.y+box.height<=desktop.height,
+  const {width,height} = locator.page().viewportSize()
+  assert(box && box.x>=0 && box.x+box.width<width/3 && box.y>=0 && box.y+box.height<=height,
     'The portrait is visible on the left')
   assert(box.width>=112 && Math.abs(box.width-box.height)<=1,'The portrait uses a large square')
   return box
@@ -290,12 +291,15 @@ test('six TV seats fit beside the roster, including a paused trip and the shorte
 
 
 const lan = process.env.FASTLANE_LAN_URL
-test('live turn TV swaps the active portrait for one camera and clears it before handoff', {skip:!lan,timeout:35000},async()=>{
+for (const {viewport,map,destination} of [
+  {viewport:desktop,map:'west',destination:'West End Park'},
+  {viewport:{width:1280,height:800},map:'city',destination:'Wallymart'},
+]) test('live turn TV keeps the left portrait through travel to '+destination+' and clears it at handoff', {skip:!lan,timeout:35000},async()=>{
   const browser = await openBrowser()
   try {
     const baseURL = new URL(lan).origin
     const options = {baseURL,ignoreHTTPSErrors:true}
-    const tv = await browser.newPage({...options,viewport:desktop})
+    const tv = await browser.newPage({...options,viewport})
     const phone = await browser.newPage({...options,viewport:mobile,hasTouch:true,isMobile:true})
     const guest = await browser.newPage(options)
     for (const page of [tv,phone,guest]) page.setDefaultTimeout(7000)
@@ -323,9 +327,17 @@ test('live turn TV swaps the active portrait for one camera and clears it before
     await button(phone,'End Week').waitFor()
     const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]')
     const portrait = id=>mirror.locator(`#board[data-tv-portrait] > .hud .who .portrait-hud[data-portrait-id="${id}"]`)
+    await tv.locator('.room-roster').waitFor()
+    await mirror.locator('.map-frame[data-map="west"]').waitFor()
     const idle = await leftSquare(portrait('yullia'))
     assert(!await tv.getByText('Loading room...',{exact:true}).count())
-    await button(phone,'West End Park').tap()
+    if (map==='city') {
+      // The roster leaves a narrower stage on 16:10 TVs. Switching maps must keep the column.
+      await button(phone,'Show City Map').tap()
+      await mirror.locator('.map-frame[data-map="city"]').waitFor()
+      assert.deepEqual(await leftSquare(portrait('yullia')),idle)
+    }
+    await button(phone,destination).tap()
     await mirror.getByRole('dialog',{name:'Travel review'}).waitFor()
     await button(phone,'Confirm trip').tap()
     const traveler = '[data-travel-cameo] [data-sheet="blouses"] img[data-portrait-id="yullia"]'
@@ -333,6 +345,8 @@ test('live turn TV swaps the active portrait for one camera and clears it before
     await Promise.all([phone.locator('.transit '+traveler).waitFor({timeout:2000}),
       dock.locator(traveler).waitFor({timeout:2000})])
     await mirror.locator('.transit').waitFor()
+    assert(await mirror.locator(`.map-frame[data-map="${map}"]`).isVisible())
+    assert(await mirror.locator('.map-shell .map-clocks').isVisible())
     await tripControlsClearOfMap(mirror)
     await holdLegacyRedirect(phone,'poutine')
     await dock.getByText('Paused',{exact:true}).waitFor()
@@ -344,12 +358,13 @@ test('live turn TV swaps the active portrait for one camera and clears it before
     await tv.setViewportSize({width:844,height:390})
     await tv.locator('.travel-strip:not([data-docked]) '+traveler).waitFor()
     assert.equal(await tv.locator('[data-travel-cameo]').count(),1)
-    await tv.setViewportSize(desktop)
+    await tv.setViewportSize(viewport)
     await dock.getByText('Paused',{exact:true}).waitFor()
     await button(phone,'Cancel redirect').tap()
     await dock.getByText('Walk',{exact:true}).waitFor()
-    await tv.locator('.travel-strip').waitFor({state:'detached',timeout:6000})
-    await leftSquare(portrait('yullia'))
+    await tv.locator('.travel-strip').waitFor({state:'detached',timeout:10000})
+    await mirror.locator('.venue').waitFor()
+    assert.deepEqual(await leftSquare(portrait('yullia')),idle)
     await button(phone,'Close venue').tap()
     await button(phone,'End Week').tap()
     await closeWeeklyUpdates(guest)
