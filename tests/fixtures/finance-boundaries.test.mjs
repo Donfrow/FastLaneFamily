@@ -45,8 +45,8 @@ test('loan underwriting weights four weeks of recorded amounts, then fixes its r
   game.seat.retail.clothes['threads-business'] = [7]
   game.seat.minutes = 480
   game.seat.health = 65
-  assert.equal(game.send({type:'workClub'}).amount,12400)
-  assert.equal(game.player().ledger.tips,1200)
+  assert.equal(game.send({type:'workClub'}).amount,12739)
+  assert.equal(game.player().ledger.tips,1539)
   assert.equal(game.seat.job,'unemployed')
 
   const actualShifts = game.seat.workHistory.map((shift,index) => ({...shift,week:index < 3 ? 3 : index === 3 ? 4 : 5}))
@@ -60,7 +60,7 @@ test('loan underwriting weights four weeks of recorded amounts, then fixes its r
     startWeek:6,endWeek:6,layoffChance:0}
   game.at('bank')
   const recorded = game.player().bank.offer
-  assert.deepEqual(recorded,{limit:25000,rate:7,hourlyCents:0,weeklyIncomeCents:15194})
+  assert.deepEqual(recorded,{limit:25000,rate:7,hourlyCents:0,weeklyIncomeCents:15279})
   const noRecordedTip = structuredClone(game.state)
   delete noRecordedTip.seats[0].workHistory.find(shift => shift.job === 'bare:dancer').paid
   assert.deepEqual(projectPlayer(noRecordedTip,1).bank.offer,{limit:10000,rate:10,hourlyCents:0,weeklyIncomeCents:14894})
@@ -275,7 +275,7 @@ test('arrears spanning two leases are partially paid before a one-period prepaym
   }
 })
 
-test('an equivalent cash expense and appliance purchase produce different scores until the appliance breaks', () => {
+test('an equivalent cash expense and appliance purchase produce different scores even after automatic repair', () => {
   const game = finances({seed:7})
   const price = 9500
   const before = game.player()
@@ -294,18 +294,11 @@ test('an equivalent cash expense and appliance purchase produce different scores
   for (const view of [working,spent]) assert.equal(view.scores.current.money,Math.floor(view.scores.details.netWorth/2500))
   assert(working.scores.current.money > spent.scores.current.money)
 
-  // A deterministic breakdown with no discretionary repair budget makes the owned copy ineligible for valuation.
   assert.equal(selectBreakdown(game.seat,game.state.week,()=>0),true)
-  assert.equal(settleApplianceRepair(game.seat,game.state.week,0),0)
-  assert.equal(game.player().food.appliances[0].condition,'broken')
-  assert.equal(game.player().cash,working.cash)
-  assert.equal(game.player().scores.details.netWorth,spent.scores.details.netWorth)
-  assert.equal(game.player().scores.current.money,spent.scores.current.money)
+  assert.equal(settleApplianceRepair(game.seat,game.state.week),1425)
+  assert.equal(game.player().food.appliances[0].condition,'working')
+  assert.equal(game.player().cash,working.cash-1425)
   assert.deepEqual(projectPlayer(JSON.parse(JSON.stringify(game.state)),1).scores,game.player().scores)
-
-  game.at(game.seat.home)
-  const copy = game.player().food.appliances[0].id
-  assert.equal(game.send({type:'repairAppliance',copy}).amount,1425)
   assert.equal(game.player().scores.details.netWorth,spent.scores.details.netWorth+4750-1425)
   assert.doesNotMatch(JSON.stringify(projectPublic(game.state)),/scores|netWorth|belongings|wally-mini-fridge/)
 })

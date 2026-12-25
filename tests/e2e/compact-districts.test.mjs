@@ -300,6 +300,13 @@ test('A picket keeps the warehouse closed on the compact industrial map',async()
     for (const district of ['Main Street','Retail Park','Industrial']) await button(page,'Show '+district).tap();
     const closure = page.locator('.map-frame[data-map=industry] [data-closed-road="industry-lower-east:warehouse"]');
     await closure.waitFor();
+    assert(await closure.evaluate(mark=>{
+      const frame = mark.closest('.map-frame')
+      const center = node => {const r=node.getBoundingClientRect();return r.left+r.width/2}
+      const x = center(mark)
+      return Math.abs(x-center(frame.querySelector('.road-protesters'))) < 1 &&
+        Math.abs(x-center(frame.querySelector('[data-go="warehouse"]'))) < 1
+    }));
     assert.equal(await closure.evaluate(mark=>getComputedStyle(mark).pointerEvents),'none');
     await screenshot(page,'compact-picket.png');
     await button(page,'Fulfillment Centre #4').tap();

@@ -1,0 +1,67 @@
+[data-travel-cameo] {
+  display:block;
+  position:relative;
+  flex:none;
+  width:clamp(132px,15vw,208px);
+  aspect-ratio:4/3;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 46% 58%,#3a5266,#162a40 66%,#09111e);
+  outline:2px solid #211b32;
+  pointer-events:none;
+}
+.cam-stage {
+  position:absolute;
+  inset:0;
+}
+#board .overlay.transit:has([data-travel-cameo]) {
+  width:min(610px,96%);
+  gap:clamp(6px,1vw,14px);
+  padding:8px;
+}
+.transit:has([data-travel-cameo]) > div { min-width:0; overflow-wrap:anywhere; }
+.transit:has([data-travel-cameo]) button { flex-shrink:0; max-width:32%; white-space:normal; }
+@media (max-width:540px), (max-height:480px) {
+  .transit [data-travel-cameo] { width:clamp(76px,27vw,116px); }
+  #board .overlay.transit:has([data-travel-cameo]) { font-size:14px; bottom:5px; padding:5px; }
+}
+
+/* The camera is in the map grid cell, above the cast and independent of roster scrolling. */
+#board .travel-strip {
+  position:absolute;
+  grid-area:1/1/2/2;
+  z-index:4;
+  bottom:2%;
+  right:1.5%;
+  display:flex;
+  gap:6px;
+  width:min(97%,calc(var(--count) * min(19vw,31vh,330px)));
+  pointer-events:none;
+}
+.cam-card {
+  min-width:0;
+  flex:1;
+  border:2px solid var(--seat);
+  box-shadow:0 0 0 2px #18162c,3px 4px 0 #18162c99;
+  background:#201d35;
+  color:#fff6d7;
+}
+.cam-card [data-travel-cameo] { width:100%; outline:none; }
+.cam-caption {
+  display:flex;
+  gap:.3em;
+  align-items:center;
+  padding:.24em;
+  font-size:clamp(12px,1.3vw,25px);
+  line-height:1.15;
+  text-shadow:none;
+}
+.cam-caption b { background:var(--seat); color:#18162c; padding:0 .25em; }
+.cam-caption strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cam-caption span { margin-left:auto; color:var(--seat); font-size:.8em; }
+@media (max-width:1100px) {
+  .cam-caption span { display:none; }
+}
+@media (orientation:portrait) {
+  #board .travel-strip { width:min(97%,calc(var(--count) * 34vw)); flex-wrap:wrap; justify-content:flex-end; }
+  .cam-card { flex:1 1 26%; max-width:34vw; }
+}

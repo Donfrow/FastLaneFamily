@@ -1,0 +1,87 @@
+.cam-person, .cam-neck, .cam-outfit, .cam-window, .cam-belt, .travel-head {
+  display:block;
+  position:absolute;
+  pointer-events:none;
+}
+.cam-person { inset:0; }
+.cam-neck {
+  background:radial-gradient(ellipse 56% 42% at 50% 0,#35171ad9 53%,transparent 93%),
+    linear-gradient(99deg,#62291e7a,#ffe1ae4d 31%,transparent 53%,#401e2266),var(--skin);
+  clip-path:polygon(12% 0,88% 0,89% 26%,100% 45%,100% 100%,0 100%,0 45%,11% 26%);
+}
+.cam-person:not([data-sheet="barrel"],[data-sheet="spares"]) .cam-neck {
+  /* Darken the sides inside the collar and soften the shadow under the jaw. */
+  background:
+    radial-gradient(ellipse 56% 39% at 50% calc(var(--jaw) - 21%),#341418df 44%,#461c2073 63%,transparent 96%),
+    linear-gradient(90deg,#211322 1%,#3d1c1c99 12%,#70332040 21%,transparent 32%,
+      #ffddb329 41%,transparent 55%,#7136234d 75%,#381922b3 89%,#211322 99%),var(--skin);
+  clip-path:polygon(23% 0,77% 0,86% 15%,100% 35%,100% 100%,0 100%,0 35%,14% 15%);
+}
+:is([data-mode="bike"],[data-mode="scooter"]) .cam-person:not([data-sheet="spares"]) .cam-neck {
+  clip-path:polygon(20% 0,80% 0,90% 10%,100% 22%,100% 100%,0 100%,0 22%,10% 10%);
+}
+.travel-head > span, .travel-head .portrait-worker {
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:none;
+  image-rendering:auto;
+}
+.cam-outfit {
+  background-repeat:no-repeat;
+  clip-path:polygon(0 9%,25% 9%,25% 2.6%,75% 2.6%,75% 9%,100% 9%,100% 98%,0 98%);
+}
+.cam-window {
+  inset:-5% -6.25% -10%;
+  background-size:100% 200%;
+  background-position:top;
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,
+    15% 12%,11% 15%,7% 42%,6% 65%,8% 67%,92% 67%,94% 65%,92% 15%,88% 12%,15% 12%);
+}
+[data-mode="chauffeur"] .cam-window { background-position:bottom; }
+.cam-belt {
+  left:32.8%;
+  top:58.3%;
+  width:3.9%;
+  height:72%;
+  transform-origin:50% 0;
+  transform:rotate(-56deg);
+  background:linear-gradient(90deg,#171721,#56535a 20%,#343039 78%,#101118);
+  box-shadow:0 1px 1px #1118;
+}
+@media (prefers-reduced-motion:no-preference) {
+  /* Lift the entire figure on the two neutral poses, keeping its height constant. */
+  [data-mode="walk"] .travel-moving { container-type:inline-size; }
+  [data-mode="walk"] .travel-moving .cam-person {
+    --step-lift:1px;
+    animation:travel-step .88s step-end infinite;
+  }
+  @container (min-width:220px) {
+    [data-mode="walk"] .travel-moving .cam-person { --step-lift:2px; }
+  }
+  [data-mode="walk"] .travel-moving .cam-outfit { animation:travel-walk .88s step-end infinite; }
+  [data-mode="walk"] .travel-moving [data-sheet="barrel"] .cam-outfit { animation-name:travel-barrel; }
+  [data-mode="bike"] .travel-moving .cam-outfit { animation:travel-ride .7s step-end infinite; }
+  [data-mode="scooter"] .travel-moving .cam-outfit { animation:travel-ride 1.2s step-end infinite; }
+  .travel-moving .cam-window { animation:travel-ride 1.1s step-end infinite; }
+}
+@keyframes travel-step {
+  0%,50%,100% { top:0; bottom:0 }
+  28%,78% { top:calc(0px - var(--step-lift)); bottom:var(--step-lift) }
+}
+@keyframes travel-walk {
+  0%,100% { background-position-y:0% }
+  28%,78% { background-position-y:25% }
+  50% { background-position-y:50% }
+}
+@keyframes travel-barrel {
+  /* The painted barrels are centered at x=263, 766, 1267 in both rows.
+     Match the 288px middle barrel to the 303px barrels on either side. */
+  0%,100% { background-position-x:.68%; background-size:300% 200% }
+  28%,78% { background-position-x:49.81%; background-size:316% 200% }
+  50% { background-position-x:98.73%; background-size:300% 200% }
+}
+@keyframes travel-ride {
+  0%,75%,100% { margin-top:0 }
+  50% { margin-top:1px }
+}

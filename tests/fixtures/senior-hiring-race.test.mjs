@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
 import {apply,beginWeek,createMatch,projectPlayer,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
@@ -105,7 +106,8 @@ function fixture() {
   return {get state() { return state },player,command,send,next,travel,office,fileOnline}
 }
 
-test('two legal online offers at one senior vacancy produce one hire in either receipt order', () => {
+test('retained remote hiring rules ? two legal online offers at one senior vacancy produce one hire in either receipt order', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const g = fixture()
   g.travel('library')
   const listed = [g.fileOnline(1),g.fileOnline(2)]
@@ -157,7 +159,8 @@ test('two legal online offers at one senior vacancy produce one hire in either r
   }
 })
 
-test('a deferred office reservation beats an eligible phone application and the watched job reopens after the hire leaves', () => {
+test('retained remote hiring rules ? a deferred office reservation beats an eligible phone application and the watched job reopens after the hire leaves', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const g = fixture()
   g.travel('employment')
   const before = g.player()

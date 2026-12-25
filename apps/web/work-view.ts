@@ -1,3 +1,4 @@
+import {workShiftMinutes} from '../../packages/game-core/action-time.ts'
 import {duration,jobs,money,type projectPlayer} from '../../packages/game-core/index.ts'
 import {action,weeklyActions} from './ui-controls.ts'
 import {escape} from './ui-assets.ts'
@@ -38,7 +39,7 @@ export function workplaceSections(player:Player,venue:string,selection:string|nu
   if (!isSecondaryWorkRole(job.id)) return {catalog:`<p class="workplace-context">Use Work to start your ${title} shift.</p>
     <p class="shift">${title} · ${wage}</p>`,details:''}
   const expanded = selection === job.id
-  const catalog = `<p class="workplace-context">Select a job to see its pay and work a shift.</p>
+  const catalog = `<p class="workplace-context">Select your job for shift details.</p>
     <article class="workplace-role-card"><h3>${action('inspect-workplace-role',`<span>${title}</span><strong>${wage}</strong>`,
       `class="workplace-role-title" data-item="${escape(job.id)}" data-workplace-role="${escape(job.id)}" aria-label="${title}"
       aria-expanded="${expanded}" aria-controls="workplace-role-inspector"`)}</h3></article>`
@@ -53,7 +54,7 @@ export function workActions(player:Player,venue:string,showTimes = true,closed =
   const blocked = player.workBlocked ?? (closed ? warehouseClosure : undefined)
   const disabled = blocked ? 'disabled' : ''
   const showDuration = showTimes && !blocked && player.minutes > 0
-  const shift = duration(Math.min(8 * 60,player.minutes))
+  const shift = duration(workShiftMinutes(player.minutes))
   const week = duration(player.minutes)
   const single = action('work',showDuration ? `Work · ${shift}` : 'Work',
     `aria-label="Work shift" ${showDuration ? `aria-description="${shift}"` : disabled}`)
@@ -61,4 +62,13 @@ export function workActions(player:Player,venue:string,showTimes = true,closed =
     showDuration ? `aria-description="${week}"` : disabled,showDuration ? `Work for week · ${week}` : 'Work for week')
     +workHazardMarkup(player.workHazard)
     +(blocked ? `<p>${escape(blocked)}</p>` : '')
+}
+
+export const dressWarning = 'You are not appropriately dressed for work.'
+
+export function workGreeting(player:Player|null|undefined,venue:string) {
+  if (!player || jobs[player.job]?.venue !== venue || player.workBlocked) return
+  if (venue === 'bare' && player.clubOutfit) return
+  const clothes = player.retail.clothes.find(item=>item.active)
+  if ((clothes?.maxJobTier ?? 0) < jobs[player.job].tier) return dressWarning
 }

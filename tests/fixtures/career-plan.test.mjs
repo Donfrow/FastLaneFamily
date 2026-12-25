@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {apply, beginWeek, createMatch, projectPlayer, projectPublic} from '../../packages/game-core/index.ts'
@@ -110,7 +111,8 @@ test('career course groups account for prerequisites, degree credits, tuition, p
   assert.equal(finance.tuition,7*6600)
 })
 
-test('remote career planning reuses the listing access rules with zero fee or time', () => {
+test('retained remote hiring rules ? remote career planning reuses the listing access rules with zero fee or time', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   let state = beginWeek(createMatch({names:['Avery','Sam'],mode:'simultaneous'}))
   const plan = (id,channel,job = 'techno:junior') => apply(state,{
     type:'careerPlan',id,channel,job,seat:1,week:state.week,quoteVersion:projectPlayer(state,1).version,

@@ -1,0 +1,16 @@
+.phone[aria-label="Go to"] .phone-content {
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.phone-destinations {
+  display: grid;
+  gap: 6px;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.phone-destinations button {
+  min-height: 44px;
+  text-align: left;
+  white-space: normal;
+}

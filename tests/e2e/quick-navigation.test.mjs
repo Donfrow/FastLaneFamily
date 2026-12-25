@@ -75,7 +75,7 @@ async function boardActions(page) {
     return {targeting:true,order:buttons.map(button=>button.dataset.mapIcon),
       fitted:range(shellBox,viewportBox) && range(panelBox,viewportBox) && range(ending,panelBox),
       panelPlacement:(matchMedia('(min-width: 880px), (min-width: 480px) and (orientation: landscape)').matches ? beside : below) && range(map,shellBox),
-      toolbarPlacement:document.documentElement.dataset.release === '2.4'
+      toolbarPlacement:['2.3','2.4'].includes(document.documentElement.dataset.release)
         ? header.contains(group) && buttons.every(button=>compact ? button.offsetHeight >= 44 : clickable(button)) : compact ? shortcutsOnMap : panel.contains(group),
       endSeparate:!group.contains(end),finderSeparate:!shell.contains(menus),
       endReachable:clickable(end)};

@@ -82,12 +82,27 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[
   cursor: pointer;
 }
 
-/* The item inspector can shrink the portrait to 36px. Keep the tail at
-   the speaker's midline even as the reply wraps or the portrait resizes. */
-@media (orientation: portrait) and (max-width: 720px) {
+/* Vertical centers of the visible pixels in each transparent speaking
+   layer. A substitute player or a consultant uses the default midline. */
+@media (max-width: 720px), (max-height: 520px) {
+  .portrait:has(> [data-employee-mouth=tom]) { --lip-height: 43%; }
+  .portrait:has(> :is([data-employee-mouth=liquor], [data-employee-mouth=techno])) { --lip-height: 44%; }
+  .portrait:has(> [data-employee-mouth=corner]) { --lip-height: 45%; }
+  .portrait:has(> [data-employee-mouth=dollar]) { --lip-height: 46%; }
+  .portrait:has(> :is([data-employee-mouth=tavern], [data-employee-mouth=cinema], [data-employee-mouth=box-factory])) { --lip-height: 48%; }
+  .portrait:has(> :is([data-employee-mouth=uni], [data-employee-mouth=bud], [data-employee-mouth=news],
+    [data-employee-mouth=leaky], [data-employee-mouth=warehouse])) { --lip-height: 52%; }
+  .portrait:has(> :is([data-employee-mouth=dave], [data-employee-mouth=best], [data-employee-mouth=pawn])) { --lip-height: 54%; }
+  .portrait:has(> [data-employee-mouth=threads]) { --lip-height: 55%; }
+  .portrait:has(> [data-employee-mouth=cracker-factory]) { --lip-height: 56%; }
+  .portrait:has(> [data-employee-mouth=employment]) { --lip-height: 57%; }
+  .portrait:has(> [data-employee-mouth=pizza]) { --lip-height: 58%; }
+  .portrait:has(> [data-employee-mouth=library]) { --lip-height: 61%; }
+
   html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[data-venue]
-    .portrait > .greeting:not([data-venue-feedback]) {
-    top: max(0px, 50% - 18px);
+    .portrait > .greeting {
+    /* The tail tip sits 3px + 8px + 70% of 15px below the top edge. */
+    top: max(-8px, var(--lip-height, 50%) - 21.5px);
     right: calc(100% + 10px);
     width: min(59cqw, 360px);
     display: flow-root;
@@ -314,7 +329,7 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .venue[
 /* Anchor the handset to the viewport regardless of the underlying map grid.
    Only the content scrolls so the close button stays within reach. */
 @media (max-width: 1024px), (max-height: 520px), (pointer: coarse) {
-  html[data-release="2.4"] #board:not([inert]) > .overlay.phone[role=dialog] {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:not([inert]) > .overlay.phone[role=dialog] {
     position: fixed;
     grid-area: auto;
     inset: 50% auto auto 50%;

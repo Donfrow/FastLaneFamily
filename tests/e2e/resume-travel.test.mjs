@@ -98,11 +98,12 @@ test('A LAN browser paused with the Chrome debugger resumes and reloads a paid t
       window.resumeTravelTimer = 0;
       setInterval(() => { window.resumeTravelTimer++; }, 30);
     });
-    await driver.getByRole('combobox', { name: 'Map view' }).selectOption({ label: 'Main Street' });
+    await button(driver, 'Show Main Street').tap();
     await button(driver, 'Poutine Palace').tap();
     const review = driver.getByRole('dialog', { name: 'Travel review', exact: true });
     await review.getByRole('radio', { name: 'Rideshare', exact: true }).check();
-    await review.getByText(/Fare \$13\.00/).waitFor();
+    const fare = milestone.route.fare + Math.round(milestone.route.fare * .10);
+    await review.getByText('$14.30', { exact:true }).waitFor();
 
     const travelResponse = driver.waitForResponse(reply => new URL(reply.url()).pathname === '/api/action' &&
       reply.request().postDataJSON()?.command?.type === 'travel');
@@ -136,9 +137,9 @@ test('A LAN browser paused with the Chrome debugger resumes and reloads a paid t
     const pausedPlayer = (await session(driver)).player;
     assert.equal(pausedPlayer.location, 'poutine');
     assert.equal(pausedPlayer.trip, undefined);
-    assert.equal(pausedPlayer.cash, initial.player.cash - milestone.route.fare);
+    assert.equal(pausedPlayer.cash, initial.player.cash - fare);
     assert.equal(pausedPlayer.minutes, initial.player.minutes - milestone.route.hours * 60);
-    assert.equal(pausedPlayer.ledger.fares, milestone.route.fare);
+    assert.equal(pausedPlayer.ledger.fares, fare);
     const other = (await session(observer)).player;
     assert.equal(other.location, awakePlayer.location);
     assert.equal(other.cash, awakePlayer.cash);
@@ -158,14 +159,14 @@ test('A LAN browser paused with the Chrome debugger resumes and reloads a paid t
     const reloaded = (await session(driver)).player;
     assert.equal(reloaded.cash, pausedPlayer.cash);
     assert.equal(reloaded.minutes, pausedPlayer.minutes);
-    assert.equal(reloaded.ledger.fares, milestone.route.fare);
+    assert.equal(reloaded.ledger.fares, fare);
     assert.equal(reloaded.location, 'poutine');
 
     await button(driver, 'End Week').click();
     await button(driver, 'Previous Week Recap').click();
     const recap = driver.getByRole('dialog', { name: 'Previous Week Recap', exact: true });
-    await recap.getByText('$13.00', { exact: true }).waitFor();
-    assert.equal((await session(driver)).player.recap.fares, milestone.route.fare);
+    await recap.getByText('$14.30', { exact: true }).waitFor();
+    assert.equal((await session(driver)).player.recap.fares, fare);
     assert.equal((await session(host)).game.week, 1);
   } finally {
     try {

@@ -8,7 +8,7 @@ const button = (page,name)=>page.getByRole('button',{name,exact:true});
 const version = page=>page.locator('select[name="gameVersion"]');
 const release = (page,value)=>page.locator('html[data-release="'+value+'"]').waitFor();
 
-test('V2 is opt-in and cancelling a new V2.4 setup keeps the active game on V2',async()=>{
+test('V2 is opt-in and cancelling Leave Game keeps the active game on V2',async()=>{
   const browser = await openBrowser();
   try {
     const page = await browser.newPage();
@@ -23,14 +23,14 @@ test('V2 is opt-in and cancelling a new V2.4 setup keeps the active game on V2',
     await release(page,'2');
     await button(page,'Ready').click();
     await button(page,'Phone').click();
-    await button(page,'New Game').click();
-    assert.equal(await version(page).inputValue(),'2.4');
-    await button(page,'Cancel').click();
+    assert.equal(await button(page,'New Game').count(),0);
+    page.once('dialog',dialog=>dialog.dismiss());
+    await button(page,'Leave Game').click();
     await release(page,'2');
-    await button(page,'New Game').click();
-    await button(page,'Start game').click();
-    await release(page,'2.4');
-    await button(page,'Ready').waitFor();
+    page.once('dialog',dialog=>dialog.accept());
+    await button(page,'Leave Game').click();
+    await button(page,'Play on one screen').click();
+    assert.equal(await version(page).inputValue(),'2.4');
   } finally { await browser.close(); }
 });
 
@@ -109,12 +109,14 @@ test('Portrait shopping and private handoff on a small phone',async()=>{
       const venue = node.closest('.venue').getBoundingClientRect();
       const face = node.parentElement.getBoundingClientRect();
       const tail = getComputedStyle(node,'::before');
-      const pointer = box.top + node.clientTop + parseFloat(tail.top) + parseFloat(tail.height)/2;
+      // The pointer tip is at 70% of its polygon. Dollarish speaks at row 59.5 of 128.
+      const pointer = box.top + node.clientTop + parseFloat(tail.top) + parseFloat(tail.height)*.7;
+      const mouth = face.top + node.parentElement.clientHeight * 59.5 / 128;
       const close = node.querySelector('.close');
       const r = close.getBoundingClientRect();
       return {
         font:parseFloat(getComputedStyle(node.querySelector('span')).fontSize),
-        aligned:tail.content !== 'none' && Math.abs(pointer-face.top-face.height/2)<=5,
+        aligned:tail.content !== 'none' && Math.abs(pointer-mouth)<=2,
         fits:box.left>=venue.left && box.right<=face.left && box.top>=venue.top && box.bottom<=venue.bottom,
         dismiss:r.width>=44 && r.height>=44 && close.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
       };
@@ -146,7 +148,7 @@ test('V2.4 turn TV can follow a portrait player and return to the full city',{
       assert(res.ok(),path);
       return res.json();
     }
-    const {snapshot:{code}} = await post(tv,'rooms',{mode:'turn-cast',capacity:2});
+    const {snapshot:{code}} = await post(tv,'rooms',{mode:'turn-cast',capacity:2,gameVersion:'2.4'});
     const players = [];
     for (const name of ['Cedar','Maple']) {
       const p = await browser.newPage({...options,viewport:{width:390,height:844},hasTouch:true,isMobile:true});

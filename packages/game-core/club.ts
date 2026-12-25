@@ -1,3 +1,4 @@
+import {workShiftMinutes} from './action-time.ts'
 import careerData from './career-data.json' with {type:'json'}
 import type {WorkEntry} from './career.ts'
 import {money} from './currency.ts'
@@ -5,21 +6,21 @@ import {balancedHourly} from './economy.ts'
 import {hasRetailWorkAttire, selectedCostume, type RetailState} from './retail.ts'
 
 type Role = {
-  id:string;title:string;description:string;hourly:number;tier:number;referenceMinutes:number;tipLimit:number
+  id:string;title:string;description:string;hourly:number;tier:number;referenceMinutes:number;referenceTips:number
   fatigueMinutes:number;happiness:number;health?:number;hireHealth?:number;workHealth?:number
 }
 
 const rows = [
   {id:'coat',title:'Coat Check Attendant',description:'Check coats, hand out tags, and reunite everyone with their scarves.',
-    hourly:875,tier:1,referenceMinutes:480,tipLimit:10,fatigueMinutes:60,happiness:-1},
+    hourly:875,tier:1,referenceMinutes:480,referenceTips:500,fatigueMinutes:60,happiness:-1},
   {id:'bar-back',title:'Bar Back',description:'Stock the bar, keep the ice full, and collect empty glasses.',
-    hourly:1000,tier:1,referenceMinutes:540,tipLimit:15,fatigueMinutes:60,happiness:-2},
+    hourly:1000,tier:1,referenceMinutes:540,referenceTips:750,fatigueMinutes:60,happiness:-2},
   {id:'dancer',title:'Dancer',description:'Work the stage with rehearsed routines. Tips vary, and the physical demands are high.',
-    hourly:1400,tier:2,referenceMinutes:600,tipLimit:70,fatigueMinutes:120,happiness:-4,health:2,hireHealth:80,workHealth:65},
+    hourly:1400,tier:2,referenceMinutes:600,referenceTips:3500,fatigueMinutes:120,happiness:-4,health:2,hireHealth:80,workHealth:65},
   {id:'headliner',title:'Headliner',description:'Anchor the advertised show. The bigger crowd can tip more, and the longer set takes more out of you.',
-    hourly:1800,tier:4,referenceMinutes:600,tipLimit:115,fatigueMinutes:180,happiness:-5,health:2,hireHealth:90,workHealth:80},
+    hourly:1800,tier:4,referenceMinutes:600,referenceTips:5750,fatigueMinutes:180,happiness:-5,health:2,hireHealth:90,workHealth:80},
   {id:'manager',title:'Floor Manager',description:'Run the desk, coordinate shifts, and handle problems on the floor for steadier pay.',
-    hourly:1750,tier:4,referenceMinutes:480,tipLimit:15,fatigueMinutes:60,happiness:-1},
+    hourly:1750,tier:4,referenceMinutes:480,referenceTips:750,fatigueMinutes:60,happiness:-1},
 ] satisfies Role[]
 
 const clubVenue = 'bare'
@@ -60,7 +61,7 @@ export type ClubOwner = {
   club?:ClubState
 }
 
-type ClubOptions = {venueBlock?:string;balanced?:boolean;hourly?:number;offerHourly?:(id:string)=>number}
+type ClubOptions = {venueBlock?:string;balanced?:boolean;hourly?:number}
 
 export type ClubAction =
   | {type:'payClubCover'}
@@ -147,13 +148,12 @@ export function clubHiringBlock(owner:ClubOwner, jobId:string, week:number, {ran
   if (!allowed) return 'Not enough Retail experience. No hiring exception this week.'
 }
 
-export function clubTipCap(owner:Pick<ClubOwner,'health'|'retail'>, jobId:string) {
-  const role = clubJob(jobId)?.role
-  if (!role) return 0
-  if (!role.workHealth) return role.tipLimit * 100
+// Average cents per hour before the crowd draw. Keep fractional cents until payout.
+function hourlyTips(owner:Pick<ClubOwner,'health'|'retail'>, role:Role) {
+  const hourly = role.referenceTips * 60 / role.referenceMinutes
+  if (!role.workHealth) return hourly
   const bonus = selectedCostume(owner.retail)?.costumeBonus ?? 0
-  const weighted = role.tipLimit * (owner.health/100) * (1+bonus)
-  return Math.floor(weighted/5) * 500
+  return hourly * (owner.health/100) * (1+bonus)
 }
 
 export function clubDismissalChance(health:number, jobId:string, minutes:number) {
@@ -189,22 +189,18 @@ function relaxQuote(owner:ClubOwner, week:number, options:ClubOptions) {
 function workQuote(owner:ClubOwner, options:ClubOptions) {
   const role = clubJob(owner.job,options.balanced)
   const job = role && options.hourly !== undefined ? {...role,hourly:options.hourly} : role
-  const minutes = Math.min(shiftMinutes,owner.minutes)
+  const minutes = workShiftMinutes(owner.minutes)
   const blocked = canUseClub(owner,options) || (!job ? 'You need a job here to work a shift.'
     : minutes <= 0 ? 'No time left this week.'
     : job.role.workHealth && owner.health < job.role.workHealth ? 'This shift requires Health of at least ' + job.role.workHealth + '%.'
     : !hasRetailWorkAttire(owner.retail,job) ? 'You need suitable work clothes or a stage costume.' : undefined)
-  const tipCap = job ? clubTipCap(owner,job.id) : 0
-  return {job,minutes,tipCap,blocked}
+  const averageHourlyTips = job ? Math.round(hourlyTips(owner,job.role)) : 0
+  return {job,minutes,averageHourlyTips,blocked}
 }
 
 export function clubProjection(owner:ClubOwner, week:number, options:ClubOptions = {}) {
   return {
     cover:coverQuote(owner,week,options),relax:relaxQuote(owner,week,options),work:workQuote(owner,options),
-    roles:owner.location === clubVenue ? clubJobs.map(job => {
-      const quote = clubHiringQuote(owner,job.id,week,options.balanced)!
-      return options.offerHourly ? {...quote,job:{...quote.job,hourly:options.offerHourly(job.id)}} : quote
-    }) : [],
     stats:owner.club?.ledger?.week === week ? {...owner.club.ledger,work:{...owner.club.ledger.work},
       dismissals:[...owner.club.ledger.dismissals]} : undefined,
   }
@@ -222,9 +218,9 @@ function earnShift(owner:ClubOwner, job:ClubJob, week:number, minutes:number, ra
   const previous = ledger.work[job.id] ?? 0
   const ticks = minutes/halfHour
   const portion = ticks/(role.referenceMinutes/halfHour)
-  const cap = clubTipCap(owner,job.id)
-  const tipDollars = cap ? Math.floor(random() * (cap/500+1)) * 5 : 0
-  const tips = Math.round(tipDollars * portion * 100)
+  // A shifted exponential gives a mean of 1 and a standard deviation of 0.25.
+  const crowd = 0.75 - 0.25 * Math.log1p(-Math.min(random(),1-Number.EPSILON))
+  const tips = Math.round(hourlyTips(owner,role) * minutes / 60 * crowd)
   const dismissalChance = clubDismissalChance(owner.health,job.id,minutes)
   const previousTicks = previous/halfHour
   const base = Math.round(hourly * (previousTicks+ticks)/2) - Math.round(hourly * previousTicks/2)

@@ -486,7 +486,7 @@ button.map-shortcut:is(:hover, [aria-pressed=true]):not(:disabled) { background:
   background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 4px) center / 9px 10px no-repeat;
 }
 @media (orientation: portrait) and (max-width: 720px) {
-  html[data-release="2.4"] #board:has(> .map-viewport > .map-action-panel) .map-header .map-week-controls {
+  html:is([data-release="2.3"],[data-release="2.4"]) #board:has(> .map-viewport > .map-action-panel) .map-header .map-week-controls {
     .map-shortcuts { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
     @media (min-height: 700px) {
       .map-shortcuts { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }

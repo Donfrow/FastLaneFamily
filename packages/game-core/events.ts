@@ -113,22 +113,17 @@ const roadScenes = [
 ] as const
 
 // Only the street closes. Keep the original scene in the rotation for seed 5, week 2.
+// Only junction approaches and bridges with a connected, substantial detour.
 const gridProtests = [
-  {closed:['bank:cinema'],title:'Bank Customers Protest Fee for Complaining',
-    info:'The street between Trusty Dollars Bank and Cinemeh is blocked. Both are open. Detour past Threads and CBC.'},
-  {closed:['techno:uni'],title:'Students Demand an Unsubscribe Button',
-    info:'Protesters block the road between Bovine University and Techno Bros. Both are open. Go via the library and High Ground Coffee.'},
-  {closed:['news:threads'],title:'Garment Workers Demand Better Coverage',
-    info:'The road between Threads and CBC is blocked. Both are open. Go around via Cinemeh and the bank.'},
-  {closed:['liquor:pawn'],title:'Bottle Refund Rally Brings Traffic to a Stop',
-    info:'The street between Pawn Again and Hops and Scotch is blocked. Both are open. Detour past West End Park.'},
-  {closed:['casino:employment'],title:'Dealers Demand a Better Hand',
-    info:'The road between the Employment Office and Lucky Strike Casino is blocked. Both are open. Go around via Knechtel’s Market.'},
-  {closed:['bulk:retail-freight'],title:'Bulkco Workers Want Breaks in Bulk',
-    info:'Bulkco is open, but the west approach is blocked. Come from the east via Discount Dave’s or Budtenders.'},
+  {closed:['corner:main-campus'],title:'Corner Stop Crowd Demands a Better Crossing',
+    info:'The campus junction is blocked from Corner Stop. Reach campus from Poutine Palace.'},
+  {closed:['main-campus:poutine'],title:'Students Rally Against the Gravy Surcharge',
+    info:'The campus junction is blocked from Poutine Palace. Reach campus from Corner Stop.'},
+  {closed:['retail-nw:ring-east'],title:'Shoppers Take Over the North Bridge',
+    info:'The north bridge is closed. Cross by the factories on the south bridge.'},
+  {closed:['industry-corner:south-se'],title:'Factory Workers March Across the South Bridge',
+    info:'The south bridge is closed. Cross by Wallymart on the north bridge.'},
   town.scenes.protest,
-  {closed:['cracker-factory:industry-middle-west'],title:'Cracker Workers Rally for More Dough',
-    info:'The Cracker Factory is open, but the west approach is blocked. Come from the east via the lumber yard or Box Factory.'},
 ]
 
 const warehouseVenue = 'warehouse'
@@ -190,7 +185,7 @@ function varyMarketPoints(base:number, spread:number, random:Random) {
 export function rollMarketWeek(week:number, previous:MarketEpisode|null, random:Random):MarketEpisode|null {
   if (week <= 1) return null
   if (previous && previous.endWeek >= week) return previous
-  if (random() >= 0.05) return null
+  if (random() >= 0.12) return null
   const event = chooseWeighted(marketTypes,random())
   const severity = chooseWeighted(severities,random())
   const tier = severities.indexOf(severity)

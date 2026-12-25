@@ -40,6 +40,7 @@ test('game versions belong to rooms, including legacy rooms without a version',(
       assert.equal(view.game.town.grid ?? false,grid);
     }
     assert.equal(loaded.match.economyVersion,2);
+    assert.equal(loaded.match.marketWages ?? false,expected === '2.4');
   }
   for (const gameVersion of [null,'3',2,'']) {
     assert.throws(()=>rooms.create({gameVersion,capacity:2},100),e=>e.status===400);
@@ -174,15 +175,15 @@ test('removing a settled seat preserves its committed market claim and keeps the
   rooms.kick(room,1,1,530);
   assert.equal(rooms.authorize(room,tokens[0]),null);
   assert.equal(projectPlayer(room.match,1),null);
-  assert.deepEqual(room.match.seats[0].recap,recap);
+  assert.equal(room.match.seats[0].recap,undefined);
   assert.equal(room.match.pawnMarket.listings.some(row=>row.id===listing.id),false);
-  assert.deepEqual(rooms.action(room,end,540),settled);
+  assert.equal(rooms.action(room,end,540).ok,false);
   for (const seat of [2,3]) assert(rooms.action(room,{type:'endWeek',id:`b073-${seat}`,seat,week:1},550).settled);
   assert.equal(room.match.week,2);
   const display = snapshot(room,{role:'display'});
   assert.deepEqual(display.game.seats.map(seat=>seat.id),[2,3]);
   assert.doesNotMatch(JSON.stringify(display),/"(?:cash|ledger|recap|receipts)"\s*:/);
-  assert.deepEqual(rooms.get(room.code,551).match.seats[0].recap,JSON.parse(JSON.stringify(recap)));
+  assert.equal(rooms.get(room.code,551).match.seats[0].recap,undefined);
 });
 
 test('last-seat kick and qualifying End Week make a single terminal result in either order',()=>{
@@ -383,4 +384,96 @@ test('a settled offline seat receives its own next-week state once without block
   rooms.setPresence(current,1,true,1380);
   assert.deepEqual(rooms.action(current,settle,1390),firstWeek);
   assert.deepEqual(projectPlayer(rooms.get(room.code,1390).match,1),started);
+});
+
+test('room code recovery after a kick preserves handoff and requires host approval',()=>{
+  const {room,rooms,tokens} = roomFixture();
+  const host = {role:'host'};
+  room.match.seats[0].job = 'cracker-factory:big-wheel';
+  room.match.seats[0].cash = 999999;
+  room.match.seats[0].version = 530;
+  room.match.seats[0].workHistory = [{job:'cracker-factory:big-wheel',minutes:480,week:1,paid:10000}];
+  room.match.receipts['1:old'] = {key:'old',receipt:{ok:true}};
+  room.match.receipts['3:other'] = {key:'other',receipt:{ok:true}};
+  room.match.seats[1].job = room.match.seats[2].job = 'poutine:crew';
+  rooms.kick(room,1,1,530,true);
+  assert.equal(rooms.authorize(room,tokens[0],{allowDropped:true}),null);
+  assert.deepEqual(snapshot(room,host).blocked,[{id:1,name:'Seat 1'}]);
+  assert.equal(snapshot(room,{role:'display'}).blocked,undefined);
+  assert.throws(()=>rooms.rejoin(room,1,tokens[0],531),RoomError);
+  rooms.unblock(room,1);
+  rooms.kick(room,2,1,532,false);
+  assert.deepEqual(rooms.admission(room).dropped.map(s=>s.id),[1,2]);
+  for (const id of [1,2]) {
+    const {recoveryToken} = rooms.rejoin(room,id,tokens[id-1],533);
+    assert.ok(rooms.recovery(room,recoveryToken,534).pending);
+    rooms.approve(room,snapshot(room,host,534).pending[0].id,535);
+    assert.deepEqual(rooms.recovery(room,recoveryToken,536),{seat:id});
+    assert.equal(room.match.seats[id-1].phase,'finished');
+    const fresh = room.match.seats[id-1];
+    assert.equal(fresh.job,'unemployed');
+    if (id===1) assert.ok(fresh.version > 530);
+    assert.equal(fresh.cash,200000);
+    assert.deepEqual(fresh.workHistory,[]);
+    assert.equal(room.match.receipts['1:old'],undefined);
+    assert.ok(room.match.receipts['3:other']);
+  }
+  assert.equal(room.match.seats[2].phase,'playing');
+  rooms.action(room,{type:'endWeek',id:'handoff',seat:3,week:1},560);
+  rooms.tick(861);
+  const next = rooms.get(room.code,862);
+  assert.equal(next.match.week,2);
+  assert.equal(next.match.seats[0].phase,'playing');
+  assert.equal(next.match.seats[0].cash,200000);
+});
+
+test('creator leaving transfers management and preserves active turn',()=>{
+  const rooms = openRooms(':memory:',{grace:500,briefing:300,changed:()=>{}});
+  const {room,token,recoverySecret} = rooms.create({capacity:2,mode:'device-turns',seed:42,name:'Cedar'},100);
+  assert.equal(snapshot(room,{role:'display'}).grid,true);
+  rooms.join(room,'Oak',undefined,101);
+  rooms.start(room,200);
+  rooms.tick(501);
+  const current = rooms.get(room.code,502);
+  const original = structuredClone(current.match);
+  const proof = rooms.leave(current,1,1,505);
+  assert.deepEqual(current.match,original);
+  assert.ok(snapshot(current,{role:'player',seat:2}).manager);
+  assert.equal(rooms.authorize(current,token),null);
+  assert.throws(()=>rooms.recoverHost(current,recoverySecret,510),RoomError);
+  const lastProof = rooms.leave(current,2,1,511);
+  const manager = rooms.rejoin(current,2,null,512,lastProof);
+  assert.ok(snapshot(current,rooms.authorize(current,manager.token)).manager);
+  const player = rooms.rejoin(current,1,null,513,proof);
+  assert.equal(rooms.authorize(current,player.token).seat,1);
+  assert.deepEqual(current.match,original);
+  rooms.leave(current,1,1,514);
+  assert.ok(rooms.rejoin(current,1,null,515,proof).recoveryToken);
+});
+
+test('voluntary leave preserves a paid trip through host-approved recovery and shifts the deadline once',()=>{
+  const {rooms,room,tokens} = roomFixture();
+  const quote = quoteTravel(room.match,1,'wally','rideshare');
+  assert.ok(rooms.action(room,{type:'travel',id:'paid-trip',seat:1,week:1,destination:quote.destination,
+    mode:quote.mode,quoteVersion:quote.version},510).ok);
+  const before = structuredClone(room.match.seats[0]);
+  rooms.leave(room,1,1,530);
+  assert.equal(rooms.authorize(room,tokens[0],{allowDropped:true}),null);
+  const now = before.trip.endsAt+10000;
+  rooms.tick(now);
+  const dropped = rooms.get(room.code,now);
+  assert.deepEqual(dropped.match.seats[0],before);
+  assert.equal(snapshot(dropped,{role:'display'}).game.seats[0].trip.hold.pausedAt,530);
+  const {recoveryToken} = rooms.rejoin(dropped,1,tokens[0],now);
+  rooms.approve(dropped,dropped.requests[0].id,now+1);
+  assert.equal(rooms.recovery(dropped,recoveryToken,now+2).seat,1);
+  assert.equal(rooms.recovery(dropped,recoveryToken,now+3).seat,1);
+  const deadline = before.trip.endsAt+now+1-530;
+  assert.equal(dropped.match.seats[0].trip.endsAt,deadline);
+  rooms.tick(deadline);
+  const arrived = rooms.get(room.code,deadline).match.seats[0];
+  assert.equal(arrived.location,'wally');
+  assert.equal(arrived.trip,undefined);
+  assert.equal(arrived.cash,before.cash-before.trip.fare);
+  assert.equal(arrived.minutes,before.minutes-before.trip.minutes);
 });

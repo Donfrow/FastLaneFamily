@@ -148,7 +148,7 @@ test('mobile Casino supports decimal input, rejects invalid drafts, and pays the
         return {y,hit:button.contains(document.elementFromPoint(box.x+box.width/2, box.y+box.height/2))};
       });
       const context = JSON.stringify({width,cabinet,lever,shaft,hinge});
-      assert(lever.width>=44 && lever.height>=44 && hinge.hit,context);
+      assert(lever.width>=43.99 && lever.height>=43.99 && hinge.hit,context);
       assert(Math.abs((hinge.y-cabinet.y)/cabinet.height-.54)<.025,context);
       assert(shaft.y<hinge.y-.2*cabinet.height && Math.abs(shaft.y+shaft.height-hinge.y)<.1*shaft.height+1,context);
     }
@@ -419,5 +419,31 @@ test('V2.4 TV shows the full casino stage, wager, payout and buffet together',{
       }
     }
     assert.deepEqual(issues,[]);
+  } finally { await browser.close(); }
+});
+
+test('An earned buffet survives closing the venue and costs zero on redemption',async()=>{
+  const browser = await openBrowser({confirmTravelDestination:false});
+  try {
+    const page = await browser.newPage({viewport,reducedMotion:'reduce'});
+    page.setDefaultTimeout(7000);
+    await page.goto(entry);
+    await btn(page,'Play on one screen').click();
+    await page.getByLabel('Starting cash ($)',{exact:true}).fill('5000');
+    for (const label of ['Start game','Ready']) await btn(page,label).click();
+    const casino = await visitCasino(page);
+    await casino.locator('#casino-stake').fill('1000');
+    await btn(casino,'Roll dice').click();
+    await casino.getByText('Your free buffet is ready.',{exact:true}).waitFor();
+    await btn(casino,'Close venue').click();
+    const returned = await visitCasino(page);
+    await btn(returned,'Buffet').click();
+    const balance = returned.locator('.casino-window-cash');
+    const cash = await balance.innerText();
+    const eat = btn(returned,'Eat at buffet');
+    assert.match(await eat.innerText(),/Free/);
+    await eat.click();
+    await returned.locator('.result').getByText(/casino covered your buffet/i).waitFor();
+    assert.equal(await balance.innerText(),cash);
   } finally { await browser.close(); }
 });

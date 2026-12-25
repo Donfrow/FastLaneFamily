@@ -165,14 +165,18 @@
   .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story { grid-template-columns: minmax(0, 1fr); }
   .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > :first-child { grid-area: 1 / 1; }
   .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > :last-child { grid-area: 2 / 1; }
-  .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > img { height: clamp(64px, 18dvh, 96px); aspect-ratio: auto; }
+  .weekly-notice-card:where(:not(.weekend-card)) .turn-notice-story > img {
+    width: auto;
+    max-width: 100%;
+    height: clamp(64px, 18dvh, 96px);
+    aspect-ratio: auto;
+    justify-self: center;
+  }
   .weekly-notice-page .lottery-portrait { width: min(40%, 120px); }
   :is(.cbc-news-card, .hours-card) .turn-notice-story > img {
     width: min(100%, 180px);
     height: auto;
     aspect-ratio: 3/2;
-    object-fit: contain;
-    justify-self: center;
   }
   .hours-card .turn-notice-story > img { width: min(100%, 300px); }
 }
@@ -185,6 +189,9 @@
   .weekend-card .turn-notice-story { grid-template-columns: minmax(0, 1fr); }
   .weekend-card .turn-notice-story > :first-child {
     grid-area: 1 / 1;
+    width: auto;
+    max-width: 100%;
+    justify-self: center;
     height: clamp(64px, 18dvh, 96px);
     aspect-ratio: auto;
   }
@@ -192,7 +199,5 @@
 }
 
 @media (max-height: 440px) {
-  .weekend-card .turn-notice-story { grid-template-columns: minmax(0, 1fr); }
-  .weekend-card .turn-notice-story > img { display: none; }
-  .weekend-card .turn-notice-story > :last-child { grid-area: 1 / 1; }
+  .weekly-notice-page .turn-notice-story > img { max-height: min(25dvh, 96px); }
 }

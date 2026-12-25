@@ -1,8 +1,9 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {openRooms} from '../../apps/server/rooms.mjs';
 import {apply,beginWeek,projectPlayer} from '../../packages/game-core/index.ts';
-import {openBrowser} from './browser.mjs';
+import {openBrowser,closeWeeklyUpdates} from './browser.mjs';
 import {openSeededLan} from './seeded-lan.mjs';
 
 const libraryName = 'Magic Bullet Book Repository';
@@ -56,6 +57,7 @@ async function withCareer(fixture,play) {
       return page;
     };
     const [host,page,peer] = await Promise.all(fixture.tokens.map(open));
+    await closeWeeklyUpdates(page);
     await button(page,'End Week').waitFor();
     await play({page,peer,host,baseURL});
   } finally {
@@ -72,6 +74,24 @@ async function state(page) {
 function responseFor(page,type) {
   return page.waitForResponse(response=>new URL(response.url()).pathname === '/api/action' &&
     response.request().postDataJSON()?.command?.type === type);
+}
+
+// Seed pre-change callbacks in the fixture only. The standalone server still
+// enforces office-only hiring when loading a room with outstanding offers.
+async function checkInactiveOffer(page,before,job) {
+  assert.equal(before.hiring.access.computer,false);
+  assert.deepEqual(before.hiring.jobs,[]);
+  const {code,seat,game} = await state(page);
+  const response = await page.request.post('/api/action',{headers:{Origin:new URL(page.url()).origin},
+    data:{command:{type:'acceptJobOffer',channel:'computer',job,quoteVersion:before.version,
+      id:'legacy-'+code,seat,week:game.week}}});
+  const reply = await response.json();
+  assert.equal(reply.receipt.ok,false);
+  assert.match(reply.receipt.message,/Employment Office/);
+  await page.reload();
+  const after = (await state(page)).player;
+  assert.deepEqual(after.hiring.offers,before.hiring.offers);
+  assert.deepEqual([after.job,after.cash,after.minutes],[before.job,before.cash,before.minutes]);
 }
 
 async function openLibrary(page) {
@@ -117,18 +137,18 @@ test('a LAN prerequisite stays selected through peer settlement and Study applie
   });
 });
 
-test('a remote Architecture plan resumes a partly paid prerequisite at Bovine', {timeout:60_000}, async()=>{
+test('an Employment Office Architecture plan resumes a partly paid prerequisite at Bovine', {timeout:60_000}, async()=>{
   const fixture = savedCareer(3,25,({at,send,player})=>{
     at('uni');
     for (const [course,levels] of [['course-programming',3],['course-data-structures',3]]) {
       for (let level=0;level<levels;level++) send({type:'studyCourse',course,quoteVersion:player().version});
     }
-    at('library');
+    at('employment');
   });
   await withCareer(fixture,async({page,peer})=>{
-    const search = await openLibrary(page);
-    await search.getByRole('searchbox',{name:'Search employers',exact:true}).fill('techno*bros*');
-    await search.locator('[data-hiring-job="techno:architect"]').click();
+    await button(page,'Employment Office').click();
+    const search = page.locator('.venue[data-venue="employment"]');
+    await search.locator('[data-job="techno:architect"]').click();
     const before = (await state(page)).player;
     const chosen = responseFor(page,'careerPlan');
     await button(search,'Plan at Bovine University').click();
@@ -136,9 +156,9 @@ test('a remote Architecture plan resumes a partly paid prerequisite at Bovine', 
     assert(planSaved.receipt.ok,planSaved.receipt.message);
     assert.equal(planSaved.snapshot.player.career.planTarget.id,'techno:architect');
     assert.deepEqual([planSaved.snapshot.player.cash,planSaved.snapshot.player.minutes],[before.cash,before.minutes]);
-    await button(search,'Go to Bovine University').click();
-    const trip = dialog(page,'Travel review');
-    await button(trip,'Confirm trip').click();
+    await button(search,'Close venue').click();
+    await search.waitFor({state:'hidden'});
+    await button(page,'Go to University').click();
     const plan = page.getByRole('region',{name:'Career plan for Software Architect',exact:true});
     await plan.getByText('Remaining tuition $420.00',{exact:true}).waitFor();
     await plan.getByText('Estimated study time 69h 30m',{exact:true}).waitFor();
@@ -166,7 +186,9 @@ test('a remote Architecture plan resumes a partly paid prerequisite at Bovine', 
   });
 });
 
-test('accepting a newly reopened callback preserves the other pending filing and reload shows the private hire', {timeout:50_000}, async()=>{
+test('saved callback and another pending filing respect current hiring access after reload', {timeout:50_000}, async t=>{
+  const legacy = !hiringRules.remoteEnabled();
+  if (legacy) t.mock.method(hiringRules,'remoteEnabled',()=>true);
   const target = 'pawn:counter';
   const fixture = savedCareer(4,100,seed=>{
     seed.at('library');
@@ -181,6 +203,7 @@ test('accepting a newly reopened callback preserves the other pending filing and
     const before = (await state(page)).player;
     assert.deepEqual(before.hiring.pending.map(({job,dueWeek})=>[job,dueWeek]),[['box-factory:folder',3]]);
     assert.deepEqual(before.hiring.offers.map(({job})=>job),[target]);
+    if (legacy) return checkInactiveOffer(page,before,target);
     assert.equal(before.hiring.jobs.find(job=>job.id === target).available,true);
     const jobs = await openLibrary(page);
     await button(jobs,'Applications and offers').click();
@@ -206,7 +229,9 @@ test('accepting a newly reopened callback preserves the other pending filing and
   });
 });
 
-test('declining another callback through acceptance retains paid history and a different Library filing uses the current market fee', {timeout:50_000}, async()=>{
+test('multiple saved callbacks preserve paid history and respect current hiring access', {timeout:50_000}, async t=>{
+  const legacy = !hiringRules.remoteEnabled();
+  if (legacy) t.mock.method(hiringRules,'remoteEnabled',()=>true);
   const fixture = savedCareer(38,100,seed=>{
     seed.at('library');
     const filed = ['slum:grounds','dollar:stock','liquor:shelf','corner:cashier','threads:sales'].map(seed.file);
@@ -221,6 +246,7 @@ test('declining another callback through acceptance retains paid history and a d
     const before = start.player;
     assert.equal(start.game.town.marketPercent,-5);
     assert.deepEqual(before.hiring.offers.map(offer=>offer.job),['dollar:stock','threads:sales']);
+    if (legacy) return checkInactiveOffer(page,before,'dollar:stock');
     const jobs = await openLibrary(page);
     await button(jobs,'Applications and offers').click();
     await jobs.locator('[data-hiring-job="dollar:stock"]').click();

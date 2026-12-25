@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {apply,beginWeek,createMatch,projectPlayer,projectPublic} from '../../packages/game-core/index.ts';
@@ -174,7 +175,8 @@ test('D009 a legacy appliance appraises at 70% of its catalog basis across two m
   assert.equal(g.player().food.coldCapacity,2);
 });
 
-test('D010 accepting a callback retires the private offered notices of exactly the auto-declined co-offers',()=>{
+test('retained remote hiring rules ? D010 accepting a callback retires the private offered notices of exactly the auto-declined co-offers',t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const g = game(38);
   g.at('library');
   for (const id of ['slum:grounds','dollar:stock','liquor:shelf','corner:cashier','threads:sales']) {

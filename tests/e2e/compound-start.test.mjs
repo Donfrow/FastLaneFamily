@@ -164,7 +164,7 @@ test('one private Ready settles the compound weekly start exactly once', {timeou
     await see(hours,/You lost 6 hours this week/)
     await buttons(hours,'Dismiss hours notice').click()
     const repair = notice(page,'Appliance repair notice')
-    await see(repair,'Mostly Quiet Microwave broke down. Paid $11.25 automatically to repair it.')
+    await see(repair,'Mostly Quiet Microwave broke down. You spent $11.25 to repair it.')
     await buttons(repair,'Dismiss repair notice').click()
     const spoiled = notice(page,'Food spoiled')
     await see(spoiled,'Fridge Door Fusilli · 2 meals')

@@ -212,14 +212,13 @@ test('Remote Phone apps pause venue music while the Library terminal preserves i
     await press(page, 'Phone').click();
 
     const phone = page.getByRole('dialog', { name: 'Phone' });
-    for (const app of ['Job Applications', 'Sherwood Prime']) {
-      await press(phone, app).click();
-      const dialog = page.getByRole('dialog', { name: app, exact: true });
-      await dialog.waitFor();
-      await quiet(page, 'bestbuyish|' + travel);
-      await press(dialog, app === 'Job Applications' ? 'Close Job Applications' : 'Back to Phone').click();
-      await waitForLive(page, 'bestbuyish');
-    }
+    assert.equal(await press(phone,'Job Applications').count(),0);
+    await press(phone,'Sherwood Prime').click();
+    const prime = page.getByRole('dialog',{name:'Sherwood Prime',exact:true});
+    await prime.waitFor();
+    await quiet(page,'bestbuyish|' + travel);
+    await press(prime,'Back to Phone').click();
+    await waitForLive(page,'bestbuyish');
 
     await press(phone, 'Close Phone').click();
     await press(store, 'Close venue').click();
@@ -228,9 +227,7 @@ test('Remote Phone apps pause venue music while the Library terminal preserves i
     await press(page, 'Confirm trip').click();
     const library = page.getByRole('region', { name: 'Magic Bullet Book Repository venue' });
     await waitForLive(page, 'bookdepot');
-    await press(library, 'Job Applications').click();
-    await page.getByRole('dialog', { name:'Job Applications', exact:true }).waitFor();
-    await waitForLive(page, 'bookdepot');
+    assert.equal(await press(library,'Job Applications').count(),0);
   } finally {
     await browser.close();
   }

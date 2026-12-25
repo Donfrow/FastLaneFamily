@@ -1,6 +1,6 @@
 # FastLaneFamily V2.4
 
-**V2.4 is the default for new games.** New games use connected cross streets across all six districts. Existing rooms keep their original routes. In portrait, maps start in **Fit**. Pinch to zoom, drag to explore and tap **Fit** to see the entire map again. **Names** brings storefront labels into view. **City Map** shows the whole town. Under **Game version**, select **V2.3**, **V2.2**, **V2.1** or **V2 (original)** during setup to use the previous interface. For network games the creator chooses once for everyone. Existing rooms keep their version. See [game versions and rollback](docs/VERSIONS.md).
+**New games default to the latest release, currently V2.4.** New games use connected cross streets across all six districts. Existing rooms keep their original routes. In portrait, maps start in **Fit**. Pinch to zoom, drag to explore and tap **Fit** to see the entire map again. **Names** brings storefront labels into view. **City Map** shows the whole town. Under **Game version**, select **V2.3**, **V2.2**, **V2.1** or **V2 (original)** during setup to switch releases. For network games the creator chooses once for everyone. Existing rooms keep their version. See [game versions and rollback](docs/VERSIONS.md).
 
 FastLaneFamily is the browser edition of Fewsters in the Fast Lane. Play with one to six players on a shared screen, take turns on two separate browsers, or play simultaneously over the network. Simultaneous play uses one device per player and a dedicated nonplaying host who can drive the TV, so three players use four devices. The host keeps the live city map visible and can remove a connected or disconnected player so the others can advance. The network server runs in the `FastLaneFamily` Docker container. The weekly life-sim game stays inside the VGA map, with portrait and landscape layouts for phones.
 
@@ -91,7 +91,13 @@ on the host map, then chooses **Find room** and **Join room**. Start from the ho
 map once the roster is ready. A disconnected player can use the same code and
 select their seat once it is listed as dropped.
 
-For a clean map on a second screen, choose **Enable TV display** from the dedicated host controls, then **Open TV display**. Move that browser window to the TV. To stop a running game, choose **End game** in either host window and confirm **End game for everyone**. A display opened with only the TV credential has no end-game control.
+Choose **Enable TV display** from the dedicated host controls. If the window doesn't open automatically, select **Open TV display**. Move that browser window to the TV. To stop a running game, choose **End game** in either host window and confirm **End game for everyone**. A display opened with only the TV credential has no end-game control.
+
+**Travel Cam** shows your character in the travel panel on phones and computers. The dedicated host and TV show a seat-colored card for each visible traveler. Everyone watching can see the travel method and active everyday outfit. A character who runs out of everyday clothes wears a barrel on foot or a patched potato sack on a ride. The camera excludes club costumes. Walkers swing their arms and their heads and shoulders rise slightly with each step. Reduced motion keeps the scene still. [Preview the travel scenes](docs/travel-cam.png) or [watch Mason and Cali walk](docs/travel-walk.png).
+
+Open **Phone → Leave Game** and confirm to leave. On a shared screen this closes the local match for everyone. In a network room your seat keeps its job, balance, belongings, remaining time and gameplay settings. Your turn waits for a return, takeover or host Kick. Rejoin using the room code in the same browser. A host-approved replacement on another device also continues where you left off. Sound, motion and display preferences stay on each device.
+
+The host can choose **Yes** or **No** under **Prevent player from rejoining?** when kicking a player. Choose **Allow [name] to rejoin** in the player controls to undo a block. Kick clears the seat's progress and frees its job, even if you allow rejoining. Players can request an available seat with the room code. A cleared seat starts fresh next week if play is underway.
 
 When a player requests permission to rejoin, the host can select **Approve Seat** in the TV display’s **Rejoin requests** panel. Use **Exit TV display** to return to the full host controls.
 

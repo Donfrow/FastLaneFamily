@@ -49,7 +49,7 @@ test('an automatic repair debits once and retains the cold stock before notice p
   const reloaded = JSON.parse(JSON.stringify(owner))
   for (let read=0; read<2; read++) {
     const view = foodProjection(reloaded,true)
-    assert.match(view.repairNotice,/Paid \$14\.25 automatically to repair it/)
+    assert.match(view.repairNotice,/You spent \$14\.25 to repair it/)
     assert.equal(reloaded.cash,18_575)
     assert.equal(view.appliances[0].condition,'working')
     assert.equal(view.coldUsed,4)

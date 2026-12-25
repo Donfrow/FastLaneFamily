@@ -11,8 +11,15 @@ const venues = [
   ['Main Street','Poutine Palace','poutine-palace-employee-layer','poutine-palace-employee-talking'],
 ];
 
+async function choose(page,name,label) {
+  if (await button(page,name).isVisible()) {
+    await button(page,name).tap();
+    await button(page.getByRole('dialog',{name,exact:true}),label).tap();
+  } else await page.getByRole('combobox',{name,exact:true}).selectOption({label});
+}
+
 async function visit(page,district,name) {
-  await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:district});
+  await choose(page,'Map view',district);
   await button(page,name).click();
   const destination = page.getByRole('region',{name:`${name} venue`,exact:true});
   const review = page.getByRole('dialog',{name:'Travel review',exact:true});
@@ -51,16 +58,17 @@ test('venue speech stays above a scrolling catalog and can be dismissed',{timeou
         return list.scrollTop > 0;
       }));
       const greeting = office.locator('.greeting');
-      const aboveCatalog = await greeting.evaluate(bubble=>{
+      const aboveControls = await greeting.evaluate(bubble=>{
         const message = bubble.getBoundingClientRect();
-        const list = bubble.closest('.venue').querySelector('.catalog').getBoundingClientRect();
+        // The phone places office filters above the catalog, level with the clerk.
+        const list = bubble.closest('.venue').querySelector(innerWidth < 500 ? '.rail' : '.catalog').getBoundingClientRect();
         const left = Math.max(message.left,list.left);
         const right = Math.min(message.right,list.right);
         const top = Math.max(message.top,list.top);
         const bottom = Math.min(message.bottom,list.bottom);
         return left < right && top < bottom && bubble.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2));
       });
-      assert(aboveCatalog,`The greeting should paint over the scrolled catalog at ${viewport.width}px`);
+      assert(aboveControls,`The greeting should paint over the office controls at ${viewport.width}px`);
       await button(office,'Dismiss greeting').click();
       await greeting.waitFor({state:'hidden'});
       assert(await catalog.evaluate(list=>list.scrollTop > 0));
@@ -81,7 +89,7 @@ test('frozen clerk mouth frames stay in register on desktop and touch and stop a
       page.setDefaultTimeout(8_000);
       await page.goto(entry);
       await button(page,'Play on one screen').click();
-      await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('1');
+      await choose(page,'Players','1');
       await button(page,'Start game').click();
       await button(page,'Ready').click();
       for (const [district,name,rest,speech] of venues) {

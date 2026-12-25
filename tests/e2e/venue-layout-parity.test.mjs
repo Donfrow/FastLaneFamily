@@ -245,8 +245,8 @@ test('Every V2 building keeps the Dollarish footprint for its current map frame'
       assert.deepEqual(mismatches, [], 'compared with Dollarish at the same viewport');
       for (const [profile, rows] of Object.entries(result)) {
         assert.deepEqual(rows.bank.leftControls.slice(0, 3), ['Savings', 'Loans', 'Stock Exchange'], profile);
-        assert.deepEqual(rows.library.leftControls.slice(0, 4),
-          ['Job Applications', 'Online Payments', 'Online Brokerage', profile === 'phone' ? 'Choose an option' : 'All'], profile);
+        assert.deepEqual(rows.library.leftControls.slice(0, 3),
+          ['Online Payments', 'Online Brokerage', profile === 'phone' ? 'Choose an option' : 'All'], profile);
         assert.deepEqual(rows.hospital.centerControls.slice(0, 4), ['Doctor visit', 'See doctor', 'Dietician', 'See Dietician'], profile);
       }
     }

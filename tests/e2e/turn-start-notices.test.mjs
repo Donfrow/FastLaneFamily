@@ -171,7 +171,24 @@ test('The last notice opens the town newspaper directly after a weekend and hour
       await btn(page,'End Week').tap();
     }
     await btn(page,'Ready').tap();
+    async function checkArtwork(card) {
+      const image = card.locator('.turn-notice-story > img');
+      await image.waitFor();
+      await image.evaluate(img=>img.decode());
+      for (const [width,height] of [[320,568],[568,320],[844,390],[390,844]]) {
+        await page.setViewportSize({width,height});
+        assert(await image.evaluate(img=>{
+          const rect = img.getBoundingClientRect();
+          const area = img.closest('.weekly-notice-page').getBoundingClientRect();
+          return getComputedStyle(img).objectFit === 'contain' && rect.width > 0 && rect.height > 0 &&
+            rect.top >= area.top-1 && rect.bottom <= area.bottom+1 &&
+            rect.left >= area.left-1 && rect.right <= area.right+1;
+        }),`Full artwork visible at ${width}x${height}`);
+      }
+    }
+    await checkArtwork(weekend(page));
     await usualHunger(page);
+    await checkArtwork(hours(page));
     const paper = dialog(page,'CBC Town Edition');
     assert.equal(await paper.count(),0);
     await btn(hours(page),'Dismiss hours notice').tap();
@@ -214,7 +231,7 @@ test('B060 the public headline follows the first Classic start gate and private 
     const beforeInterview = await remaining();
     await desk.locator('[data-news-action="cbcHardship"]').click();
     const submit = desk.locator('[data-news-submit="cbcHardship"]');
-    assert.equal(await submit.innerText(),'Sell Story $6.00 · 1h');
+    assert.equal(await submit.innerText(),'Sell Story $18.00 · 1h');
     await desk.locator('.press-desk-inspector').getByText(/Low Health or recent hardship can raise the payout/).waitFor();
     await HUD(page, '$1800.00');
     assert.equal(await remaining(), beforeInterview);
@@ -225,7 +242,7 @@ test('B060 the public headline follows the first Classic start gate and private 
     assert(frozenNews.includes(frozenLine));
     await see(speech, frozenLine);
     assert.notEqual(entryGreeting, frozenLine);
-    await HUD(page, '$1806.00');
+    await HUD(page, '$1818.00');
     assert.equal(await remaining(), beforeInterview - 60);
     assert(await submit.isDisabled());
     await btn(desk, 'Close venue').click();
@@ -236,7 +253,7 @@ test('B060 the public headline follows the first Classic start gate and private 
     await HUD(page, '1/1');
     await btn(page, 'End Week').click();
     await see(page, `Pass to ${neighbor}`);
-    assert.doesNotMatch(await board.innerText(), /hardship interview|CBC Profiles|\$1806\.00/);
+    assert.doesNotMatch(await board.innerText(), /hardship interview|CBC Profiles|\$1818\.00/);
     await btn(page, 'Ready').click();
     await HUD(page, '$1800.00');
 
@@ -306,7 +323,7 @@ test('B057 the same published employer story gives two tipsters different privat
     async function fileTip() {
       const desk = await travel(page, 'Main Street', 'Cry Blame Compensate News');
       await desk.locator('[data-news-submit="cbcTip"]').click();
-      await see(desk, /CBC paid \$15\.00 for your tip about Poutine Palace/);
+      await see(desk, /CBC paid \$45\.00 for your tip about Poutine Palace/);
     }
 
     await fileTip();

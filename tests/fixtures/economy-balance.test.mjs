@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {apply,beginWeek,createMatch,garbageProfile,locations,projectPlayer,quoteTravel} from '../../packages/game-core/index.ts'
-import {prepareDeliveryArrivals,prepareRecurringFood} from '../../packages/game-core/delivery.ts'
+import {phoneRoundEvent,prepareDeliveryArrivals,prepareRecurringFood} from '../../packages/game-core/delivery.ts'
 import {resolveGarbage} from '../../packages/game-core/garbage.ts'
 import {activateLease,settleHousing} from '../../packages/game-core/housing.ts'
 import {prepareTransportWeek} from '../../packages/game-core/travel-modes.ts'
@@ -136,25 +136,30 @@ test('balanced phones use matching manual and automatic plan charges and model-b
   const [renewal] = prepareDeliveryArrivals(seat,seat.delivery.phone.dueWeek,{balanced:true})
   assert.equal(renewal.amount,1600)
   assert.equal(seat.cash,before-1600)
+  assert.equal(phoneRoundEvent(seat,()=>0.15,{balanced:true}).message,
+    'Your phone screen cracked. You spent $52.50 to repair it.')
 })
 
-test('a depleted bike requires a paid home repair, with the quote based on its replacement price', () => {
+test('a depleted bike is automatically repaired at the replacement-based price, capped at available cash', () => {
   const g = game(2)
   g.at('wally')
   g.send({type:'buy',item:'bike'})
   g.at('slum')
   const seat = g.state.seats[0]
-  seat.cash = 0
-  seat.transport.riddenBike = 'bike'
-  prepareTransportWeek(seat,2,()=>0,{balanced:true})
-  assert.equal(seat.transport.bike.remaining,0)
-  assert.equal(g.player().transport.bikeRepair.price,3300)
+  const minutes = seat.minutes
+  for (const [week,cash] of [[2,3300],[3,50],[4,0]]) {
+    seat.cash = cash
+    seat.transport.riddenBike = 'bike'
+    const [event] = prepareTransportWeek(seat,week,()=>0,{balanced:true})
+    assert.equal(event.amount,cash)
+    assert.equal(event.message,cash ? `Your bike set broke. You spent $${(cash/100).toFixed(2)} to repair it.`
+      : 'Your bike set broke. It was repaired at no charge.')
+    assert.equal(seat.cash,0)
+    assert.equal(seat.transport.bike.remaining,1)
+    assert.deepEqual(prepareTransportWeek(seat,week,()=>0,{balanced:true}),[])
+  }
   g.send({type:'repairBike'},false)
-  seat.cash = 3300
-  assert.equal(g.send({type:'repairBike'}).amount,3300)
-  assert.equal(g.player().transport.bike.remaining,1)
-  assert.equal(g.player().ledger.shoppingPurchases,22000+3300)
-  assert.equal(g.player().minutes,3480)
+  assert.equal(g.player().minutes,minutes)
 })
 
 test('phone orders quote and lock the same durable base prices shown at the shop', () => {

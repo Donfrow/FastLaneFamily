@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {apply,beginWeek,createMatch,projectPlayer,projectPublic} from '../../packages/game-core/index.ts';
@@ -80,13 +81,18 @@ test('a short buffet visit spends the minutes left and does not create time debt
   assert.equal(game.player.recap.foodPurchases,2000);
 });
 
-test('leaving an eligible casino visit ends the comp even if the player has not redeemed it',()=>{
+test('an unused buffet comp survives leaving the casino until its first redemption',()=>{
   const game = scenario('casino',240);
   game.send({type:'casinoWager',game:'dice',amount:20000});
   assert.equal(game.player.services.casino.buffet.price,0);
   game.send({type:'closeVenue'});
   const casino = game.player.services.casino;
-  assert.deepEqual([casino.buffet.price,casino.compUsed,casino.staked],[2000,true,20000]);
+  assert.deepEqual([casino.buffet.price,casino.compUsed,casino.staked],[0,false,20000]);
+  const cash = game.player.cash;
+  assert.equal(game.send({type:"casinoBuffet"}).amount,0);
+  assert.equal(game.player.cash,cash);
+  game.send({type:"closeVenue"});
+  assert.equal(game.player.services.casino.buffet.price,2000);
 });
 
 test('a doctor overrun is attributed to the previous visit after save and next personal start',()=>{
@@ -121,7 +127,8 @@ test('a course overrun identifies study and preserves paid tuition without a sec
   assert.equal(game.player.education.courses.find(row=>row.id===course.id).price,0);
 });
 
-test('a short online application records the quoted excess separately from the library fee',()=>{
+test('retained remote hiring rules ? a short online application records the quoted excess separately from the library fee',t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const game = scenario('library',4);
   const job = game.player.hiring.jobs.find(row=>row.id==='dollar:stock');
   assert.equal(game.send({type:'fileJobApplication',job:job.id,channel:'computer',vacancyVersion:job.version}).amount,500);

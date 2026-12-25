@@ -19,7 +19,7 @@ The lifecycle below describes local turn order. Simultaneous mode uses the same 
 | Act | Travel or use venue, phone, or home actions. Money, time, eligibility, availability, and location must be checked when confirming. Settings and camera inspection consume no time. |
 | Settle | End Week, road exhaustion, or a final action triggers settlement through its specified path. Expire offers, Auto Eat missing meals, settle caffeine and diet, settle housing then loan payments, and review attendance. Save a private recap and check victory. If play continues, set that seat's next home/time state and hand off in order. |
 
-Base weekly time applies before hunger, item effects, club fatigue, and any pre-allocated personal losses. Actions that support voluntary overrun carry excess into the next personal week, after normal penalties, until fully applied. Work, park Relax, and scooter repair cap or require available hours. Travel exhaustion consumes the available route segment and settles with no action-time carryover. At a VGA building, spending the last hour plays the end-of-time sound and keeps applicable zero-time actions available until exit, following the project venue standard. A week that opens with zero hours can still have zero-time actions until explicit End Week. Verify venue exceptions against the live close/settle paths before porting.
+Base weekly time applies before hunger, item effects, club fatigue, and any pre-allocated personal losses. Actions that support voluntary overrun carry excess into the next personal week, after normal penalties, until fully applied. Work and park Relax use only available hours. Travel exhaustion consumes the available route segment and settles with no action-time carryover. At a VGA building, spending the last hour plays the end-of-time sound and keeps applicable zero-time actions available until exit, following the project venue standard. A week that opens with zero hours can still have zero-time actions until explicit End Week. Verify venue exceptions against the live close/settle paths before porting.
 
 ## Board and destinations
 
@@ -37,3 +37,23 @@ The Neighborhood view shows one district. City Map shows the whole town. Camera 
 Walking is always available. Bikes and scooters require a usable vehicle or demo access. Rideshare needs a working Fewster Smart or guided access. Each new rideshare trip costs $4 plus $1 per route distance unit before market adjustments. Chauffeur grants weekly service for $350 in balanced matches and $1,500 in legacy matches, with complimentary access for eligible Presidents and demo profiles. Keep travel mode preference per player. A failed chauffeur renewal falls back to the fastest affordable mode and always asks before charging a fallback fare. Ordinary trips that can reach their destination are reviewed if **Confirm Travel Destination** is enabled. The setting starts off, and the Work, Fast Food, Home and Bovine icons bypass that optional prompt. Redirect immediately from the pawn's current road position and preserve accrued time, distance and one rideshare base fare. On interruption, charge only traveled distance plus base fare. A completed trip opens its venue unless settlement takes over. A canceled review changes neither funds nor position. See the [frozen travel rules](../reference/v1/fewsters-travel.js).
 
 Venue availability comes from data plus player eligibility. Retail uses category and purchase actions. A service venue exposes its own actions. Employment follows the held job and workplace, independent of the venue’s retail category. A venue with no eligible actions still opens its information panel. Living at an apartment exposes the interior, inventory, and powered computer where applicable. Visiting another home shows its rental offer. [SHOP-INTERFACE.md](../../FewstersInTheFastLane/SHOP-INTERFACE.md) controls layout, portraits, speech, previews, and action placement.
+
+## Employment and travel in current games
+
+Only the Employment Office accepts job applications. The phone, library and home computer application screens and commands remain in the code for possible future use. The remote hiring switch in `packages/game-core/hiring.ts` disables access, including job alerts. Venues show the player's own work controls. The Cracker Factory's Big Wheel is a management position.
+
+Work pays for at most eight hours per shift. Work for Week repeats until time runs out. Both pay for the actual minutes of the last shift. No unfinished shift carries forward. Club tips are extra pay based on the minutes worked and a random crowd each shift. Stage roles also factor in health and costume bonuses. There is no shift or weekly tip limit. Late shifts have a separate recovery penalty.
+
+Every phone has a Go to directory. Choosing a destination follows normal travel rules. Street protests block junction approaches or bridges with alternate routes. A workplace protest closes the venue and marks its frontage.
+
+An earned casino buffet stays available until redeemed that week. The first free serving covers the rest of that visit. New breakdowns are repaired automatically when they happen. The fee is limited to cash on hand, with no extra trip or time charge.
+
+## CBC payments and market events
+
+In economy version 2, CBC pays $45 for a tip about your current employer. A sob story earns $18 plus $2 for each ten points of Health below 90, rounding up to a maximum of four increments. Recent hardship adds $10. Both actions take one hour each and pay once per week at current market prices.
+
+Viewer donations are separate. At tier 1, including unemployment, there is a 35% chance of receiving $30–$75. At tier 10 the chance is 20% and the range is $10–$30. Intermediate tiers fall between these endpoints. The job tier at the interview determines the odds and base range. Next week's prices apply when donations arrive. A story can also draw no response or trigger backlash. Legacy economy games keep their previous payouts.
+
+Starting in Week 2, each eligible week has a 12% chance of starting a market event. With 19 eligible rolls, a 20-week game has about a 91% chance of seeing at least one event. Of new events, 45% are inflation, 35% deflation and 20% a market crash. The guided seed 42 protest takes priority in Week 2.
+
+The new rate applies to future rolls in ongoing rooms too. Already prepared weeks stay intact. A market event keeps its rate through its final week, and the next event can start the following week.

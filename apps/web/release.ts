@@ -1,6 +1,6 @@
 // The UI release is independent of the economy and opening profile.
-export type GameVersion = '2' | '2.1' | '2.2' | '2.3' | '2.4'
-export const defaultRelease:GameVersion = '2.4'
+import type {GameVersion} from '../../packages/game-core/releases.ts'
+export {defaultRelease,type GameVersion} from '../../packages/game-core/releases.ts'
 
 export function setRelease(version:GameVersion, grid=false) {
   document.documentElement.toggleAttribute("data-grid", (version === "2.3" || version === "2.4") && grid)

@@ -215,17 +215,29 @@ function routeMarkup(seats:readonly PublicSeat[],frame:Frame) {
   return `<svg class="public-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${outlines.join('')}${colors.join('')}</svg>`
 }
 
+function frontage([x,y,width,height]:number[]) {
+  const below = y + height / 2 < 88
+  const center = y + (below ? height : -height) / 2
+  return {below,position:[x,center],start:[x-width*.4,center],end:[x+width*.4,center]}
+}
+
+function protestFrontage(frame:Frame,view?:BoardView) {
+  const protest = view?.town.protest
+  const venue = protest?.venue ?? (protest?.road === 'industry-lower-east:warehouse' ? 'warehouse' : undefined)
+  const lot = venue && frame.lots[venue]
+  return lot ? frontage(lot) : undefined
+}
+
 function protestMarkup(map:string, frame:Frame, view?:BoardView) {
   const protest = view?.town.protest
   if (!protest) return ''
-  const lot = protest.venue ? frame.lots[protest.venue] : undefined
+  const door = protestFrontage(frame,view)
   const road = (view?.town.grid ? gridRoads : roads).find(road => road.id === protest.road)
   let position:Point | undefined
   let below = false
-  if (lot) {
-    const [x,y,,height] = lot
-    below = y + height / 2 < 88
-    position = [x,y + (below ? height : -height) / 2]
+  if (door) {
+    below = door.below
+    position = door.position
   } else if (road) {
     below = map === 'city' && (road.a === 'warehouse' || road.b === 'warehouse')
     position = roadSegments(frame,road.a,road.b,0,0.5).at(-1)?.end
@@ -237,16 +249,16 @@ function protestMarkup(map:string, frame:Frame, view?:BoardView) {
 
 // Use the same road geometry and closures as the fare review. This is a
 // visual preview only. The actual trip still requires confirmation.
-export function previewPortraitRoute(board:HTMLElement,player:Parameters<typeof travelQuote>[0],town:BoardView['town']) {
+export function previewPortraitRoute(board:HTMLElement,player:Parameters<typeof travelQuote>[0],town:BoardView['town'],review?:string) {
   if (!isV22() || player.trip) return
   const choices = board.querySelector<HTMLSelectElement>('select[data-map-icon="destination-list"]')
   const frame = board.querySelector<HTMLElement>('.map-frame')
   if (!choices || !frame) return
   const draw = () => {
     frame.querySelector('.portrait-route')?.remove()
-    if (!choices.value || !frame.querySelector('.destination[data-selected]')) return
+    if (!review && (!choices.value || !frame.querySelector('.destination[data-selected]'))) return
     const map = frame.dataset.map!
-    const quote = travelQuote(player,town,choices.value,'walk')
+    const quote = travelQuote(player,town,review ?? choices.value,'walk')
     if (!quote || needsCityRoute(map,quote.nodes)) return
     const atlas = mapAtlas()
     const segments = quote.nodes.slice(1).flatMap((to,i)=>roadSegments(atlas[map],quote.nodes[i],to,0,1))
@@ -310,7 +322,10 @@ export function mapMarkup(map: string, view?: BoardView, interactive = false, wo
     const approach = corner || road.id === 'industry-lower-east:warehouse'
     const segments = roadSegments(frame,road.a,road.b,corner ? 0.4 : 0.25,approach ? 1 : 0.75)
     let marker = segments.sort((a,b)=>roadLength(b,frame.size)-roadLength(a,frame.size))[0]
-    if (map === 'city' && road.kind === 'bridge') {
+    const protest = view?.town.protest
+    const door = protest?.road === road.id && protestFrontage(frame,view)
+    if (door) marker = door
+    else if (map === 'city' && road.kind === 'bridge') {
       const river = roadSegments(frame,road.a,road.b,0,1).find(({start,end})=>
         Math.min(start[0],end[0]) <= 67.2 && Math.max(start[0],end[0]) > 67.2)
       if (river) {

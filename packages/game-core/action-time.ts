@@ -1,6 +1,11 @@
 export type TimeLoss = {reason:string; minutes:number}
 type ActionClock = {minutes:number; actionCarryover?:number; carryoverSources?:TimeLoss[]}
 
+// Work ends at the weekly boundary. Only these minutes earn wages and experience.
+export function workShiftMinutes(remaining:number) {
+  return Math.max(0,Math.min(8*60,remaining))
+}
+
 function outstanding(clock:ActionClock):TimeLoss[] {
   const sources = clock.carryoverSources ?? []
   const unnamed = (clock.actionCarryover ?? 0) - sources.reduce((total,source)=>total+source.minutes,0)

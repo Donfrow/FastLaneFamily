@@ -84,8 +84,8 @@ function casinoSections(player:Player, selected:string|null, stake:string, showT
     ? Math.round(offer.price*(game === 'dice' ? 16 : 47)/10) : 0
   const terms = offer.caption+(payout > 0 ? ` Win ${money(payout-offer.price)} net or lose ${money(offer.price)}.` : '')
   const progress = casino.buffetPaid ? 'Buffet pass covers the rest of this visit.' : casino.buffet.price === 0
-    ? 'Free buffet for the rest of this visit.' : casino.compUsed ? 'Buffet comp ended when you left the casino.'
-    : `Buffet comp this week · ${money(casino.staked)} wagered`
+    ? 'Your free buffet is ready.' : casino.compUsed ? 'Free buffet already used this week.'
+    : `Wagered ${money(casino.staked)} of ${money(casino.compTarget)} toward a free buffet.`
   const field = buffet ? '' : `<div class="casino-wager-field"><label for="casino-stake">Wager ($)</label><div class="casino-wager-amount">
     <input id="casino-stake" name="service-stake" data-service-stake type="text" inputmode="decimal" maxlength="16" value="${escape(stake)}" ${locked ? 'disabled' : ''}>
     ${action('casino-max','Max',`aria-label="Max wager using cash on hand"${locked || player.cash < casino.minimumWager ? ' disabled' : ''}`)}</div></div>`

@@ -111,9 +111,9 @@ function centerContext(pane:string,player:Player,showTimes = true) {
   return ''
 }
 
-function venueLayout(pane:string,category:string|null,retail:boolean,warehouseClosed:boolean,workplace:boolean,brokerage:boolean) {
+function venueLayout(pane:string,retail:boolean,warehouseClosed:boolean,workplace:boolean,brokerage:boolean) {
   if (workplace) return warehouseClosed ? 'closed-workplace' : 'workplace'
-  if (pane === 'bare') return category === 'roles' ? 'club-roles' : 'club-stage'
+  if (pane === 'bare') return 'club-stage'
   if (brokerage) return 'brokerage'
   if (pane === 'uni') return 'university'
   if (['hospital','casino','pawn','cinema','bank'].includes(pane)) return pane
@@ -144,7 +144,7 @@ export function venueView(player:Player, view: VenueState) {
   const cinema = program ? cinemaSections(program,view.showActionTimes,view.showStatInfo) : null
   const activity = serviceVenue(pane) && !cinema ? serviceSections(pane,player,selection,
     view.serviceStake ?? '10.00',view.showActionTimes,view.feedback?.kind === 'consultation',casinoStage) : null
-  const club = pane === 'bare' ? clubSections(player,category,selection,view,view.showStatInfo,view.showActionTimes) : null
+  const club = pane === 'bare' ? clubSections(player,view.showStatInfo,view.showActionTimes) : null
   const news = pane === 'news' ? newsSections(player,selection,view.newsTarget,view.showActionTimes,view.showStatInfo,view.newsResult) : null
   const library = pane === 'library'
   if (library && view.bankOpen && category === 'payments' && player.bank.accessible) {
@@ -163,7 +163,7 @@ export function venueView(player:Player, view: VenueState) {
   const retail = !activity && !service && !workplace && categories.length > 0
   const retailSubview = retail && isRetailSubview(pane,category,view.bankOpen)
   const retailResult = retailSubview ? view.retailResult : undefined
-  const layout = venueLayout(pane,category,retail,warehouseClosed,Boolean(workplace),library && Boolean(bank))
+  const layout = venueLayout(pane,retail,warehouseClosed,Boolean(workplace),library && Boolean(bank))
   const context = centerContext(pane,player,view.showActionTimes)
   const showCash = pane === 'casino' || Boolean(retail || club || bank || pawn || news)
   const cash = pane === 'casino' ? view.casinoPendingCash ?? (revealingWager && view.casinoResult ? view.casinoResult.previousCash : player.cash)
@@ -230,7 +230,7 @@ export function venueView(player:Player, view: VenueState) {
       </aside>
       <section class="catalog${scrollServices || retail ? ' career-catalog' : ''}${retail ? ' retail-items' : ''}"${pane === 'employment' ? ' id="office-catalog"' : ''} aria-label="Catalog and services">
         ${context ? `<p class="venue-context">${escape(context)}</p>` : ''}
-        ${club && category !== 'roles' ? `<div class="club-stage-composition">${clubStageMarkup({costume:view.stageCostume,
+        ${club ? `<div class="club-stage-composition">${clubStageMarkup({costume:view.stageCostume,
           flourishedAt:view.stageFlourishedAt,reducedMotion:view.stageReducedMotion})}${club.catalog}</div>`
           : activity?.catalog ?? service?.catalog ?? workplace?.catalog ?? ((cinema?.catalog ?? '')+(retail ? retailCatalog(group,player,selection,view.showActionTimes) : '')+(retailRole?.catalog ?? ''))}
         ${hasWork && !workplace && !usesRetailWorkRole ? `<p class="shift">${job.title} · ${money(player.career.hourly)}/hour</p>

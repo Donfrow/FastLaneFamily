@@ -154,7 +154,7 @@ test('one serialized turn start orders the packaged fridge, prize, weekend cost,
   assert.equal(cash,preparedCash+10000-787-1125)
   assert.equal(cash,13008)
   assert.equal(minutes,3180)
-  assert.equal(food.repairNotice,'Mostly Quiet Microwave broke down. Paid $11.25 automatically to repair it.')
+  assert.equal(food.repairNotice,'Mostly Quiet Microwave broke down. You spent $11.25 to repair it.')
   assert.equal(food.appliances.find(copy=>copy.item.id==='dave-microwave').condition,'working')
   assert.equal(food.appliances.find(copy=>copy.item.id==='wally-mini-fridge').paidPrice,11400)
   assert.deepEqual(food.spoilage,{coldUsed:4,coldCapacity:4})

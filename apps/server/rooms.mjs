@@ -1,7 +1,10 @@
 import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { apply, beginWeek, createMatch, portraitForSeat, portraits, projectPlayer, projectPublic, removeSeat } from '../../packages/game-core/index.ts';
+import { defaultRelease, isGameVersion, releases } from '../../packages/game-core/releases.ts';
+import { apply, beginWeek, createMatch, portraitForSeat, portraits, projectPlayer, projectPublic, removeSeat, resetRemovedSeat, restoreSeat } from '../../packages/game-core/index.ts';
 import { tripDeadline, tripRevision } from '../../packages/game-core/travel-redirect.ts';
+import { activeWorkClothes } from '../../packages/game-core/retail.ts';
+import { isTravelMode } from '../../packages/game-core/travel-modes.ts';
 
 const roomAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const lobbyLifetime = 2 * 60 * 60 * 1000;
@@ -43,7 +46,11 @@ export function allowsTurnCast(room) {
 }
 
 export function canManage(room, session) {
-  return session.role === 'host' || (isPlayerManagedMode(room.mode) && session.seat === 1);
+  return session.role === 'host' || (isPlayerManagedMode(room.mode) && session.seat === (room.managerSeat ?? 1));
+}
+
+export function blockedSeats(room) {
+  return room.match?.phase === 'over' ? [] : room.seats.filter(seat => seat.blocked).map(({id,name}) => ({id,name}));
 }
 
 export function pendingRejoins(room, now = Date.now()) {
@@ -83,8 +90,13 @@ export function snapshot(room, session, now = Date.now(), publicBoard = projectP
     ? { week: match.week, phase: match.phase, active: match.active, winners: [...match.winners] }
     : hidesPlayerTurns ? projectPublic(match) : publicBoard(match);
   if (game && hidesPlayerTurns && !hiddenTurn) game.seats = game.seats.filter(seat => seat.id === session.seat);
+  // Freeze public pawns too, without exposing the private route or redirect quote.
+  for (const current of game?.seats ?? []) {
+    const pausedAt = room.seats[current.id - 1]?.pausedAt;
+    if (pausedAt != null && current.trip && !current.trip.hold) current.trip.hold = {pausedAt};
+  }
   const view = {
-    type: 'snapshot',
+    type: 'snapshot', grid: room.grid === true,
     gameVersion: room.gameVersion ?? '2',
     role: session.role,
     mode: room.mode ?? 'simultaneous',
@@ -96,11 +108,25 @@ export function snapshot(room, session, now = Date.now(), publicBoard = projectP
     ...(room.mode && room.mode !== 'simultaneous'
       ? { bulletin: hiddenTurn ? null : turnBulletin(room, game) } : {}),
     ...(room.mode === 'device-turns' ? { hidePlayerTurns: room.hidePlayerTurns ?? false } : {}),
-    seats: room.seats.filter(seat => seat.presence !== 'removed' || match?.winners.includes(seat.id)).map(rosterEntry),
+    seats: room.seats.filter(seat => match?.seats[seat.id - 1]?.phase !== 'removed' || match?.winners.includes(seat.id)).map(rosterEntry),
   };
+  // The board can be shared with other sessions. Keep the TV wardrobe off that object.
+  if ((session.role === 'display' || session.role === 'host') && game?.phase === 'active' && !room.endedByHost) {
+    for (const current of game.seats ?? []) {
+      if (!current.trip || current.phase !== 'playing' || (game.active != null && current.id !== game.active)) continue;
+      const {trip, retail} = match.seats[current.id - 1];
+      if (!isTravelMode(trip?.mode)) continue;
+      const clothes = retail?.clothes && activeWorkClothes(retail);
+      const outfit = !retail?.clothes ? 'unknown' : !clothes ? 'empty' :
+        ['threads-casual', 'threads-dress', 'threads-business'].includes(clothes.id) ? clothes.id : 'unknown';
+      view.travelLooks ??= {};
+      view.travelLooks[current.id] = {mode: trip.mode, outfit};
+    }
+  }
   if (room.endedByHost) view.endedByHost = true;
   if (canManage(room, session)) {
     view.pending = pendingRejoins(room, now);
+    view.blocked = blockedSeats(room);
   }
   if (session.role === 'player') {
     if (canManage(room, session)) view.manager = true;
@@ -168,9 +194,9 @@ export function openRooms(path, { grace, briefing, changed }) {
     };
   }
 
-  function create({ gameVersion = '2.4', capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
+  function create({ gameVersion = defaultRelease, capacity, seed, mode, name, portrait, advancedFood, studyPercent, careerTime, transportProfile, home, startingCash, hidePlayerTurns = false,
     openingProfile, initialScene, cbcPenalty, targets }, now) {
-    requireRoom(gameVersion === '2.4' || gameVersion === '2.3' || gameVersion === '2.2' || gameVersion === '2.1' || gameVersion === '2', 400, 'Choose V2.4, V2.3, V2.2, V2.1 or V2.');
+    requireRoom(isGameVersion(gameVersion), 400, `Choose a game version from ${releases.map(v => 'V'+v).join(', ')}.`);
     let code;
     do {
       code = Array.from({ length: 6 }, () => roomAlphabet[randomInt(roomAlphabet.length)]).join('');
@@ -193,7 +219,7 @@ export function openRooms(path, { grace, briefing, changed }) {
   function recoverHost(room, secret, now) {
     requireRoom(room.hostRecovery && verifier(secret) === room.hostRecovery, 403, 'The host recovery secret is invalid or has already been used.');
     const token = newToken();
-    if (isPlayerManagedMode(room.mode)) grant(room, room.seats[0], verifier(token), now);
+    if (isPlayerManagedMode(room.mode)) grant(room, room.seats[(room.managerSeat ?? 1)-1], verifier(token), now);
     else room.host = verifier(token);
     room.hostRecovery = null;
     save(room);
@@ -222,7 +248,7 @@ export function openRooms(path, { grace, briefing, changed }) {
       ended: room.match?.phase === 'over',
       openSeats: room.match ? 0 : room.capacity - room.seats.length,
       ...(!room.match ? { portraits: lobbyPortraits(room) } : {}),
-      dropped: room.match?.phase === 'over' ? [] : room.seats.filter(seat => seat.presence === 'dropped').map(({ id, name }) => ({ id, name })),
+      dropped: room.match?.phase === 'over' ? [] : room.seats.filter(seat => seat.presence === 'dropped' && !seat.blocked).map(({ id, name }) => ({ id, name })),
     };
   }
 
@@ -247,11 +273,12 @@ export function openRooms(path, { grace, briefing, changed }) {
     save(room);
   }
 
-  function rejoin(room, id, token, now) {
+  function rejoin(room, id, token, now, returnToken) {
     requireRoom(room.match?.phase !== 'over', 409, 'This match has ended.');
     const seat = room.seats[id - 1];
-    requireRoom(seat?.presence === 'dropped', 409, 'Select a dropped seat that is still available.');
-    if (authorize(room, token, { allowDropped: true })?.seat === id) {
+    requireRoom(seat?.presence === 'dropped' && !seat.blocked, 409, 'Select a dropped seat that is still available.');
+    if (authorize(room, token, { allowDropped: true })?.seat === id ||
+        (returnToken && seat.returnProof === verifier(returnToken))) {
       const nextToken = newToken();
       grant(room, seat, verifier(nextToken), now);
       save(room);
@@ -267,6 +294,24 @@ export function openRooms(path, { grace, briefing, changed }) {
   }
 
   function grant(room, seat, tokenHash, now, approvedId) {
+    const player = room.match?.seats[seat.id - 1];
+    if (player?.phase === 'removed') {
+      // Older persisted kicks predate the clean replacement rule.
+      if (!player.freshReturn) resetRemovedSeat(room.match,seat.id,room);
+      restoreSeat(room.match,seat.id,seat.removedWeek ?? room.match.week);
+    } else if (seat.pausedAt != null && player?.trip) {
+      const pause = Math.max(0,now - seat.pausedAt);
+      player.trip.startedAt += pause;
+      player.trip.endsAt += pause;
+      if (player.trip.hold) {
+        player.trip.hold.pausedAt += pause;
+        player.trip.hold.expiresAt += pause;
+      }
+    }
+    delete seat.removedWeek;
+    delete seat.wasRetired;
+    delete seat.pausedAt;
+    delete seat.returnProof;
     seat.token = tokenHash;
     seat.presence = 'recovering';
     seat.dropAt = now + grace;
@@ -278,7 +323,7 @@ export function openRooms(path, { grace, briefing, changed }) {
   function approve(room, requestId, now) {
     const request = room.requests.find(candidate => candidate.id === requestId && candidate.status === 'pending' && candidate.expires > now);
     const seat = request && room.seats[request.seat - 1];
-    requireRoom(seat?.presence === 'dropped' && room.match?.phase !== 'over', 409, 'That recovery request is no longer available.');
+    requireRoom(seat?.presence === 'dropped' && !seat.blocked && room.match?.phase !== 'over', 409, 'That recovery request is no longer available.');
     grant(room, seat, request.proof, now, request.id);
     // A controller waiting in the background may not see approval within the disconnect grace period.
     seat.dropAt = Math.max(seat.dropAt, request.expires);
@@ -348,18 +393,55 @@ export function openRooms(path, { grace, briefing, changed }) {
     save(room);
   }
 
-  function kick(room, id, week, now) {
-    requireRoom(!isPlayerManagedMode(room.mode) || id !== 1, 409, 'The room creator cannot remove their own seat.');
+  function unblock(room, id) {
+    const seat = room.seats[id - 1];
+    requireRoom(seat?.blocked && room.match?.phase !== 'over', 409, 'This seat is not blocked.');
+    seat.blocked = false;
+    seat.presence = 'dropped';
+    save(room);
+  }
+
+  function leave(room, id, week, now) {
+    requireRoom(room.match && room.match.phase !== 'over' && room.match.week === week, 409, 'The game or week changed. Try again.');
+    const seat = room.seats[id - 1];
+    requireRoom(seat?.token && seat.presence !== 'dropped' && seat.presence !== 'removed',409,'This seat is no longer connected.');
+    if (isPlayerManagedMode(room.mode) && id === (room.managerSeat ?? 1)) {
+      const candidates = room.seats.filter(other => other.id !== id && other.token);
+      const next = candidates.find(other => other.presence === 'connected') ?? candidates[0];
+      if (next) {
+        room.managerSeat = next.id;
+        room.hostRecovery = null;
+      }
+    }
+    const proof = newToken();
+    seat.returnProof = verifier(proof);
+    seat.token = null;
+    seat.presence = 'dropped';
+    seat.dropAt = null;
+    if (room.match.seats[id - 1]?.trip) seat.pausedAt = now;
+    room.requests = room.requests.filter(request=>request.seat !== id);
+    save(room);
+    return proof;
+  }
+
+  function kick(room, id, week, now, preventRejoin = true) {
+    const manager = isPlayerManagedMode(room.mode) && id === (room.managerSeat ?? 1);
+    requireRoom(!manager, 409, 'The room manager cannot remove their own seat.');
     requireRoom(room.match && room.match.phase !== 'over' && room.match.week === week, 409, 'The game or week changed. Select the player again.');
     const seat = room.seats[id - 1];
-    requireRoom(seat && seat.presence !== 'removed', 409, 'This seat has already been removed.');
-    seat.presence = 'removed';
+    requireRoom(seat && room.match.seats[id - 1]?.phase !== 'removed', 409, 'This seat has already been removed.');
+    delete seat.returnProof;
+    delete seat.pausedAt;
+    seat.removedWeek = week;
+    seat.blocked = preventRejoin;
+    seat.presence = preventRejoin ? 'removed' : 'dropped';
     seat.token = null;
     seat.dropAt = null;
     for (const request of room.requests) {
       if (request.seat === id) request.status = 'denied';
     }
     room.match = removeSeat(room.match, id);
+    resetRemovedSeat(room.match,id,room);
     reconcileBriefing(room, week, now);
     save(room);
   }
@@ -396,7 +478,7 @@ export function openRooms(path, { grace, briefing, changed }) {
       if (room.match?.phase === 'active') {
         for (const seat of room.match.seats) {
           const trip = seat.trip;
-          if (!trip || tripDeadline(trip) > now) continue;
+          if (!trip || room.seats[seat.id-1].pausedAt != null || tripDeadline(trip) > now) continue;
           const week = room.match.week;
           const routeRevision = tripRevision(trip);
           const tripId = trip.id;
@@ -427,6 +509,6 @@ export function openRooms(path, { grace, briefing, changed }) {
     if (dirty) save(room, false);
   }
   return { get, load, authorize, create, recoverHost, displayCredential, displaySnapshot, admission,
-    join, setPresence, rejoin, approve, recovery, cancelRecovery, start, action, acknowledgeBulletin, kick, end, tick };
+    join, setPresence, rejoin, approve, recovery, cancelRecovery, start, action, acknowledgeBulletin, kick, leave, unblock, end, tick };
 }
 

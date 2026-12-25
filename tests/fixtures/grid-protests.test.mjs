@@ -6,13 +6,10 @@ import {prepareEventWeek} from '../../packages/game-core/events.ts'
 // Use destinations on either side of each barrier, including roads ending at junctions.
 const routes = new Map([
   ['corner:ring-west', ['corner','dollar']],
-  ['bank:cinema', ['bank','cinema']],
-  ['techno:uni', ['techno','uni']],
-  ['news:threads', ['news','threads']],
-  ['liquor:pawn', ['liquor','pawn']],
-  ['casino:employment', ['casino','employment']],
-  ['bulk:retail-freight', ['bulk','tom']],
-  ['cracker-factory:industry-middle-west', ['cracker-factory','leaky']],
+  ['corner:main-campus', ['corner','uni']],
+  ['main-campus:poutine', ['poutine','uni']],
+  ['retail-nw:ring-east', ['poutine','wally']],
+  ['industry-corner:south-se', ['casino','leaky']],
 ])
 
 test('Grid street protests reroute both ways without closing businesses or changing event odds',()=>{
@@ -39,6 +36,13 @@ test('Grid street protests reroute both ways without closing businesses or chang
     const walk = (location,to,town=view.town,minutes=3600)=>
       travelQuote({location,phase:'playing',minutes,cash:200,version:1},town,to,'walk')
     for (const {id} of locations) assert(walk('slum',id)?.arrives,road+' to '+id)
+    let affected = 0, largest = 0
+    for (const [i,{id:from}] of locations.entries()) for (const {id:to} of locations.slice(i+1)) {
+      const extra = walk(from,to).ticks-walk(from,to,{grid:true,closed:[]}).ticks
+      if (extra > 0) affected++
+      largest = Math.max(largest,extra)
+    }
+    assert(affected >= 90 && largest >= 10,road+' '+affected+' pairs, max '+largest)
     const [a,b] = routes.get(road)
     for (const [from,to] of [[a,b],[b,a]]) {
       const direct = walk(from,to,{grid:true,closed:[]})
@@ -61,8 +65,8 @@ test('Demo protests stay at Corner Stop and a permanent warehouse barrier never 
   const previous = {...prepareEventWeek(473,1),warehouseClosed:true}
   const events = prepareEventWeek(473,2,previous,{grid:true})
   const warehouse = 'industry-lower-east:warehouse'
-  assert.deepEqual(new Set(events.closed),new Set(['bank:cinema',warehouse]))
+  assert.deepEqual(new Set(events.closed),new Set(['corner:main-campus',warehouse]))
   game.week = 2
-  Object.assign(game.town,{events,closed:[warehouse,'bank:cinema'],warehouseClosed:true,news:events.briefing})
-  assert.deepEqual(projectPublic(game).town.protest,{road:'bank:cinema'})
+  Object.assign(game.town,{events,closed:[warehouse,'corner:main-campus'],warehouseClosed:true,news:events.briefing})
+  assert.deepEqual(projectPublic(game).town.protest,{road:'corner:main-campus'})
 })

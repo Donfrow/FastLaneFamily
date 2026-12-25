@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { weekendOutcome, weekendRandom } from '../../packages/game-core/weekend.ts';
-import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+import { closeWeeklyUpdates, localTurnNotice, openBrowser, screenshot } from './browser.mjs';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
 const first = 'QA Weekend Cedar';
 const second = 'QA Weekend Maple';
-const paidStory = weekendOutcome(200_600, weekendRandom(42, 2, 1));
-const otherPaidStory = weekendOutcome(200_000, weekendRandom(42, 2, 2));
+const paidStory = weekendOutcome(201_800, weekendRandom(42, 2, 1), [], 0);
+const otherPaidStory = weekendOutcome(200_000, weekendRandom(42, 2, 2), [], 0);
 const freeStory = weekendOutcome(2000, weekendRandom(42, 2, 2));
 const privateStories = [paidStory, otherPaidStory, freeStory].map(({title}) => title);
 const weekendTitle = 'What You Did This Weekend';
@@ -24,6 +24,8 @@ async function see(scope, text) {
 }
 
 async function cash(page, amount) {
+  const close = btn(page,'Close newspaper');
+  if (await close.isVisible()) await close.tap();
   await see(page.locator('.hud'), `$${(amount / 100).toFixed(2)}`);
 }
 
@@ -118,10 +120,10 @@ async function createPersonalUpdate(page) {
 
 async function reserveCash(page) {
   const bank = await venue(page, 'Main Street', 'Trusty Dollars Bank');
-  await bank.getByLabel('Amount ($)', { exact: true }).fill('1980.00');
+  await bank.getByLabel('Amount ($)', { exact: true }).fill('2000.00');
   await btn(bank, 'Deposit').click();
   await btn(dialog(page, 'Review deposit'), 'Confirm deposit').click();
-  await see(bank, /Savings balance\s*\$1980\.00/);
+  await see(bank, /Savings balance\s*\$2000\.00/);
   await btn(bank, 'Close venue').click();
 }
 
@@ -171,16 +173,17 @@ test('Local weekend shows each owner’s paid or free card, with independent not
     assert.equal(await weekend(page).count(), 0);
     assert.deepEqual(await audioStarts(page), []);
     await createPersonalUpdate(page);
-    await cash(page, 200_600);
+    await cash(page, 201_800);
     await pass(page, second);
     await reserveCash(page);
-    await cash(page, 2000);
+    await cash(page, 0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await pass(page, first);
-    const paid = await card(page, paidStory, '$57.41');
+    const outcome = weekendOutcome(201_800, weekendRandom(42, 2, 1), [], 0);
+    const charge = '$'+(outcome.charge/100).toFixed(2);
+    const paid = await card(page, outcome, charge);
     assert(await paid.locator('.weekly-notice-page').isVisible());
-    await cash(page, 194_859);
     await seekWeekend(page);
     assert.equal((await audioStarts(page)).length, 1);
     await checkAudioBytes(page);
@@ -188,40 +191,41 @@ test('Local weekend shows each owner’s paid or free card, with independent not
     await screenshot(page, 'weekend-paid-portrait.png');
     await page.setViewportSize({ width: 844, height: 390 });
     await stayInBoard(page, paid);
-    await paid.locator('img').waitFor({state:'hidden'});
-    await see(paid, '$57.41');
+    await paid.locator('img').waitFor({state:'visible'});
+    await see(paid, charge);
     await screenshot(page, 'weekend-paid-landscape.png');
     assert.equal((await audioStarts(page)).length, 1);
 
-    await btn(page, 'Phone').tap();
-    await paid.waitFor({ state: 'hidden' });
-    await weekendQuiet(page);
-    await btn(dialog(page, 'Phone'), 'Close Phone').tap();
-    await paid.waitFor();
-    await weekendQuiet(page);
-    assert.equal((await audioStarts(page)).length, 1);
     await btn(paid, 'Dismiss weekend').tap();
     await paid.waitFor({ state: 'hidden' });
-    await see(cbc(page), /CBC Profiles QA Weekend Cedar/);
-    await cash(page, 194_859);
+    await weekendQuiet(page);
+    let profile = false;
+    await closeWeeklyUpdates(page, async notice => {
+      if (/CBC Profiles QA Weekend Cedar/.test(await notice.innerText())) profile = true;
+    });
+    assert(profile);
+    await cash(page, 201_800-outcome.charge+6900); // Seed 42 viewer donations.
 
     await pass(page, second);
     const free = await card(page, freeStory, '$0.00');
-    await cash(page, 2000);
     await seekWeekend(page);
     assert.equal((await audioStarts(page)).length, 2);
     assert.equal(await cbc(page).getByText(/CBC Profiles QA Weekend Cedar/).count(), 0);
     await btn(free, 'Dismiss weekend').tap();
     await free.waitFor({ state: 'hidden' });
     await weekendQuiet(page);
+    await closeWeeklyUpdates(page);
+    await cash(page, 0);
 
     await pass(page, first);
+    await closeWeeklyUpdates(page);
+    if (await btn(page,'Close newspaper').isVisible()) await btn(page,'Close newspaper').tap();
     await btn(page, 'Phone').tap();
     await btn(dialog(page, 'Phone'), 'Previous Week Recap').tap();
     const recap = dialog(page, 'Previous Week Recap');
     const debit = recap.getByText('Weekend spending', { exact: true });
     assert.equal(await debit.count(), 1);
-    await see(recap, '−$57.41');
+    await see(recap, '−'+charge);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -279,33 +283,33 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     assert.equal(await weekend(guest).count(), 0);
     await createPersonalUpdate(owner);
     const basis = [(await session(owner)).player.cash, (await session(guest)).player.cash];
-    assert.deepEqual(basis, [200_600, 200_000]);
+    assert.deepEqual(basis, [201_800, 200_000]);
     const prior = endedWeek(owner);
     await Promise.all([owner, guest].map(page => btn(page, 'End Week').click()));
     const priorReply = await prior;
 
-    const paid = await card(owner, paidStory, '$57.41');
-    const otherPaid = await card(guest, otherPaidStory, '$47.98');
+    const paid = await card(owner, paidStory, '$28.71');
+    const otherPaid = await card(guest, otherPaidStory, '$23.99');
     await seekWeekend(owner);
     await seekWeekend(guest);
-    assert.equal(await otherPaid.getByText('$57.41', { exact: true }).count(), 0);
+    assert.equal(await otherPaid.getByText('$28.71', { exact: true }).count(), 0);
     assert.equal(await guest.getByText(/CBC Profiles QA Weekend Cedar/).count(), 0);
     assert.equal((await audioStarts(owner)).length, 1);
 
     const privatePlayers = await Promise.all([owner, guest].map(async page => (await session(page)).player));
-    assert.deepEqual(privatePlayers.map(player => player.ledger.weekendSpending), [5741, 4798]);
-    assert.deepEqual(privatePlayers.map((player, index) => basis[index] - player.cash), [5741, 4798]);
+    assert.deepEqual(privatePlayers.map(player => player.ledger.weekendSpending), [2871, 2399]);
+    assert.deepEqual(privatePlayers.map((player, index) => basis[index] + (player.ledger.cbcDonations ?? 0) - player.cash), [2871, 2399]);
 
     const replay = await owner.request.post('/api/action', {
       headers: { Origin: baseURL }, data: priorReply.request().postDataJSON(),
     });
     assert.deepEqual((await replay.json()).receipt, (await priorReply.json()).receipt);
     await owner.reload();
-    await card(owner, paidStory, '$57.41');
+    await card(owner, paidStory, '$28.71');
     const resumed = (await session(owner)).player;
     assert.equal(resumed.cash, privatePlayers[0].cash);
-    assert.equal(resumed.ledger.weekendSpending, 5741);
-    assert.equal(resumed.weekend.charge, 5741);
+    assert.equal(resumed.ledger.weekendSpending, 2871);
+    assert.equal(resumed.weekend.charge, 2871);
     assert.equal((await session(guest)).player.cash, privatePlayers[1].cash);
 
     await btn(paid, 'Dismiss weekend').click();
@@ -314,6 +318,7 @@ test('LAN weekend snapshots distinguish controllers, preserve the card after rel
     await btn(cbc(owner), 'Dismiss CBC News').click();
     await weekendQuiet(owner);
     await otherPaid.waitFor();
+    await Promise.all([owner,guest].map(page=>closeWeeklyUpdates(page)));
     await see(host, 'Main Street protest');
     assert.equal(await weekend(host).count(), 0);
     assert.deepEqual(await audioStarts(host), []);

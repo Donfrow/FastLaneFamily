@@ -14,7 +14,7 @@ import { isGroceryPack, isShopQuantity } from '../../packages/game-core/inventor
 import { isRideshareTip, isTravelMode, isTransportProfile } from '../../packages/game-core/travel-modes.ts';
 import { isNewsPenalty } from '../../packages/game-core/news.ts';
 import { validateCastAudio } from '../../packages/game-core/cast-audio.ts';
-import { RoomError, allowsTurnCast, broadcastSnapshots, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, turnBulletin, validCode } from './rooms.mjs';
+import { RoomError, blockedSeats, allowsTurnCast, broadcastSnapshots, canManage, isPlayerManagedMode, normalizeCode, openRooms, pendingRejoins, snapshot, turnBulletin, validCode } from './rooms.mjs';
 
 const env = process.env;
 const bind = env.FASTLANE_BIND || '127.0.0.1';
@@ -27,6 +27,7 @@ const data = resolve(env.FASTLANE_DATA || '.flf-data');
 const web = resolve(fileURLToPath(new URL('../../dist', import.meta.url)));
 const sessionCookie = 'flf_session';
 const recoveryCookie = 'flf_recovery';
+const returnCookie = (code,seat) => 'flf_return_'+code+'_'+seat;
 const displayCookie = 'flf_display';
 const sockets = new Map();
 const requests = new Map();
@@ -54,7 +55,7 @@ function broadcast(room) {
     if (client.pendingCast && !isCasting(room, client, client.pendingCast.week)) discardPendingCast(client);
     if (!authorization) {
       discardPendingCast(client);
-      const kicked = client.seat && room.seats[client.seat - 1]?.presence === 'removed';
+      const kicked = client.seat && room.match?.seats[client.seat - 1]?.phase === 'removed';
       client.socket.send(JSON.stringify({ type: kicked ? 'removed' : 'replaced' }));
       sockets.delete(key);
       client.socket.close(4001, kicked ? 'Seat removed' : 'Session replaced');
@@ -443,7 +444,7 @@ async function api(request, response, path, query) {
     const castUnchanged = frame && String(frame.sequence) === query.get('castSequence');
     return json(response, 200, { snapshot: display, hostControls,
       ...(frame === undefined || castUnchanged ? {} : { cast: frame }),
-      ...(hostControls ? { pendingRejoins: pendingRejoins(room) } : {}) });
+      ...(hostControls ? { pendingRejoins: pendingRejoins(room), blocked: blockedSeats(room) } : {}) });
   }
   if (request.method === 'GET' && path === '/api/session') {
     const { room, auth } = scope(request);
@@ -537,16 +538,31 @@ async function api(request, response, path, query) {
       const token = saved?.code === room.code ? saved.token : null;
       const owner = rooms.authorize(room, token, { allowDropped: true });
       if (owner && owner.seat !== value.seat) throw new RoomError(403, 'Choose the seat held by this browser or use a separate controller.');
-      const claim = rooms.rejoin(room, value.seat, token, now);
+      const proofName = returnCookie(room.code,value.seat);
+      const proof = credential(request,proofName);
+      const claim = rooms.rejoin(room, value.seat, token, now, proof?.token);
       if (claim.recoveryToken) {
         return json(response, 202, { pending: true }, [cookie(recoveryCookie, room.code, claim.recoveryToken)]);
       }
-      return json(response, 200, { snapshot: snapshot(room, { role: 'player', seat: claim.seat }) }, [cookie(sessionCookie, room.code, claim.token)]);
+      return json(response, 200, { snapshot: snapshot(room, { role: 'player', seat: claim.seat }) }, [cookie(sessionCookie, room.code, claim.token), cookie(proofName)]);
     }
     case '/api/recovery/cancel': {
       const check = credential(request, recoveryCookie);
       if (check) rooms.cancelRecovery(rooms.get(check.code, now), check.token);
       return json(response, 200, {}, [cookie(recoveryCookie)]);
+    }
+    case '/api/leave': {
+      const { room, auth } = scope(request, 'player');
+      requireValue(value.code === room.code && value.seat === auth.seat, 'Open your current player seat.');
+      const proof = rooms.leave(room, auth.seat, value.week, now);
+      return json(response, 200, {}, [cookie(sessionCookie), cookie(recoveryCookie),
+        cookie(returnCookie(room.code,auth.seat),room.code,proof)]);
+    }
+    case '/api/host/unblock': {
+      const { room, auth } = scope(request, 'host');
+      requireValue(value.code === room.code && isInteger(value.seat, 1, 6), 'Choose a blocked seat in this room.');
+      rooms.unblock(room, value.seat);
+      return json(response, 200, { snapshot: snapshot(room, auth) });
     }
     case '/api/host/start':
     case '/api/host/kick':
@@ -559,7 +575,8 @@ async function api(request, response, path, query) {
       if (path === '/api/host/kick') {
         requireValue(value.code === undefined || value.code === room.code, 'Open the host controls for this room.');
         requireValue(isInteger(value.seat, 1, 6) && isInteger(value.week, 1), 'Select a player and week.');
-        rooms.kick(room, value.seat, value.week, now);
+        requireValue(value.preventRejoin === undefined || typeof value.preventRejoin === 'boolean', 'Choose Yes or No.');
+        rooms.kick(room, value.seat, value.week, now, value.preventRejoin);
       }
       if (path === '/api/host/approve') {
         requireValue(isId(value.requestId, 32), 'Select a recovery request.');

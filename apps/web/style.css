@@ -669,7 +669,7 @@ html:is([data-release="2.3"],[data-release="2.4"]) #board > .venue[data-venue] .
   overflow: hidden;
 }
 .turn-notice-story { display: grid; grid-template-columns: minmax(75px,30%) minmax(0,1fr); gap: 8px; align-items: start; }
-.turn-notice-story img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: cover; }
+.turn-notice-story img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: contain; }
 .turn-notice-story h4 { margin: 0 0 2px; }
 .turn-notice-amount { margin-top: 4px; color: #50401b; }
 .turn-notice-lines { margin: 0; padding: 0; list-style: none; }

@@ -19,12 +19,18 @@ const submissions:Record<NewsType,string> = {
   cbcTip:'Sell Tip',cbcCorrection:'Demand correction',cbcHardship:'Sell Story',cbcRival:'Sell Story about another player',
 }
 
-function detailFor(desk:NonNullable<Player['newsDesk']>,type:NewsType) {
-  if (type === 'cbcTip') return 'A tip about your current employer can lead to a scandal or street protest. Senior employees are more likely to make the news. A false tip can mark your work record, and your employer might fire you.'
+function detailFor(desk:NonNullable<Player['newsDesk']>,type:NewsType,marketPricing:boolean) {
+  if (type === 'cbcTip') {
+    if (!desk.lead) return 'You need a current employer to earn money for a tip.'
+    return `CBC pays you ${money(desk.tipPayout)} now. A tip about your current employer can lead to a scandal or street protest. Senior employees are more likely to make the news. A false tip can mark your work record, and your employer might fire you.`
+  }
   if (type === 'cbcCorrection' && desk.correction) {
     return `CBC could shorten coverage of ${locationById.get(desk.correction.venue)?.name ?? desk.correction.venue} or make it last longer.`
   }
-  if (type === 'cbcHardship') return 'Low Health or recent hardship can raise the payout. The story may draw no response. Viewers tend to give more to people in lower-tier jobs. People in senior jobs are more likely to face backlash, which can cost Happiness and time next week.'
+  if (type === 'cbcHardship') {
+    const donations = marketPricing ? "Any viewer donations arrive next week and depend on that week's prices." : 'Viewers may donate next week.'
+    return `CBC pays you ${money(desk.hardshipPayout)} now. Low Health or recent hardship can raise the payout. ${donations} Viewers tend to give more to people in lower-tier jobs. Senior employees face a higher risk of backlash, which can cost Happiness and time.`
+  }
   return 'CBC drops tips if other news takes priority. Tips from more players make it more likely CBC will confirm the story. A confirmed story can cost the other player their job. If CBC retracts it, the other player may receive compensation.'
 }
 
@@ -45,7 +51,7 @@ export function newsSections(player:Player,selection:string|null,target:number|u
   const validTarget = desk.targets.some(candidate=>candidate.id === target)
   const cards = available.map(({type,minutes,blocked}) => {
     const rival = type === 'cbcRival'
-    const payout = type === 'cbcHardship' ? money(desk.hardshipPayout) : type === 'cbcTip' ? money(desk.tipPayout) : ''
+    const payout = type === 'cbcHardship' ? money(desk.hardshipPayout) : type === 'cbcTip' && desk.lead ? money(desk.tipPayout) : ''
     const label = submissions[type]
     const hardBlock = Boolean(blocked && !(rival && blocked === rivalInvestigationTimeBlock))
     const time = (!rival && (showTimes || type === 'cbcCorrection')) ? duration(minutes) : ''
@@ -66,7 +72,7 @@ export function newsSections(player:Player,selection:string|null,target:number|u
     ${paid && !outcome.message.includes(paid) ? `<p>Received ${paid}</p>` : ''}
     ${outcome.speech && outcome.speech !== outcome.message ? `<p>${escape(outcome.speech)}</p>` : ''}
     ${showTimes && showStats && outcome.minutes && outcome.type !== 'cbcRival' ? `<p>Time spent: ${duration(outcome.minutes)}</p>` : ''}`,true)
-    : picked ? inspector(picked.type,`<p>${escape(detailFor(desk,picked.type))}</p>
+    : picked ? inspector(picked.type,`<p>${escape(detailFor(desk,picked.type,player.economyVersion === 2))}</p>
     ${picked.blocked ? `<p>${escape(picked.blocked)}</p>` : ''}`,false) : '<div id="press-desk-inspector" hidden></div>'
   return {categories:'',catalog,details}
 }

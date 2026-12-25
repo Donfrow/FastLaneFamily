@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { openBrowser } from './browser.mjs';
+import { openBrowser,closeWeeklyUpdates } from './browser.mjs';
 import { openSeededLan } from './seeded-lan.mjs';
 
 const archived = new URL('../fixtures/legacy-room-v1.json',import.meta.url);
@@ -123,12 +123,7 @@ test('a pinned older room keeps its private jobs and pending orders through two 
     const oldRecap = dialog(owner,'Previous Week Recap');
     await oldRecap.getByText('$344.00',{exact:true}).waitFor();
     await button(oldRecap,'Close Previous Week Recap').click();
-    await button(dialog(owner,'Phone'),'Job Applications').click();
-    const applications = dialog(owner,'Job Applications');
-    await button(applications,'Applications and offers').click();
-    await button(applications,'Box Folder at Box Factory').click();
-    await applications.getByText('Decision due Week 3.',{exact:true}).waitFor();
-    await button(applications,'Close Job Applications').click();
+    assert.equal(await button(dialog(owner,'Phone'),'Job Applications').count(),0);
     if (await button(owner,'Close Phone').isVisible()) await button(owner,'Close Phone').click();
 
     const diner = await openVenue(owner,'Main Street','Poutine Palace');
@@ -206,7 +201,9 @@ test('a pinned older room keeps its private jobs and pending orders through two 
     assert.equal((await (await extraPurchase).json()).receipt.amount,1900);
     assert.equal((await (await otherShift).json()).receipt.amount,7200);
     await Promise.all([owner,peer].map(page=>button(page,'End Week').click()));
-    await Promise.all([owner,peer].map(page=>page.locator('.hud').getByText('Week 3',{exact:true}).waitFor()));
+    await Promise.all([owner,peer].map(page=>page.locator('.week-start-panel, .hud').filter({hasText:'Week 3'}).first().waitFor()));
+    const notices = [];
+    await closeWeeklyUpdates(owner,async card=>notices.push(await card.innerText()));
     const resolved = (await session(owner)).player;
     assert.equal(resolved.hiring.pending.length,0);
     assert.deepEqual(resolved.hiring.offers,[]);
@@ -216,8 +213,7 @@ test('a pinned older room keeps its private jobs and pending orders through two 
     assert.equal(resolved.delivery.sparePhones[0].paidPrice,38400);
     assert.equal(resolved.recap.purchases,56400);
     assert.deepEqual(resolved.career.history.map(row=>[row.job,row.week,row.minutes]),[['poutine:crew',1,480],['poutine:crew',2,480]]);
-    await owner.getByRole('complementary',{name:'Employment',exact:true})
-      .getByText('Online application declined. No openings.',{exact:true}).waitFor();
+    assert.match(notices.join(' '),/Online application declined. No openings./);
     assert.doesNotMatch(await peer.locator('main#board').textContent(),/Online application declined|WallyCool Barely Cool Mini Fridge/);
     const finalHost = await session(host);
     assert.equal(finalHost.game.week,3);

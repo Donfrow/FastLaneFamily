@@ -1,5 +1,6 @@
 import {withWorkplaceProtest, type RoundEvents} from './events.ts'
 import {isApartment, parkHome} from './housing.ts'
+import {money} from './currency.ts'
 import type {TimeLoss} from './action-time.ts'
 import town from './town-data.json' with {type:'json'}
 import {workplaceHeadlines} from './whistleblower-stories.ts'
@@ -43,7 +44,8 @@ export type NewsWallet = {
 export type NewsOwner = {
   id:number;name:string;location:string;home:string;cash:number;minutes:number;health:number;newsDesk?:NewsWallet
 }
-export type NewsEnvironment = {
+type NewsPricing = {balanced?:boolean; price?:(base:number)=>number}
+export type NewsEnvironment = NewsPricing & {
   job:(id:string)=>NewsJob|undefined
   heldJob:(owner:NewsOwner)=>NewsJob|undefined
   dismiss:(owner:NewsOwner,snapshot:JobSnapshot,week:number)=>boolean
@@ -59,7 +61,12 @@ type NewsOptions = {occupiedHeadline?:boolean;incident?:Incident;canProtest?:boo
 
 const deskMinutes = {cbcTip:60,cbcCorrection:60,cbcHardship:60,cbcRival:2400}
 export const rivalInvestigationTimeBlock = 'You need forty hours left this week for CBC to investigate.'
-const tipPayout = 1500
+// Legacy economies retain their original, fixed payments.
+function newsPayment(env:NewsPricing,balancedCents:number,legacyCents = balancedCents) {
+  if (!env.balanced) return legacyCents
+  return env.price?.(balancedCents) ?? balancedCents
+}
+const tipPayout = (env:NewsPricing) => newsPayment(env,4500,1500)
 const employerHeadlines = [
   (name:string) => 'Leaked '+name+' Memo Lists Bathroom Breaks as Paid Vacations',
   (name:string) => name+' Accused of Charging Staff Rent for Their Desks',
@@ -136,10 +143,10 @@ export function noteNewsHardship(owner:NewsOwner, week:number) {
   wallet(owner).lastHardshipWeek = week
 }
 
-export function newsHardshipPayout(owner:NewsOwner, week:number, env:Pick<NewsEnvironment,'recentHardship'> = {}) {
+export function newsHardshipPayout(owner:NewsOwner, week:number, env:NewsPricing & Pick<NewsEnvironment,'recentHardship'> = {}) {
   const healthBonus = Math.min(4,Math.max(0,Math.ceil((90-owner.health)/10)))
   const recent = (owner.newsDesk?.lastHardshipWeek ?? 0) >= Math.max(1,week-1) || env.recentHardship?.(owner,week)
-  return (6 + healthBonus + (recent ? 4 : 0)) * 100
+  return newsPayment(env,1800 + healthBonus*200 + (recent ? 1000 : 0),600 + healthBonus*100 + (recent ? 400 : 0))
 }
 
 function correctionCase(owner:NewsOwner, desk:NewsDesk, week:number, env:NewsEnvironment) {
@@ -170,7 +177,7 @@ export function newsProjection(owner:NewsOwner, desk:NewsDesk, players:readonly 
     lead:job && {title:job.title,venue:job.venue},
     targets:players.filter(player => player.id !== owner.id).map(({id,name}) => ({id,name})),
     correction:incident && {venue:incident.venue,title:incident.title,through:incident.through},
-    tipPayout,
+    tipPayout:tipPayout(env),
     hardshipPayout:newsHardshipPayout(owner,week,env),
   }
 }
@@ -193,8 +200,9 @@ export function runNewsAction(owner:NewsOwner, desk:NewsDesk, players:readonly N
   state.used.push(action.type)
   if (employer) {
     desk.employerTips.push({week:week+1,source:owner.id,job:snap(employer)})
-    owner.cash += tipPayout
-    return {ok:true,minutes,amount:tipPayout,message:'CBC paid $15.00 for your tip about '+venueName(employer.venue)+'.',
+    const amount = tipPayout(env)
+    owner.cash += amount
+    return {ok:true,minutes,amount,message:'CBC paid '+money(amount)+' for your tip about '+venueName(employer.venue)+'.',
       speech:'We’ll check the tip before it goes to air.'}
   }
   if (action.type === 'cbcHardship') {
@@ -405,7 +413,7 @@ export function applyNewsPublication(events:RoundEvents, publication:NewsPublica
 }
 
 export function resolveHardshipFollowUp(owner:NewsOwner & {happiness:number}, week:number,
-  currentJobTier:number, random:()=>number):TimeLoss|undefined {
+  currentJobTier:number, random:()=>number, env:NewsPricing = {}):TimeLoss|undefined {
   const state = owner.newsDesk
   if (!state || state.hardshipFollowUpWeek === undefined || state.hardshipFollowUpWeek > week) return
   const tier = state.hardshipJobTier ?? currentJobTier
@@ -417,11 +425,12 @@ export function resolveHardshipFollowUp(owner:NewsOwner & {happiness:number}, we
   const title = 'CBC Profiles '+owner.name
   const roll = random()
   if (roll < donationChance) {
-    const minimum = Math.round(20-15*seniority)
-    const maximum = Math.round(50-30*seniority)
+    const minimum = Math.round(env.balanced ? 30-20*seniority : 20-15*seniority)
+    const maximum = Math.round(env.balanced ? 75-45*seniority : 50-30*seniority)
     const dollars = minimum+Math.floor(random()*(maximum-minimum+1))
+    const amount = newsPayment(env,dollars*100)
     pushNotice(owner,week,title,'Viewers were moved by your story. They sent donations to help you get back on your feet.',
-      {amount:dollars*100,donation:true,hardshipFollowUp:true})
+      {amount,donation:true,hardshipFollowUp:true})
   } else if (roll < donationChance+backlashChance) {
     const happinessLost = Math.min(3,owner.happiness)
     const minutesLost = Math.min(180,owner.minutes)

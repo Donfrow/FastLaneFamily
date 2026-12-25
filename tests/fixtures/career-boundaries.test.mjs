@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import courses from '../../packages/game-core/education-data.json' with {type:'json'}
@@ -32,7 +33,8 @@ function hiringSetup(random = () => 0) {
   return {owner,vacancies,env,file,watch,accept}
 }
 
-test('five pending applications and offers share a limit, with no charge for a blocked filing or stale acceptance', () => {
+test('retained remote hiring rules ? five pending applications and offers share a limit, with no charge for a blocked filing or stale acceptance', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const draws = [0,.4,.4,.8,.8,0]
   const {owner,vacancies,env,file,accept} = hiringSetup(() => draws.shift())
   const [first,second,,,,sixth] = options
@@ -72,7 +74,8 @@ test('five pending applications and offers share a limit, with no charge for a b
   assert.deepEqual([owner.cash,owner.minutes],[97000,3420])
 })
 
-test('three watches can be maintained, and one reopening serial produces one alert', () => {
+test('retained remote hiring rules ? three watches can be maintained, and one reopening serial produces one alert', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const {owner,vacancies,env,watch} = hiringSetup()
   const [first,second,third,fourth] = options
   assert.match(watch(first).reason,/service phone/i)

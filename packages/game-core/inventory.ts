@@ -1,6 +1,7 @@
 import source from './food-data.json' with { type: 'json' }
 import {housingPowered} from './housing.ts'
 import {money} from './currency.ts'
+import {repairNotice} from './repair-notice.ts'
 import type {RetailItem} from './retail.ts'
 
 type Storage = 'cold' | 'pantry'
@@ -177,7 +178,7 @@ export function selectBreakdown(owner:InventoryOwner, week:number, random:()=>nu
   return false
 }
 
-export function settleApplianceRepair(owner:RepairOwner, week:number, remainingBudget:number) {
+export function settleApplianceRepair(owner:RepairOwner, week:number) {
   const inventory = prepareInventory(owner)
   const incident = inventory.breakdown
   delete inventory.breakdown
@@ -186,17 +187,10 @@ export function settleApplianceRepair(owner:RepairOwner, week:number, remainingB
   const copy = inventory.appliances.find(option => option.id === incident.copy)
   if (!copy?.item.slot || installed(inventory,copy.item.slot) !== copy) return 0
   const cost = incident.repairCost ?? repairQuote(copy.item)
-  const budget = Math.min(owner.cash,remainingBudget)
-  if (cost <= budget) {
-    owner.cash -= cost
-    inventory.repairNotice = `${copy.item.name} broke down. Paid ${money(cost)} automatically to repair it.`
-    return cost
-  }
-  copy.condition = 'broken'
-  copy.repairCost = cost
-  if (copy.item.slot === 'fridge') inventory.fridgeOutOfService = true
-  inventory.repairNotice = `${copy.item.name} broke down. Repair it for ${money(cost)} in My Belongings.`
-  return 0
+  const amount = Math.min(owner.cash,cost)
+  owner.cash -= amount
+  inventory.repairNotice = repairNotice(`${copy.item.name} broke down.`,amount)
+  return amount
 }
 
 export function repairAppliance(owner:RepairOwner, id:number) {

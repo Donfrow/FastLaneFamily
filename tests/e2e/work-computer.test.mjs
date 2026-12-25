@@ -21,8 +21,10 @@ async function see(scope, text) {
 async function stats(page) {
   const hud = await page.locator('.hud').innerText();
   const balance = hud.match(/Cash\s*\$([\d,.]+)/);
-  const time = hud.match(/Hours\s*([^\r\n]*?)\s*Meals/);
+  const time = hud.match(/(?:Hours|Time left)\s*([^\r\n]*?)\s*Meals/);
   assert(balance && time, hud);
+  const clock = page.locator('.map-clock-time progress');
+  if (await clock.count()) return {cash: Math.round(Number(balance[1].replaceAll(',', '')) * 100),minutes:await clock.first().evaluate(el=>el.max-el.value)};
   const hours = Number(time[1].match(/(\d+)h/)?.[1] ?? 0);
   const minutes = Number(time[1].match(/(\d+)m/)?.[1] ?? 0);
   return { cash: Math.round(Number(balance[1].replaceAll(',', '')) * 100), minutes: hours * 60 + minutes };
@@ -34,7 +36,10 @@ async function visit(page, district, name) {
     await close.click();
     await close.waitFor({ state: 'hidden' });
   }
-  await page.getByRole('combobox', { name: 'Map view' }).selectOption({ label: district });
+  if (await btn(page,'Map view').isVisible()) {
+    await btn(page,'Map view').click();
+    await btn(dialog(page,'Map view'),district).click();
+  } else await page.getByRole('combobox', { name: 'Map view' }).selectOption({ label: district });
   await btn(page, name).click();
   const confirm = btn(page, 'Confirm trip');
   const venue = page.getByRole('region', { name: `${name} venue`, exact: true });
@@ -54,7 +59,10 @@ async function visit(page, district, name) {
 }
 
 async function buy(page, venue, category, product, cents) {
-  if (category) await btn(venue, category).click();
+  if (category && await btn(venue,'Category').isVisible()) {
+    await btn(venue,'Category').click();
+    await btn(dialog(page,'Category'),category).click();
+  } else if (category) await btn(venue, category).click();
   await btn(venue.locator('.catalog'), new RegExp('^' + product)).click();
   await btn(venue, `Buy ${product} for ${money(cents)}`).click();
   await see(venue.locator('.purchase'), new RegExp('Bought ' + product));
@@ -64,7 +72,7 @@ async function homeApps(page) {
   const initialHome = await visit(page, 'West End', residentName);
   assert.equal(await btn(initialHome, /^Use .*computer|^Use Refurbished Desk Brick/).count(), 0);
   const shop = await visit(page, 'Retail Park', 'Discount Dave’s Appliances');
-  await buy(page, shop, 'Computers', 'Refurbished Desk Brick', 18_000);
+  await buy(page, shop, 'Computers', 'Refurbished Desk Brick', 28_000);
   const home = await visit(page, 'West End', residentName);
   const desk = btn(home, 'Use Refurbished Desk Brick');
   await desk.click();
@@ -78,11 +86,10 @@ async function homeApps(page) {
   await home.getByRole('heading', { name: 'Home computer', exact: true }).waitFor();
   assert(await btn(home, 'Order Goods').evaluate(control=>document.activeElement === control));
 
-  await btn(home, 'Online Job Search').click();
-  const jobs = dialog(page, 'Job Applications');
-  await btn(jobs, 'Job listings').waitFor();
-  await website(jobs, 'Order Goods').click();
+  assert.equal(await btn(home,'Online Job Search').count(),0);
+  await btn(home,'Order Goods').click();
   await prime.waitFor();
+  assert.equal(await website(prime,'Online Job Search').count(),0);
   assert.equal(await website(prime, 'Order Goods').getAttribute('aria-current'), 'page');
   await website(prime, 'Online Payments').click();
   const payments = dialog(page, 'Online Payments');
@@ -102,7 +109,7 @@ async function homeApps(page) {
   await home.getByRole('heading', { name: 'Home computer', exact: true }).waitFor();
   await btn(home, 'Back to apartment').click();
   await btn(home, 'My Belongings').waitFor();
-  assert(await desk.isVisible());
+  await desk.waitFor();
   assert(await home.isVisible());
 }
 
@@ -130,7 +137,7 @@ async function workWeek(page, lan) {
   const cafe = await visit(page, 'Main Street', cafeName);
   const before = await stats(page);
   assert(before.minutes > 480 && before.minutes % 480 > 0, `Exercise full shifts and a final partial shift from ${before.minutes} minutes`);
-  const wages = Math.round(1125 * before.minutes / 60);
+  const wages = Math.round(1250 * before.minutes / 60);
   const work = btn(cafe, /^Work for Week\b/i);
   const original = await work.elementHandle();
   const replyPromise = lan ? page.waitForResponse(response => new URL(response.url()).pathname === '/api/action' &&
@@ -139,7 +146,7 @@ async function workWeek(page, lan) {
   await original.evaluate(button => button.click());
   await original.dispose();
   await cafe.locator('.result').waitFor();
-  assert((await cafe.locator('.result').innerText()).includes(money(wages)));
+  assert((await cafe.locator('.result').innerText()).includes(money(wages)),await cafe.locator('.result').innerText());
   assert.deepEqual(await stats(page), { cash: before.cash + wages, minutes: 0 });
   assert(await cafe.isVisible());
   assert(await work.isDisabled());
@@ -163,8 +170,8 @@ async function workWeek(page, lan) {
     assert.equal(state.bank.savings, 1250);
   }
 
-  await buy(page, cafe, null, 'Garden Salad Poutine', 1900);
-  assert.deepEqual(await stats(page), { cash: before.cash + wages - 1900, minutes: 0 });
+  await buy(page, cafe, null, 'Garden Salad Poutine', 3500);
+  assert.deepEqual(await stats(page), { cash: before.cash + wages - 3500, minutes: 0 });
   await btn(cafe, 'Close venue').click();
   await cafe.waitFor({ state: 'hidden' });
 }
@@ -191,6 +198,7 @@ test('Local browser opens the apartment computer and works to zero hours before 
     await watchEndCue(page);
     await page.goto(localEntry);
     await btn(page, 'Play on one screen').click();
+    await page.locator('[name=openingProfile]').selectOption('guided',{force:true});
     await page.getByRole('textbox', { name: 'Player 1', exact: true }).fill(worker);
     await page.getByRole('textbox', { name: 'Player 2', exact: true }).fill(other);
     await btn(page, 'Start game').click();
@@ -219,7 +227,7 @@ test('Phone-sized browser can tap the desk computer in portrait and short landsc
     await btn(page, 'Start game').tap();
     await btn(page, 'Ready').tap();
     const shop = await visit(page, 'Retail Park', 'Discount Dave’s Appliances');
-    await buy(page, shop, 'Computers', 'Refurbished Desk Brick', 18_000);
+    await buy(page, shop, 'Computers', 'Refurbished Desk Brick', 28_000);
     const home = await visit(page, 'West End', residentName);
     const desk = btn(home, 'Use Refurbished Desk Brick');
     const menu = home.getByRole('heading', { name: 'Home computer', exact: true });
@@ -236,15 +244,14 @@ test('Phone-sized browser can tap the desk computer in portrait and short landsc
     }
 
     await tapDesk();
-    await btn(home, 'Online Job Search').tap();
-    const jobs = dialog(page, 'Job Applications');
-    await jobs.waitFor();
+    assert.equal(await btn(home,'Online Job Search').count(),0);
+    await btn(home,'Order Goods').tap();
+    const prime = dialog(page,'Sherwood Prime');
+    await prime.waitFor();
     await page.setViewportSize({ width: 844, height: 390 });
     assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [844, 390]);
-    await website(jobs, 'Order Goods').tap();
-    const prime = dialog(page, 'Sherwood Prime');
-    await website(prime, 'Online Job Search').tap();
-    await btn(jobs, 'Close Job Applications').tap();
+    assert.equal(await website(prime,'Online Job Search').count(),0);
+    await btn(prime,'Back to apartment').tap();
     await menu.waitFor();
     await btn(home, 'Back to apartment').tap();
     await menu.waitFor({ state: 'hidden' });
@@ -330,7 +337,7 @@ async function openDesk(page) {
   return apartment;
 }
 
-test('LAN apartment desk files a free job application and ships a Prime order with one commit each', {
+test('LAN apartment desk hides job applications and ships a Prime order once', {
   timeout: 105_000,
   skip: !lanOrigin && 'Set FASTLANE_LAN_URL to the deployed LAN origin',
 }, async () => {
@@ -339,8 +346,6 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
   const buyerName = 'QA Desk Resident';
   const guestName = 'QA Desk Neighbor';
   const fridge = 'WallyCool Barely Cool Mini Fridge';
-  const role = 'Box Folder at Box Factory';
-  const job = 'box-factory:folder';
   try {
     const baseURL = new URL(lanOrigin).origin;
     const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' };
@@ -378,89 +383,41 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
     await btn(host, 'Start game').click();
     await Promise.all([owner, guest].map(page => btn(page, 'End Week').waitFor()));
     const store = await visit(owner, 'Retail Park', 'Discount Dave’s Appliances');
-    await buy(owner, store, 'Computers', 'Refurbished Desk Brick', 18_000);
+    await buy(owner, store, 'Computers', 'Refurbished Desk Brick', 28_000);
     const apartment = await openDesk(owner);
     const before = (await session(owner)).player;
     assert.equal(before.location, 'slum');
     assert.equal(before.delivery.phone.itemId, 'basic-phone');
-    assert(before.hiring.access.computer);
+    assert(!before.hiring.access.computer);
     assert(!before.hiring.access.phone);
 
-    await btn(apartment, 'Online Job Search').click();
-    const jobs = dialog(owner, 'Job Applications');
-    await jobs.locator('[data-hiring-job="bank:president"]').click();
-    await see(jobs, 'Next opening: Week 2');
-    await see(jobs, /Application fee \$0\.00.*Time 30m/);
-    await jobs.locator('select[name="hiring-venue"]').selectOption({ label: 'Box Factory' });
-    await btn(jobs, role).click();
-    await see(jobs, 'Hiring: Open');
-    assert.equal(await btn(jobs,'Plan at Bovine University').count(),0);
-    const planJob = 'box-factory:plant-manager';
-    await jobs.locator(`[data-hiring-job="${planJob}"]`).click();
-    const deskPlan = actionReply(owner,'careerPlan');
-    await btn(jobs,'Plan at Bovine University').click();
-    const planned = await deskPlan;
-    assert.equal(planned.request().postDataJSON().command.channel,'computer');
-    assert.equal((await planned.json()).snapshot.player.career.planTarget.id,planJob);
-    await btn(jobs,'Go to Bovine University').click();
-    const universityTravel = dialog(owner,'Travel review');
-    await universityTravel.getByRole('heading',{name:'Travel to Bovine University',exact:true}).waitFor();
-    await btn(universityTravel,'Cancel').click();
-    await jobs.waitFor();
-    assert.equal(await jobs.locator('select[name="hiring-venue"]').inputValue(),'box-factory');
-    assert(await btn(jobs,'Go to Bovine University').isVisible());
-    assert.deepEqual(await stats(owner),{cash:before.cash,minutes:before.minutes});
-    await btn(jobs, role).click();
-    await btn(jobs, 'Apply online').click();
-    const reviewApplication = dialog(owner, 'Review online application');
-    await see(reviewApplication, 'Application fee $0.00 · Time 30m');
-    await btn(reviewApplication, 'Cancel').click();
-    assert.deepEqual(await stats(owner), { cash: before.cash, minutes: before.minutes });
-    assert.deepEqual((await session(owner)).player.hiring.pending, []);
-    await btn(jobs, 'Apply online').click();
-    const filed = actionReply(owner, 'fileJobApplication');
-    await btn(reviewApplication, 'Confirm online application').click();
-    await see(jobs, /Decision due Week [234]/);
-    const filing = await filed;
-    assert.equal(filing.request().postDataJSON().command.channel, 'computer');
-    assert.equal((await replayReceipt(owner, filing)).amount, 0);
-    const pendingPlayer = (await session(owner)).player;
-    assert.equal(pendingPlayer.cash, before.cash);
-    assert.equal(pendingPlayer.minutes, before.minutes - 30);
-    assert.equal(pendingPlayer.hiring.pending.length, 1);
-    const [pending] = pendingPlayer.hiring.pending;
-    assert.equal(pending.job, job);
-    assert.equal(pending.channel, 'computer');
-    assert.equal(pending.dueWeek, 4);
-    assert(await btn(jobs, 'Apply online').isDisabled());
-    await btn(jobs, 'Close Job Applications').click();
-
+    assert.equal(await btn(apartment,'Online Job Search').count(),0);
     await btn(apartment, 'Order Goods').click();
     const prime = dialog(owner, 'Sherwood Prime');
     await see(prime, 'Home computer');
     await prime.locator('[data-delivery-picker="wally-mini-fridge"]').click();
     await btn(prime, 'Place order').click();
     const reviewOrder = dialog(owner, 'Review package order');
-    for (const quoted of ['$95.00', '$15.00', '$110.00', 'Week 2']) await see(reviewOrder, quoted);
+    for (const quoted of ['$210.00', '$21.00', '$231.00', 'Week 2']) await see(reviewOrder, quoted);
     assert.equal(await reviewOrder.getByText('Phone markup').count(), 0);
     await btn(reviewOrder, 'Cancel').click();
     assert.deepEqual((await session(owner)).player.delivery.prime.orders, []);
-    assert.deepEqual(await stats(owner), { cash: pendingPlayer.cash, minutes: pendingPlayer.minutes });
+    assert.deepEqual(await stats(owner), { cash: before.cash, minutes: before.minutes });
     await btn(prime, 'Place order').click();
     const ordered = actionReply(owner, 'orderPackage');
     await btn(reviewOrder, 'Confirm package order').click();
     await see(prime, /Ordered WallyCool Barely Cool Mini Fridge for Week 2/);
     const order = await ordered;
     assert.equal(order.request().postDataJSON().command.channel, 'computer');
-    assert.equal((await replayReceipt(owner, order)).amount, 11_000);
+    assert.equal((await replayReceipt(owner, order)).amount, 23_100);
     const placed = (await session(owner)).player;
-    assert.equal(placed.cash, pendingPlayer.cash - 11_000);
-    assert.equal(placed.minutes, pendingPlayer.minutes);
+    assert.equal(placed.cash, before.cash - 23_100);
+    assert.equal(placed.minutes, before.minutes);
     assert.equal(placed.delivery.prime.orders.length, 1);
     assert.equal(placed.delivery.prime.orders[0].channel, 'computer');
     assert.equal(placed.delivery.prime.orders[0].dueWeek, 2);
-    assert.equal(placed.delivery.prime.orders[0].total, 11_000);
-    assert.equal(placed.delivery.prime.orders[0].paidPrice, 9_500);
+    assert.equal(placed.delivery.prime.orders[0].total, 23_100);
+    assert.equal(placed.delivery.prime.orders[0].paidPrice, 21_000);
     await btn(prime, 'Back to apartment').click();
     await apartment.getByRole('heading', { name: 'Home computer', exact: true }).waitFor();
     await owner.reload();
@@ -475,7 +432,7 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
     assert.deepEqual(separate.delivery.prime.orders, []);
     assert.deepEqual(await stats(guest), { cash: 200_000, minutes: 3_600 });
 
-    for (let week = 2; week <= pending.dueWeek; week++) {
+    for (let week = 2; week <= 2; week++) {
       for (const page of [owner, guest]) {
         const ended = actionReply(page, 'endWeek');
         await btn(page, 'End Week').click();
@@ -489,7 +446,7 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
         assert.deepEqual(arrived.delivery.prime.orders, []);
         const installed = arrived.food.appliances.filter(entry=>entry.item.id === 'wally-mini-fridge' && entry.installed);
         assert.equal(installed.length,1);
-        assert.equal(installed[0].paidPrice,9_500);
+        assert.equal(installed[0].paidPrice,21_000);
         assert.equal(arrived.food.coldCapacity, 4);
         assert.equal(arrived.ledger.purchases, 0);
         assert.equal(await guest.getByText('Delivered ' + fridge + '.', { exact: true }).count(), 0);
@@ -508,20 +465,7 @@ test('LAN apartment desk files a free job application and ships a Prime order wi
     }
     const decided = (await session(owner)).player;
     assert.deepEqual(decided.hiring.pending, []);
-    assert.equal(decided.hiring.offers.filter(offer => offer.job === job).length, 1);
-    assert.equal((await session(guest)).player.hiring.offers.length, 0);
-    for (const label of ['Dismiss weekend', 'Dismiss hours notice', 'Dismiss delivery notice', 'Dismiss employment update']) {
-      const notice = btn(owner, label);
-      if (await notice.isVisible()) await notice.click();
-    }
-    const reopened = await openDesk(owner);
-    await btn(reopened, 'Online Job Search').click();
-    await btn(jobs, 'Applications and offers').click();
-    await btn(jobs, role).click();
-    await btn(jobs, 'Accept offer').click();
-    await btn(dialog(owner, 'Review job offer'), 'Confirm job offer').click();
-    await see(jobs, /Hired as Box Folder|Accepted.*Box Folder/i);
-    assert.equal((await session(owner)).player.career.job, job);
+    assert.deepEqual(decided.hiring.offers,[]);
     const hidden = /"(?:cash|hiring|delivery|orders|offers|food|ledger)"\s*:/;
     assert.doesNotMatch(JSON.stringify(await session(host)), hidden);
     assert(frames.length > 10);

@@ -1,5 +1,6 @@
 import {housingPowered, parkHome} from './housing.ts'
 import {money} from './currency.ts'
+import {repairNotice} from './repair-notice.ts'
 import {catalog, foodProjection, prepareInventory, storageOf, storeFood, type InventoryOwner, type Product} from './inventory.ts'
 import {balancedItemPrice, balancedProduct} from './economy.ts'
 import {retailBenefitBlock, type RetailOwner} from './retail.ts'
@@ -215,7 +216,7 @@ export function loseParkPhones(owner:DeliveryOwner, stolen:()=>boolean) {
   return lost
 }
 
-export function phoneRoundEvent(owner:DeliveryOwner, random:()=>number) {
+export function phoneRoundEvent(owner:DeliveryOwner, random:()=>number, options:DeliveryOptions = {}) {
   const roll = random()
   if (roll < 0.04) {
     owner.cash += 800
@@ -223,8 +224,9 @@ export function phoneRoundEvent(owner:DeliveryOwner, random:()=>number) {
   }
   const phone = owner.delivery?.phone
   if (roll >= 0.14 && roll < 0.17 && phone && phoneModel(phone) !== basicPhone && !phone.cracked) {
-    phone.cracked = true
-    return {title:'Phone Screen Cracks',message:'Your phone screen cracked. Repair it to use its features again.'}
+    const repair = Math.min(owner.cash,servicePrice(phone,'repair',options))
+    owner.cash -= repair
+    return {title:'Phone Screen Cracks',repair,message:repairNotice('Your phone screen cracked.',repair)}
   }
   if (roll >= 0.17 && roll < 0.21 && !phoneServiceBlock(owner)) {
     const loss = random() < 0.4 ? Math.min(owner.cash,1800) : 0
@@ -528,8 +530,13 @@ export function prepareDeliveryArrivals(owner:DeliveryOwner, week:number, option
     }
   }
   if (!phone.batteryDead && phone.batteryDueWeek !== null && week >= phone.batteryDueWeek) {
-    phone.batteryDead = true
-    events.push({kind:'phone',message:'Phone battery died. Replace it to use phone services.'})
+    const amount = Math.min(owner.cash,servicePrice(phone,'battery',options))
+    owner.cash -= amount
+    const life = phoneModel(phone).batteryWeeks
+    phone.batteryDueWeek = life ? week + life : null
+    events.push({kind:'phone',amount,message:amount
+      ? `Phone battery died. You spent ${money(amount)} to replace it.`
+      : 'Phone battery died. It was replaced at no charge.'})
   }
 
   const due = wallet.packages.filter(order => order.dueWeek <= week || options.warehouseClosed)

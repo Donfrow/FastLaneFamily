@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { localTurnNotice, openBrowser, screenshot } from './browser.mjs';
+import { closeWeeklyUpdates, localTurnNotice, openBrowser, screenshot } from './browser.mjs';
 
 const localEntry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/';
 const lanOrigin = process.env.FASTLANE_LAN_URL;
@@ -66,8 +66,8 @@ async function pawning(page, store) {
   await btn(store.locator('.catalog'), `Pawn ${fridge}`).click();
   assert.equal(await page.getByRole('dialog', { name: 'Review pawn', exact: true }).count(),0);
   const review = store.getByRole('region', { name: 'Review pawn', exact: true });
-  await see(review, /\$23\.75/);
-  await see(review, /\$33\.25.*Week 5|Week 5.*\$33\.25/i);
+  await see(review, /\$52\.50/);
+  await see(review, /\$73\.50.*Week 5|Week 5.*\$73\.50/i);
   return review;
 }
 
@@ -76,6 +76,14 @@ async function ready(page, name) {
   await localTurnNotice(page, name).waitFor();
   assert.doesNotMatch(await page.locator('main#board').textContent(), /\$\d|Pawn Again notices|Appliance repair notice|broke down|Food spoiled/);
   await btn(page, 'Ready').click();
+  let report = '';
+  await closeWeeklyUpdates(page, async card=>{ report += await card.innerText(); });
+  const paper = btn(page,'Close newspaper');
+  if (await paper.isVisible()) {
+    await paper.click();
+    await closeWeeklyUpdates(page,async card=>{ report += await card.innerText(); });
+  }
+  return report;
 }
 
 test('Pawn and repair fixture follows the frozen V1 collateral terms and fridge record', async () => {
@@ -92,14 +100,16 @@ test('Pawn and repair fixture follows the frozen V1 collateral terms and fridge 
   assert.equal(appliance.capacity, 4);
 });
 
-test('Local browser pawns and redeems a fridge, then manually repairs and sells it', { timeout: 125_000 }, async () => {
+test('Local browser pawns and redeems a fridge, then pays for automatic repair before selling it', { timeout: 125_000 }, async () => {
   const browser = await openBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(7000);
     await page.goto(localEntry);
     await btn(page, 'Play on one screen').click();
+    await page.locator('[name=openingProfile]').selectOption('guided',{force:true});
     await page.getByRole('textbox', { name: 'Player 1', exact: true }).fill(firstName);
     await page.getByRole('textbox', { name: 'Player 2', exact: true }).fill(secondName);
     await btn(page, 'Start game').click();
@@ -112,22 +122,22 @@ test('Local browser pawns and redeems a fridge, then manually repairs and sells 
     await btn(page, 'Close Phone').click();
 
     const store = await visit(page, wally);
-    await retail(page, store, 'Appliances', fridge, '$95.00');
-    await retail(page, store, 'Food', 'Dinner In a Box', '$16.00');
-    await retail(page, store, 'Food', 'Fridge Door Fusilli', '$14.00');
-    assert.equal(await cash(page), 187_500);
+    await retail(page, store, 'Appliances', fridge, '$210.00');
+    await retail(page, store, 'Food', 'Dinner In a Box', '$48.00');
+    await retail(page, store, 'Food', 'Fridge Door Fusilli', '$48.00');
+    assert.equal(await cash(page), 169_400);
 
     const exchange = await visit(page, pawn);
     const draft = await pawning(page, exchange);
     await see(draft, /Food Capacity after removal:\s*4\/2/i);
     await see(draft, /Excess food spoils/i);
     await btn(draft, 'Cancel').click();
-    assert.equal(await cash(page), 187_500);
+    assert.equal(await cash(page), 169_400);
     assert(await btn(exchange.locator('.catalog'),fridge).evaluate(button=>button===document.activeElement));
     await btn(exchange, `Pawn ${fridge}`).click();
     await btn(draft, 'Confirm pawn').click();
-    await see(exchange, /Pawned.*\$23\.75.*\$33\.25/i);
-    assert.equal(await cash(page), 189_875);
+    await see(exchange, /Pawned.*\$52\.50.*\$73\.50/i);
+    assert.equal(await cash(page), 174_650);
     await screenshot(page, 'pawn-collateral-receipt.png');
     const lowered = await visit(page, home);
     await see(lowered, /Cold storage\s*4\/2/);
@@ -135,19 +145,19 @@ test('Local browser pawns and redeems a fridge, then manually repairs and sells 
     const redemption = await visit(page, pawn);
     await btn(redemption, 'Redeem').click();
     await btn(redemption.locator('.catalog'), new RegExp('^' + fridge)).click();
-    await see(redemption.locator('.pawn-details'), /\$33\.25.*Week 5/i);
+    await see(redemption.locator('.pawn-details'), /\$73\.50.*Week 5/i);
     await btn(redemption, `Redeem ${fridge}`).click();
     assert.equal(await page.getByRole('dialog', { name: 'Review redemption' }).count(),0);
-    await see(redemption, /Redeemed.*\$33\.25/i);
-    assert.equal(await cash(page), 186_550);
+    await see(redemption, /Redeemed.*\$73\.50/i);
+    assert.equal(await cash(page), 167_300);
     await see(redemption, /No pawn tickets to redeem/i);
 
     const savings = await visit(page, bank);
-    await savings.getByLabel('Amount ($)', { exact: true }).fill('1845.50');
+    await savings.getByLabel('Amount ($)', { exact: true }).fill('1473.00');
     await btn(savings, 'Deposit').click();
     const deposit = page.getByRole('dialog', { name: 'Review deposit' });
     await btn(deposit, 'Confirm deposit').click();
-    assert.equal(await cash(page), 2_000);
+    assert.equal(await cash(page), 20_000);
 
     await ready(page, secondName);
     await ready(page, firstName);
@@ -156,49 +166,35 @@ test('Local browser pawns and redeems a fridge, then manually repairs and sells 
     const restored = await visit(page, home);
     await see(restored, /Cold storage\s*4\/4/);
     await ready(page, secondName);
-    await ready(page, firstName);
+    const report = await ready(page, firstName);
     await see(page, 'Week 3');
-    await see(page, 'Appliance repair notice');
-    await see(page, /Repair it for \$14\.25/i);
-    await see(page, 'Food spoiled');
-    await btn(page, 'Dismiss repair notice').click();
-    await btn(page, 'Dismiss spoilage notice').click();
-    if (await btn(page, 'Dismiss bank notice').isVisible()) await btn(page, 'Dismiss bank notice').click();
-    const failed = await visit(page, home);
-    await see(failed, /Cold storage\s*0\/0/);
-    await btn(failed, 'My Belongings').click();
-    const belongings = page.getByRole('region', { name: 'My Belongings' });
-    await btn(belongings, 'Appliances').click();
-    await btn(belongings.locator('.catalog'), new RegExp('^' + fridge, 'i')).click();
-    await see(belongings, /Repair quote\s*\$14\.25/);
-    await btn(belongings, 'Repair').click();
-    const repair = page.getByRole('dialog', { name: 'Review repair' });
-    await see(repair, /\$14\.25/);
-    await btn(repair, 'Cancel').click();
-    assert.equal(await cash(page), 2_000);
-    await btn(belongings, 'Repair').click();
-    await btn(repair, 'Confirm repair').click();
-    await see(belongings, /Repaired.*\$14\.25/i);
-    assert.equal(await cash(page), 575);
-    await btn(belongings, 'Food').click();
-    await see(belongings, /Cold storage\s*0\/4/);
-    await screenshot(page, 'pawn-manual-repair.png');
+    assert.match(report,/You spent \$31\.50 to repair it/i);
+    assert.doesNotMatch(report,/Food spoiled/i);
+    const afterRepair = await cash(page);
+    const repaired = await visit(page,home);
+    await see(repaired,/Cold storage\s*4\/4/);
+    await btn(repaired,'My Belongings').click();
+    const belongings = page.getByRole('region',{name:'My Belongings'});
+    await btn(belongings,'Appliances').click();
+    await btn(belongings.locator('.catalog'),new RegExp('^'+fridge,'i')).click();
+    assert.equal(await btn(belongings,'Repair').count(),0);
+    await screenshot(page,'pawn-automatic-repair.png');
 
     const sale = await visit(page, pawn);
     await btn(sale, 'Sell').click();
     await btn(sale.locator('.catalog'), `Sell ${fridge}`).click();
     const saleReview = sale.getByRole('region', { name: 'Review sale', exact: true });
     assert.equal(await page.getByRole('dialog', { name: 'Review sale', exact: true }).count(),0);
-    await see(saleReview, /\$33\.25/);
+    await see(saleReview, /\$73\.50/);
     await see(saleReview, /final.*Week 4/i);
     await btn(saleReview, 'Sell permanently').click();
-    await see(sale, /Sold.*\$33\.25.*Week 4/i);
-    assert.equal(await cash(page), 3_900);
+    await see(sale, /Sold.*\$73\.50.*Week 4/i);
+    assert.equal(await cash(page), afterRepair+7_350);
     await btn(sale, 'Redeem').click();
     await see(sale, /No pawn tickets to redeem/i);
     await ready(page, secondName);
     assert.equal(await btn(page, 'Dismiss repair notice').count(), 0);
-    assert.equal(await cash(page), 188_111);
+    assert.equal(await btn(page,"Repair").count(),0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -250,13 +246,13 @@ test('Deployed pawn ticket stays private through its last day and expires into o
     await Promise.all(players.map(page => btn(page, 'End Week').waitFor()));
 
     const retailStore = await visit(players[0], wally);
-    await retail(players[0], retailStore, 'Appliances', fridge, '$95.00');
+    await retail(players[0], retailStore, 'Appliances', fridge, '$210.00');
     const pawnShop = await visit(players[0], pawn);
     const draft = await pawning(players[0], pawnShop);
     await btn(draft, 'Confirm pawn').click();
-    await see(pawnShop, /Pawned.*\$23\.75/i);
+    await see(pawnShop, /Pawned.*\$52\.50/i);
     const pawned = (await session(players[0])).player;
-    assert.equal(pawned.cash, 192_875);
+    assert.equal(pawned.cash, 184_250);
     assert.equal(pawned.food.coldCapacity, 2);
     assert.equal(pawned.pawn.tickets.length, 1);
     assert.equal(pawned.pawn.tickets[0].dueWeek, 5);
@@ -270,7 +266,7 @@ test('Deployed pawn ticket stays private through its last day and expires into o
     const redeemShop = await visit(players[0], pawn);
     await btn(redeemShop, 'Redeem').click();
     await btn(redeemShop.locator('.catalog'), new RegExp('^' + fridge, 'i')).click();
-    await see(redeemShop.locator('.pawn-details'), /\$33\.25.*Week 5/i);
+    await see(redeemShop.locator('.pawn-details'), /\$73\.50.*Week 5/i);
     assert(await btn(redeemShop, `Redeem ${fridge}`).isEnabled());
     assert.equal((await session(players[0])).player.pawn.tickets.length, 1);
     await Promise.all(players.map(page => btn(page, 'End Week').click()));
@@ -285,11 +281,12 @@ test('Deployed pawn ticket stays private through its last day and expires into o
     const fromTicket = before[0].pawn.listings.find(listing => listing.item.id === fridgeId && listing.expiresWeek === null);
     assert(fromTicket);
     assert.equal(fromTicket.availableWeek, 6);
-    assert.equal(fromTicket.price, 6_175);
+    assert(fromTicket.price > 7_350);
+    const listingPrice = "$"+(fromTicket.price/100).toFixed(2);
     assert.deepEqual(before[1].pawn.listings.find(listing => listing.id === fromTicket.id), fromTicket);
     const offers = await Promise.all(shops.map(async store => {
       await store.locator(`[data-pawn-key="listing-${fromTicket.id}"]`).click();
-      await see(store.locator('.pawn-details'), /\$61\.75/);
+      assert((await store.locator('.pawn-details').innerText()).includes(listingPrice));
       return store.locator(`[data-pawn-offer="listing-${fromTicket.id}"]`);
     }));
     const arrived = [];
@@ -314,7 +311,7 @@ test('Deployed pawn ticket stays private through its last day and expires into o
     assert.equal(arrived[0].listingVersion, arrived[1].listingVersion);
     assert.match(receipts[1 - winner].message, /listing|available|sold/i);
     const after = await Promise.all(players.map(async page => (await session(page)).player));
-    assert.equal(after[winner].cash, before[winner].cash - 6_175);
+    assert.equal(after[winner].cash, before[winner].cash - fromTicket.price);
     assert.equal(after[1 - winner].cash, before[1 - winner].cash);
     assert.deepEqual(after.map(player => player.minutes), before.map(player => player.minutes));
     assert.equal(after[winner].food.coldCapacity, 4);
@@ -326,7 +323,8 @@ test('Deployed pawn ticket stays private through its last day and expires into o
     });
     assert.deepEqual((await retry.json()).receipt, receipts[winner]);
     assert.equal((await session(players[winner])).player.cash, after[winner].cash);
-    await see(shops[winner], /Bought.*\$61\.75/i);
+    await see(shops[winner], /Bought/i);
+    assert((await shops[winner].innerText()).includes(listingPrice));
     await btn(shops[winner],'Dismiss greeting').waitFor();
     assert.equal(await btn(shops[1-winner],'Dismiss greeting').count(),0);
     await screenshot(players[winner], 'pawn-lan-shared-purchase.png');

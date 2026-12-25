@@ -241,9 +241,29 @@
   border-inline-start: 1px solid var(--vga-edge);
 }
 .host-info .room-roster > ul > li:first-child { border-inline-start: 0; }
-/* Reserve the travel meter's height when the roster shows a venue instead. */
-#board:not(.cast-host,[data-tv-display]) .host-info .roster-player:has([data-public-location]) {
-  padding-block-end: calc(.6em + 2px);
+/* Keep the host map stationary when a venue becomes a destination and meter. */
+#board:not(.cast-host,[data-tv-display]) .host-info .room-roster > ul > li {
+  flex-basis: 15em;
+  flex-direction: column;
+  align-items: stretch;
+}
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player {
+  flex: 1;
+  align-items: start;
+}
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player > div {
+  min-width: 0;
+  flex: 1;
+}
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player .public-route-name {
+  min-height: 2lh;
+}
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player progress { height: .6rem; }
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player .public-travel span { font-size: inherit; }
+#board:not(.cast-host,[data-tv-display]) .host-info .roster-player :is([data-public-location],.public-travel) {
+  font-size: .81em;
+  margin-top: 2px;
+  min-height: calc(3lh + .6rem + 1px);
 }
 .host-info .room-news { border-top: 1px solid var(--vga-edge); }
 :is([data-tv-display], .cast-host) .host-info {

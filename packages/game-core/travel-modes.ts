@@ -1,6 +1,7 @@
 import {phoneServiceBlock, type DeliveryOwner} from './delivery.ts'
 import {parkHome} from './housing.ts'
 import {money} from './currency.ts'
+import {repairNotice} from './repair-notice.ts'
 import {balancedItemPrice} from './economy.ts'
 import {productById} from './inventory.ts'
 
@@ -118,12 +119,12 @@ export function travelModeBlock(owner:ModeOwner, mode:TravelMode, week:number, o
   if (!isTravelMode(mode)) return 'Travel mode unavailable.'
   const state = owner.transport
   if (mode === 'bike' && !state?.demoBike && !state?.bike?.remaining) {
-    return state?.bike && options.balanced ? 'Repair your bike at home.' : 'Buy a bike at Wallymart or Bulkco.'
+    return state?.bike && options.balanced ? 'Repair your bike from the travel menu.' : 'Buy a bike at Wallymart or Bulkco.'
   }
   if (mode === 'scooter') {
     const scooter = ownedTransportScooter(state)
     if (!scooter) return 'Buy an e-scooter at Wallymart, Discount Dave\u2019s, or Bulkco.'
-    if ('broken' in scooter && scooter.broken) return 'Repair your e-scooter at home.'
+    if ('broken' in scooter && scooter.broken) return 'Repair your e-scooter from the travel menu.'
     if (owner.location === parkHome) return 'E-scooters are unavailable in West End Park.'
   }
   if (mode === 'rideshare') {
@@ -178,7 +179,6 @@ function repairQuote(owner:ModeOwner, mode:'bike'|'scooter',options:TransportOpt
     ? Math.round((options.price?.(replacement) ?? replacement)*0.15)
     : scooterRepairPrice
   const blocked = !needsRepair ? `Your ${name} does not need repair.`
-    : owner.location !== owner.home ? `Repair your ${name} at home.`
     : owner.cash < price ? `You need ${money(price)} for the repair.`
     : owner.minutes < scooterRepairMinutes ? 'You need two hours left this week.' : undefined
   return {itemId:vehicle?.id,price,minutes:scooterRepairMinutes,blocked}
@@ -343,22 +343,22 @@ export function prepareTransportWeek(owner:TransportOwner, week:number, random:(
     bike.remaining--
     if (bike.remaining > 0) {
       results.push({message:'A bike broke. You switched to a spare.',headline:'Bike Trouble Reported'})
-    } else if (options.balanced) {
-      results.push({message:'Your last bike broke. Repair the bike set at home.',headline:'Bike Trouble Reported'})
     } else {
-      const amount = Math.min(owner.cash,options.price?.(2500) ?? 2500)
+      const price = options.balanced ? repairQuote(owner,'bike',options).price : options.price?.(2500) ?? 2500
+      const amount = Math.min(owner.cash,price)
       owner.cash -= amount
       bike.remaining = bike.units
-      results.push({amount,message:'Your bike set broke and needed repairs.',headline:'Bike Trouble Reported'})
+      results.push({amount,message:repairNotice('Your bike set broke.',amount),headline:'Bike Trouble Reported'})
     }
   }
   const scooter = state.scooter
   if (scooter && state.riddenScooter === scooter.id && !scooter.broken && random() < scooter.breakChance) {
-    scooter.broken = true
+    const amount = Math.min(owner.cash,repairQuote(owner,'scooter',options).price)
+    owner.cash -= amount
     const before = owner.health
     owner.health = Math.max(0,Math.min(100 - (owner.lastingDamage ?? 0),owner.health - scooter.injury))
     const injury = scooter.injury ? before - owner.health : undefined
-    results.push({injury,message:scooter.name + ' broke after last week\u2019s riding. Repair it at home.'})
+    results.push({amount,injury,message:repairNotice(scooter.name + ' broke.',amount)})
   }
   delete state.riddenBike
   delete state.riddenScooter

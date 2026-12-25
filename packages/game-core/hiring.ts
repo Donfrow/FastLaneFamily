@@ -93,14 +93,17 @@ function computerAccess(owner:HiringOwner, env:HiringEnvironment) {
   return owner.location === 'library' || (owner.location === owner.home && Boolean(env.workingComputer?.(owner)))
 }
 
+// Retain the online hiring system for future rules. Current games use the Employment Office only.
+export const hiringRules = {remoteEnabled:()=>false}
 export function onlineAccess(owner:HiringOwner, channel:OnlineChannel, env:HiringEnvironment):string|undefined {
+  if (!hiringRules.remoteEnabled()) return 'Apply at the Employment Office.'
   if (channel === 'phone') return phoneServiceBlock(owner,{smart:true,allowPark:true})
   if (channel === 'computer' && computerAccess(owner,env)) return
   return 'Use the Library computer or a working computer at home.'
 }
 
 function hasWatchPhone(owner:HiringOwner) {
-  return Boolean(owner.delivery?.phone && owner.delivery.phone.itemId !== 'basic-phone')
+  return hiringRules.remoteEnabled() && Boolean(owner.delivery?.phone && owner.delivery.phone.itemId !== 'basic-phone')
 }
 
 export function applicationTerms(owner:HiringOwner, channel:HiringChannel, env:HiringEnvironment) {

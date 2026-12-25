@@ -255,13 +255,7 @@ test('One screen displays live private vitals and independently toggles Office a
     assert.equal(await allValues(page),before);
 
     const library = await visit(page,'Campus & Civic',bookstore);
-    await btn(library,'Job Applications').click();
-    const jobs = dialog(page,'Job Applications');
-    await btn(jobs,bankJob).click();
-    await assertions(jobs,false,true);
-    assert.match(await jobs.innerText(),/Application fee \$/);
-    assert.doesNotMatch(await jobs.innerText(),/Hiring:|Next opening:/);
-    await btn(jobs,'Close Job Applications').click();
+    assert.equal(await btn(library,'Job Applications').count(),0);
     const beforePresentation = await resources(page);
     await openSettings(page);
     await requirements(page).check();
@@ -271,12 +265,8 @@ test('One screen displays live private vitals and independently toggles Office a
     assert(await stateValues(page).isChecked());
     await stateValues(page).uncheck();
     await closeSettings(page);
-    await btn(library,'Job Applications').click();
-    await btn(jobs,bankJob).click();
-    await assertions(jobs,true,true);
-    assert.match(await jobs.innerText(),/Hiring:/);
+    assert.equal(await btn(library,'Job Applications').count(),0);
     assert.deepEqual(await resources(page),beforePresentation);
-    await btn(jobs,'Close Job Applications').click();
     assert.equal(await page.getByRole('meter').count(),0);
     const values = await scored(page);
     assert.equal(values.Health,'97%');
@@ -346,9 +336,7 @@ test('Show Comprehensive Info independently reveals Phone delivery context witho
     await btn(phone,'Sherwood Prime').click();
     await conditions.waitFor();
     await btn(prime,'Back to Phone').click();
-    await btn(phone,'Job Applications').click();
-    await btn(dialog(page,'Job Applications'),'Close Job Applications').click();
-    assert(await btn(phone,'Job Applications').evaluate(control=>document.activeElement === control));
+    assert.equal(await btn(phone,'Job Applications').count(),0);
     await btn(phone,'Close Phone').click();
     assert.deepEqual(await resources(page),opening);
   } finally {

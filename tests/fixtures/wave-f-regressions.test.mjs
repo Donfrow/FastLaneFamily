@@ -115,19 +115,20 @@ test('cold spoilage aggregates duplicate losses without consuming pantry food be
   assert.deepEqual(inventory.spoilage, { coldUsed: 2, coldCapacity: 2 });
 });
 
-test('an automatic fridge repair one cent over the budget leaves cash and the newest cold food takes the loss', () => {
-  const owner = resident(2_500);
+test('an automatic fridge repair one cent over available cash preserves food without charging twice', () => {
+  const owner = resident(2_499);
   storeAppliance(owner, productById('best-fridge'));
   const inventory = prepareInventory(owner);
   const dinner = productById('wally-box-dinner');
   storeFood(inventory, dinner);
   inventory.breakdown = { copy: 1, week: 5, repairCost: 2_500 };
-  assert.equal(settleApplianceRepair(owner, 5, 2_499), 0);
+  assert.equal(settleApplianceRepair(owner, 5), 2_499);
+  assert.equal(settleApplianceRepair(owner, 5), 0);
   trimColdStock(owner);
-  assert.equal(owner.cash, 2_500);
-  assert.equal(foodProjection(owner, true).coldCapacity, 0);
-  assert.deepEqual(inventory.spoiled, [{ name: dinner.name, quantity: 2 }]);
-  assert.equal(inventory.appliances[0].condition, 'broken');
+  assert.equal(owner.cash, 0);
+  assert.equal(foodProjection(owner, true).coldUsed, 2);
+  assert.deepEqual(inventory.spoiled, []);
+  assert.equal(foodProjection(owner, true).appliances[0].condition, 'working');
 });
 
 test('repairing an earlier exact-model spare does not displace the working appliance', () => {
@@ -287,7 +288,8 @@ test('a fixed offer bypasses market rounding while an adjustable offer rounds in
 test('an existing market episode keeps its exact last week without consuming another random draw', () => {
   const prior = { kind: 'deflation', severity: 'Moderate', percent: -12, headline: 'Fixture', startWeek: 3, endWeek: 4, layoffChance: 0 };
   assert.equal(rollMarketWeek(4, prior, () => assert.fail('Active episode cannot reroll')), prior);
-  assert.equal(rollMarketWeek(5, prior, () => 0.05), null);
+  assert.equal(rollMarketWeek(5, prior, () => 0.12), null);
+  assert.equal(rollMarketWeek(5, prior, () => 0.12 - Number.EPSILON).startWeek, 5);
   assert.equal(rollMarketWeek(1, null, () => assert.fail('No opening-week market roll')), null);
 });
 

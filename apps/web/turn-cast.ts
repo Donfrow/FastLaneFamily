@@ -27,7 +27,7 @@ export function heldProjection(frame:CastFrame|null,game:BoardView|null,
   if (!isV24() || !frame || room.mode !== 'turn-cast' || room.bulletin ||
       game?.phase !== 'active' || game.active !== frame.seat || game.week !== frame.week ||
       !game.seats.some(s=>s.id === frame.seat && s.phase === 'playing') ||
-      !room.seats.some(s=>s.id === frame.seat && s.presence !== 'removed')) return null
+      !room.seats.some(s=>s.id === frame.seat && s.presence !== 'removed' && s.presence !== 'dropped')) return null
   return frame.audio ? {...frame,audio:undefined} : frame
 }
 
@@ -46,6 +46,8 @@ function castScrollAreas(board:HTMLElement) {
 
 export function captureTurn(board:HTMLElement) {
   const copy = board.cloneNode(true) as HTMLElement
+  // TVs render their own trip strip. Never mirror private travel artwork to other players.
+  copy.querySelectorAll('[data-travel-cameo]').forEach(node=>node.remove())
   // The TV lays out its own map, independent of the phone's zoom and pan.
   if (isV22()) {
     const camera = copy.querySelector('.portrait-camera')

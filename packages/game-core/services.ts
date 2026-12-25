@@ -1,7 +1,7 @@
 import films from './film-data.json' with {type:'json'}
 import {money} from './currency.ts'
 
-export type CasinoLedger = {staked:number; net:number; plays:number; compUsed?:boolean; buffetPaid?:boolean; zeroTimeBuffet?:boolean}
+export type CasinoLedger = {staked:number; net:number; plays:number; compUsed?:boolean; compRedeemed?:boolean; buffetPaid?:boolean; zeroTimeBuffet?:boolean}
 type ServicePlayer = {id:number; location:string; cash:number; minutes:number; health:number; happiness:number; lastingDamage?:number;
   ledger:{casino?:CasinoLedger}}
 export type ServiceAction =
@@ -41,10 +41,11 @@ function compAvailable(casino:CasinoLedger|undefined,target:number) {
   return !!casino && !casino.compUsed && casino.staked >= target
 }
 
-export function leaveCasino(player:ServicePlayer,priceFor = (base:number)=>base,balanced = false) {
+export function leaveCasino(player:ServicePlayer) {
   const casino = player.ledger.casino
   if (player.location !== 'casino' || !casino) return
-  if (compAvailable(casino,priceFor(balanced ? balancedCompTarget : compTarget))) casino.compUsed = true
+  if (casino.compRedeemed) casino.compUsed = true
+  delete casino.compRedeemed
   delete casino.buffetPaid
   delete casino.zeroTimeBuffet
 }
@@ -129,6 +130,7 @@ export function serviceResult(player:ServicePlayer, action:ServiceAction, seed:n
       : casino.buffetPaid ? 'Your buffet pass covers this serving. It counts as your weekly meal.'
       : 'The casino covered your buffet. It counts as your weekly meal.'
     if (price) casino.buffetPaid = true
+    else if (!casino.buffetPaid) casino.compRedeemed = true
     if (!minutes) casino.zeroTimeBuffet = true
     return {ok:true,amount:price,minutes,art:'buffet',message}
   }
@@ -164,7 +166,7 @@ export function serviceResult(player:ServicePlayer, action:ServiceAction, seed:n
   casino.staked += stake
   casino.net += payout-stake
   casino.plays++
-  const comp = !wasComped && compAvailable(casino,goal) ? ' Buffet comp earned for the rest of this visit.' : ''
+  const comp = !wasComped && compAvailable(casino,goal) ? ' Free buffet earned. Redeem this week and eat free for that visit.' : ''
   return {ok:true,amount:stake,payout,minutes:wagerMinutes,casinoValues:values,art:action.game,
     message:`${message}. Wagered ${money(stake)}. Payout ${money(payout)}.${comp}`}
 }

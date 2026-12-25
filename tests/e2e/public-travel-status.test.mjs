@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {apply,beginWeek,createMatch,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
 import atlas from '../../apps/web/map-data.json' with {type:'json'}
-import {openBrowser} from './browser.mjs'
+import {closeWeeklyUpdates,openBrowser} from './browser.mjs'
 
 const entry = process.env.FASTLANE_WEB_URL ?? 'http://127.0.0.1:5173/'
 const lanEntry = process.env.FASTLANE_LAN_URL
@@ -39,6 +39,8 @@ function travelStages() {
   const arrival = projectPublic(state)
   send({type:'endWeek'},resumedTrip.endsAt+1)
   send({type:'endWeek'},resumedTrip.endsAt+2,2)
+  state = beginWeek(state)
+  send({type:'acknowledgeWeek'},resumedTrip.endsAt+3)
   const protest = projectPublic(state)
   return {initial,moving,held,resumed,arrival,protest,start,pause,resumedTrip}
 }
@@ -92,6 +94,9 @@ test('host and TV show timestamp-based public travel and closure status with red
 
     publish(stage.moving,stage.start+350)
     await Promise.all(pages.map(page=>progress(page).waitFor()))
+    // Fast TV polling can render the first snapshot before the 15% tick.
+    await Promise.all(pages.map(page=>page.waitForFunction(()=>
+      document.querySelector('[data-public-travel="1"] progress')?.value >= 15)))
     const committedRoute = await route(host).getAttribute('d')
     assert(committedRoute?.includes(' L'))
     for (const page of pages) {
@@ -218,9 +223,8 @@ test('public maps separate overlapping routes and keep a waiting player’s empl
       await controller.goto('/network')
     }
     await host.goto('/network')
-    await button(host,'Enable TV display').click()
     const popupTask = host.context().waitForEvent('page')
-    await host.getByRole('link',{name:'Open TV display',exact:true}).click()
+    await button(host,'Enable TV display').click()
     const popup = await popupTask
     await popup.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor()
     const cookies = (await host.context().cookies()).filter(cookie=>cookie.name === 'flf_display')
@@ -231,6 +235,10 @@ test('public maps separate overlapping routes and keep a waiting player’s empl
     started = true
     await Promise.all(controllers.map(page=>button(page,'End Week').waitFor()))
     await Promise.all(controllers.map(page=>button(page,'End Week').click()))
+    await Promise.all(controllers.map(async page=>{
+      await page.getByRole('dialog',{name:'Weekly updates'}).waitFor()
+      await closeWeeklyUpdates(page)
+    }))
     await Promise.all(controllers.map(page=>page.locator('.hud').getByText('Week 2',{exact:true}).waitFor()))
     await Promise.all(controllers.map(async page=>{
       for (const name of ['Dismiss weekend','Dismiss hours notice']) {
@@ -421,9 +429,8 @@ test('live reduced-motion TV shares route timing and settles at the same public 
       await page.goto('/network')
     }))
     await host.goto('/network')
-    await button(host,'Enable TV display').click()
     const tvOpening = host.context().waitForEvent('page')
-    await host.getByRole('link',{name:'Open TV display',exact:true}).click()
+    await button(host,'Enable TV display').click()
     const launcher = await tvOpening
     await launcher.getByRole('heading',{name:`Room ${code}`,exact:true}).waitFor()
     await tv.context().addCookies((await host.context().cookies()).filter(cookie=>cookie.name==='flf_display'))

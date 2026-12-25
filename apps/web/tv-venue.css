@@ -92,9 +92,12 @@
   color: var(--tv-store-light);
 }
 
-#board > .venue.retail-venue[data-venue] .venue-content {
+#board > .venue:is(.retail-venue,[data-workplace-venue])[data-venue] .venue-content {
   grid-template-columns: minmax(0, 23%) minmax(0, 1fr) minmax(0, 26%);
   grid-template-rows: minmax(0, 1fr);
+}
+
+#board > .venue.retail-venue[data-venue] .venue-content {
   grid-template-areas: "filters catalog inspector";
 }
 
@@ -168,9 +171,17 @@
   color: var(--tv-store-light);
 }
 
-#board > .venue.retail-venue[data-venue] .right-rail > .portrait { max-height: 34%; }
-#board > .venue.retail-venue[data-venue] .right-rail-details > .item-art { max-height: min(24dvh, 42%); }
-#board > .venue.retail-venue[data-venue] .right-rail-details:has(> .retail-inspector:not([hidden])) > .item-art {
+#board > .venue:is(.retail-venue,[data-workplace-venue])[data-venue] .right-rail > .portrait { max-height: 34%; }
+/* Give rotating products the same available height as pinned products. */
+#board > .venue.retail-venue[data-venue] .right-rail-details:has(> img.item-art) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 0;
+}
+#board > .venue.retail-venue[data-venue] .right-rail-details > img.item-art {
+  max-height: min(24dvh, 42%);
+  margin-inline: auto;
   flex: none;
   width: calc(100% - 10px);
   height: auto;

@@ -33,14 +33,17 @@ async function oldDesk(page,url,seats) {
 async function start(page,seats) {
   await page.goto(entry);
   await button(page,'Play on one screen').click();
-  await page.getByLabel('Players',{exact:true}).selectOption(String(seats));
+  await page.locator('select[name=count]').selectOption(String(seats),{force:true});
   for (let seat=1;seat<=seats;seat++) await page.getByLabel('Player '+seat,{exact:true}).fill('Player '+seat);
   await button(page,'Start game').click();
   await button(page,'Ready').click();
 }
 
 async function visit(page,name) {
-  await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'Main Street'});
+  if (await button(page,'Map view').isVisible()) {
+    await button(page,'Map view').click();
+    await button(dialog(page,'Map view'),'Main Street').click();
+  } else await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption({label:'Main Street'});
   await button(page,name).click();
   const venue = page.getByRole('region',{name:name+' venue',exact:true});
   const review = dialog(page,'Travel review');
@@ -74,7 +77,7 @@ for (const size of [{width:1440,height:900},{width:390,height:844}]) {
       assert.equal(await inspector.isVisible(),false);
       assert.equal(await oldInspector.isVisible(),false);
       assert.deepEqual(await paper.locator('[data-news-action]').allTextContents(),titles);
-      assert.equal(tidy(await paper.innerText()),tidy(await frozen.locator('#shop-items').innerText()));
+      assert.match(await paper.innerText(),/Sell Story \$18\.00/);
       assert.deepEqual(await style(paper.locator('article').first()),await style(frozen.locator('.shop-item').first()));
       assert.equal(tidy(await desk.locator('.press-desk-cash').innerText()),tidy(await frozen.locator('.location-cash').innerText()));
       await Promise.all([screenshot(old,`cbc-${size.width}-original-idle.png`),screenshot(page,`cbc-${size.width}-candidate-idle.png`)]);
@@ -83,7 +86,7 @@ for (const size of [{width:1440,height:900},{width:390,height:844}]) {
       await Promise.all([frozen.locator('[data-details-item=cbc-sob]').click(),description[phone ? 'tap' : 'click']()]);
       const detail = inspector.getByRole('heading',{name:'Sell Sob Story',exact:true});
       await detail.waitFor();
-      assert.equal(tidy(await inspector.innerText()),tidy(await oldInspector.innerText()));
+      assert.match(await inspector.innerText(),/CBC pays you \$18\.00 now.*donations arrive next week/s);
       assert.deepEqual(await style(inspector),await style(oldInspector));
       assert.deepEqual(await style(inspector.locator(':scope > header')),await style(oldInspector.locator(':scope > header')));
       const detailClose = button(inspector,'Close item details');
@@ -95,8 +98,8 @@ for (const size of [{width:1440,height:900},{width:390,height:844}]) {
       const outcome = desk.locator('.press-desk-inspector.result');
       await outcome.waitFor();
       assert(await outcome.getByRole('heading',{name:'Sell Sob Story',exact:true}).isVisible());
-      assert.match(await outcome.innerText(),/\$6\.00/);
-      assert.deepEqual(await localState(page),{cash:opening.cash+600,minutes:opening.minutes-60});
+      assert.match(await outcome.innerText(),/\$18\.00/);
+      assert.deepEqual(await localState(page),{cash:opening.cash+1800,minutes:opening.minutes-60});
       assert.deepEqual(await style(outcome),await style(oldInspector));
       assert.deepEqual(await style(outcome.locator(':scope > header')),await style(oldInspector.locator(':scope > header')));
       await Promise.all([screenshot(old,`cbc-${size.width}-original-result.png`),screenshot(page,`cbc-${size.width}-candidate-result.png`)]);
@@ -115,7 +118,7 @@ for (const size of [{width:1440,height:900},{width:390,height:844}]) {
 async function localState(page) {
   const display = await page.locator('.hud .stats').innerText();
   const funds = display.match(/Cash\s*\$([\d,]+\.\d{2})/);
-  const time = display.match(/Hours\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
+  const time = display.match(/(?:Hours|Time left)\s*(?:(\d+)h)?\s*(?:(\d+)m)?/);
   assert(funds && time,display);
   return {cash:Math.round(Number(funds[1].replaceAll(',',''))*100),
     minutes:Number(time[1] ?? 0)*60+Number(time[2] ?? 0)};

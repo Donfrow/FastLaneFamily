@@ -100,6 +100,29 @@ async function inspectSubmission(desk, id) {
   return desk.locator(`[data-news-submit="${id}"]`);
 }
 
+test('Consecutive market events give each week its own newspaper after handoff',async()=>{
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    page.setDefaultTimeout(6000);
+    await page.goto(localEntry);
+    await btn(page,'Play on one screen').tap();
+    await page.locator('input[name="seed"]').fill('358');
+    await btn(page,'Start game').tap();
+    const paper = page.getByRole('dialog',{name:'CBC Town Edition'});
+    for (let turn=0;turn<=4;turn++) {
+      await btn(page,'Ready').tap();
+      await closeWeeklyUpdates(page);
+      if (turn === 2 || turn === 4) {
+        await paper.waitFor();
+        assert.match(await paper.innerText(),turn === 2 ? /market crash.*-7% through Week 2/is : /inflation.*\+6% through Week 3/is);
+        await btn(paper,'Close newspaper').tap();
+      } else assert.equal(await paper.count(),0);
+      if (turn < 4) await btn(page,'End Week').tap();
+    }
+  } finally { await browser.close(); }
+});
+
 test('Local setup applies custom opening and goals, then ends via actual victory after CBC and study', { timeout: 80_000 }, async () => {
   const browser = await openBrowser({showActionTimes:true});
   try {
@@ -134,12 +157,12 @@ test('Local setup applies custom opening and goals, then ends via actual victory
     const desk = await venue(page, studio);
     assert.equal(await desk.locator('[data-news-action="cbcCorrection"]').count(),0);
     const hardship = await inspectSubmission(desk, 'cbcHardship');
-    assert.equal(await hardship.innerText(),'Sell Story $6.00 · 1h');
+    assert.equal(await hardship.innerText(),'Sell Story $18.00 · 1h');
     await see(page.locator('.hud'), '$1800.00');
     await hardship.click();
     assert.equal(await page.getByRole('dialog',{name:'Review CBC submission',exact:true}).count(),0);
     await see(desk, /CBC paid for your hardship interview/);
-    await see(page.locator('.hud'), '$1806.00');
+    await see(page.locator('.hud'), '$1818.00');
     assert(await hardship.isDisabled());
     await screenshot(page, 'news-hardship-local.png');
 
@@ -265,18 +288,18 @@ test('Deployed CBC and setup keep submissions private while publishing one seede
     await hardship.click();
     const receipt = await hardshipResponse;
     const finished = await receipt.json();
-    assert.equal(finished.receipt.amount, 600);
-    assert.equal(finished.snapshot.player.cash, baseline.cash + 600);
+    assert.equal(finished.receipt.amount, 1800);
+    assert.equal(finished.snapshot.player.cash, baseline.cash + 1800);
     assert.equal(finished.snapshot.player.minutes, baseline.minutes - 60);
     const retry = await owner.request.post('/api/action', { headers: { Origin: baseURL }, data: receipt.request().postDataJSON() });
     assert.deepEqual((await retry.json()).receipt, finished.receipt);
     assert.equal((await session(owner)).player.cash, finished.snapshot.player.cash);
     const tip = await inspectSubmission(desk, 'cbcTip');
-    assert.match(await tip.innerText(),/\$15\.00.*1h/);
+    assert.match(await tip.innerText(),/\$45\.00.*1h/);
     await tip.click();
-    await see(desk, /CBC paid \$15\.00 for your tip about Poutine Palace/);
+    await see(desk, /CBC paid \$45\.00 for your tip about Poutine Palace/);
     assert.equal((await session(other)).player.cash, 180_000);
-    assert.doesNotMatch(await other.locator('main#board').textContent(), /hardship interview|paid \$15\.00/);
+    assert.doesNotMatch(await other.locator('main#board').textContent(), /hardship interview|paid \$45\.00/);
 
     await Promise.all([owner, other].map(page => btn(page, 'End Week').click()));
     const opening = owner.getByRole('dialog',{name:'Weekly updates',exact:true});

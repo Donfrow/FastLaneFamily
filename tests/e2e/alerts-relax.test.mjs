@@ -68,19 +68,6 @@ function suggestions(panel) {
   return panel.getByRole('list', { name: 'Better job suggestions', exact: true });
 }
 
-async function suggestedRows(panel) {
-  await suggestions(panel).waitFor();
-  const rows = await suggestions(panel).getByRole('listitem').allTextContents();
-  assert(rows.length > 0 && rows.length <= 3);
-  const wages = rows.map(row => {
-    const amount = row.match(/\$([\d.]+)/)?.[1];
-    assert(amount && Number(amount) > 11.25, row);
-    return Number(amount);
-  });
-  assert.deepEqual(wages, [...wages].sort((left, right) => right - left));
-  return rows;
-}
-
 async function buyPhone(page, shop, name, price) {
   const store = await visit(page, 'Retail Park', shop);
   await btn(store, 'Phones').click();
@@ -90,18 +77,6 @@ async function buyPhone(page, shop, name, price) {
   await buy.click();
   await see(store, new RegExp('Bought ' + name));
   await btn(store, 'Close venue').click();
-}
-
-async function applyPicker(page, fee) {
-  const jobs = dialog(page, 'Job Applications');
-  await jobs.waitFor();
-  await jobs.locator('[data-hiring-job="warehouse:picker"]').click();
-  await btn(jobs, 'Apply online').click();
-  const review = dialog(page, 'Review online application');
-  await see(review, `Application fee ${fee} · Time 30m`);
-  await btn(review, 'Confirm online application').click();
-  await see(jobs, /Decision due Week/);
-  await btn(jobs, 'Close Job Applications').click();
 }
 
 async function happiness(page) {
@@ -145,7 +120,7 @@ test('Frozen V1 alerts filter and cap results and relaxation scales normal and f
   assert.match(town, /'river-park':\s*\{muggingChance:\s*0,\s*cashLoss:\s*0\}/);
 });
 
-test('Local Flip alerts exclude a pending job and powered home relaxation settles only on close', { timeout: 85_000 }, async () => {
+test('Local Flip hides remote jobs and powered home relaxation settles only on close', { timeout: 85_000 }, async () => {
   const browser = await openBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce',
@@ -163,33 +138,13 @@ test('Local Flip alerts exclude a pending job and powered home relaxation settle
     let panel = await phone(page);
     assert.equal(await alerts(panel).count(), 0);
     await btn(panel, 'Close Phone').click();
-    await buyPhone(page, 'Wallymart', 'Fewster Flip', '$150.00');
+    await buyPhone(page, 'Wallymart', 'Fewster Flip', '$175.00');
     panel = await phone(page);
-    assert.equal(await alerts(panel).isChecked(), false);
-    assert.equal(await suggestions(panel).count(), 0);
-    await alerts(panel).check();
-    const first = await suggestedRows(panel);
-    assert.equal(first.length, 3);
-    assert.match(first[0], /Picker.*\$15\.00/);
-    assert.match(first[1], /Dancer.*\$14\.00/);
-    assert.match(first[2], /Butcher.*\$13\.50/);
-    await alerts(panel).uncheck();
-    assert.equal(await suggestions(panel).count(), 0);
-    await alerts(panel).check();
-    assert.deepEqual(await suggestedRows(panel), first);
-    await btn(panel, 'Close Phone').click();
-
-    const publicLibrary = await visit(page, 'Campus & Civic', library);
-    await btn(publicLibrary, 'Job Applications').click();
-    await applyPicker(page, '$5.00');
-    panel = await phone(page);
-    assert(await alerts(panel).isChecked());
-    const afterApplication = await suggestedRows(panel);
-    assert.equal(afterApplication.length, 3);
-    assert(afterApplication.every(row => !row.includes('Picker')));
-    assert.match(afterApplication[2], /Cracker Salter.*\$12\.25/);
-    await btn(panel, 'Close Phone').click();
-
+    assert.equal(await alerts(panel).count(),0);
+    assert.equal(await suggestions(panel).count(),0);
+    await btn(panel,'Close Phone').click();
+    const publicLibrary = await visit(page,'Campus & Civic',library);
+    assert.equal(await btn(publicLibrary,'Job Applications').count(),0);
     const riverside = await visit(page, 'Campus & Civic', 'Riverside Park');
     const beforePark = await happiness(page);
     const parked = await normalRelax(page, riverside);
@@ -219,7 +174,7 @@ test('Local Flip alerts exclude a pending job and powered home relaxation settle
     await localTurnNotice(page, ownerName).waitFor();
     await btn(page, 'Ready').click();
     panel = await phone(page);
-    assert(await alerts(panel).isChecked());
+    assert.equal(await alerts(panel).count(),0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -245,7 +200,7 @@ async function replay(page, response) {
   assert.deepEqual((await duplicate.json()).receipt, (await response.json()).receipt);
 }
 
-test('LAN Smart alerts survive reload and park relaxation settles once after seeded mugging', {
+test('LAN Smart hides remote jobs after reload and park relaxation settles once after seeded mugging', {
   timeout: 90_000,
   skip: !lanOrigin && 'Set FASTLANE_LAN_URL to the deployed LAN origin',
 }, async () => {
@@ -282,28 +237,17 @@ test('LAN Smart alerts survive reload and park relaxation settles once after see
     const guestPhone = await phone(guest);
     assert.equal(await alerts(guestPhone).count(), 0);
     await btn(guestPhone, 'Close Phone').click();
-    await buyPhone(owner, 'Best Buyish', 'Fewster Smart', '$320.00');
+    await buyPhone(owner, 'Best Buyish', 'Fewster Smart', '$350.00');
     let panel = await phone(owner);
-    const save = actionResponse(owner, 'setBetterJobAlerts');
-    await alerts(panel).check();
-    assert.equal((await (await save).json()).receipt.ok, true);
-    assert.equal((await suggestedRows(panel)).length, 3);
-    let account = (await session(owner)).player;
-    assert.equal(account.hiring.betterJobAlerts.enabled, true);
-    assert.deepEqual(account.hiring.betterJobAlerts.jobs.map(job => job.id), ['warehouse:picker', 'bare:dancer', 'south-market:butcher']);
-
-    await btn(panel, 'Job Applications').click();
-    await applyPicker(owner, '$0.00');
-    if (!await panel.isVisible()) panel = await phone(owner);
-    assert((await suggestedRows(panel)).every(row => !row.includes('Picker')));
+    assert.equal(await alerts(panel).count(),0);
+    assert.equal(await btn(panel,'Job Applications').count(),0);
     await owner.reload();
-    await btn(owner, 'End Week').waitFor();
+    await btn(owner,'End Week').waitFor();
     panel = await phone(owner);
-    assert(await alerts(panel).isChecked());
-    assert((await suggestedRows(panel)).every(row => !row.includes('Picker')));
-    account = (await session(owner)).player;
-    assert.deepEqual(account.hiring.pending.map(job => job.job), ['warehouse:picker']);
-    assert.deepEqual(account.hiring.betterJobAlerts.jobs.map(job => job.id), ['bare:dancer', 'south-market:butcher', 'cracker-factory:salter']);
+    assert.equal(await alerts(panel).count(),0);
+    const account = (await session(owner)).player;
+    assert.deepEqual(account.hiring.jobs,[]);
+    assert.equal(account.hiring.betterJobAlerts,undefined);
     const neighbor = (await session(guest)).player;
     assert.equal(neighbor.hiring.betterJobAlerts, undefined);
     assert.deepEqual(neighbor.hiring.pending, []);
@@ -311,7 +255,7 @@ test('LAN Smart alerts survive reload and park relaxation settles once after see
 
     const park = await visit(owner, 'West End', 'West End Park');
     panel = await phone(owner);
-    assert(await alerts(panel).isDisabled());
+    assert.equal(await alerts(panel).count(),0);
     assert.equal(await suggestions(panel).count(), 0);
     await btn(panel, 'Close Phone').click();
     const before = (await session(owner)).player;

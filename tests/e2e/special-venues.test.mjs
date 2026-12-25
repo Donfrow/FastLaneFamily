@@ -164,7 +164,7 @@ test('the market adjusts buffet comp progress and paid and comped visits include
     await btn(casino,'Dice Table').click();
     const belowComp = initial.compTarget-initial.minimumWager;
     await wager(dollars(belowComp),belowComp);
-    await casino.locator('.casino-buffet-progress').filter({hasText:`$${dollars(belowComp)} wagered`}).waitFor();
+    await casino.locator('.casino-buffet-progress').filter({hasText:`Wagered $${dollars(belowComp)} of $${dollars(initial.compTarget)}`}).waitFor();
     assert.equal((await snapshot(owner)).player.services.casino.buffet.price,price);
     await wager(dollars(initial.minimumWager),initial.compTarget);
     await btn(casino,'Buffet').click();
@@ -209,7 +209,7 @@ test('the market adjusts buffet comp progress and paid and comped visits include
     await visit(owner,'South End','Employment Office','Rideshare');
     await visit(owner,'South End',casinoName,'Rideshare');
     await btn(casino,'Buffet').click();
-    await casino.locator('.casino-buffet-progress').filter({hasText:'Buffet comp ended when you left the casino.'}).waitFor();
+    await casino.locator('.casino-buffet-progress').filter({hasText:'Free buffet already used this week.'}).waitFor();
     await commitBuffet(price,true);
   });
 });
@@ -342,8 +342,8 @@ test('a last partial stage shift keeps the displayed time, tips and late-work fa
     const {receipt,snapshot:{player}} = await (await worked).json();
     assert(receipt.ok && receipt.exhausted,receipt.message);
     const tip = player.club.stats.tips-current.club.stats.tips;
-    assert(tip >= 0 && tip <= current.club.work.tipCap * partial/600);
-    assert.equal(receipt.amount,Math.round(partial*1400/60)+tip);
+    assert(tip >= Math.floor((current.club.work.averageHourlyTips - 0.5) * partial/60 * 0.75));
+    assert.equal(receipt.amount,Math.round(partial*current.career.hourly/60)+tip);
     assert.equal(player.cash,current.cash+receipt.amount);
     assert.equal(player.club.stats.work['bare:dancer'],before.minutes);
     assert.equal(player.ledger.minutesWorked-current.ledger.minutesWorked,partial);

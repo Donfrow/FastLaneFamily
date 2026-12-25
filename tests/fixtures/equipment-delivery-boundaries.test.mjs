@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
 import {apply,beginWeek,createMatch,projectPlayer,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
@@ -165,7 +166,8 @@ test('exact delivery probability edges and archive replay distinguish slum damag
   }
 })
 
-test('two shipped handsets keep distinct physical identities and start fresh service hardware at activation', () => {
+test('retained remote hiring rules ? two shipped handsets keep distinct physical identities and start fresh service hardware at activation', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const g = game(5,'gated')
   g.smart()
   const former = g.player().delivery.phone
@@ -308,7 +310,7 @@ test('address changes refund a paid package without creating a delivered copy or
   assert.deepEqual(packages(following),[])
 })
 
-test('a market-priced breakdown retains the selection quote through automatic repair and saved unpaid repair', () => {
+test('a market-priced breakdown retains the selection quote through reload and caps automatic repairs at cash in hand', () => {
   const g = game(42)
   g.at('wally')
   g.buy('wally-mini-fridge')
@@ -318,18 +320,18 @@ test('a market-priced breakdown retains the selection quote through automatic re
   g.reload()
   const before = g.owner().cash
   const automatic = structuredClone(g.owner())
-  assert.equal(settleApplianceRepair(automatic,g.state.week,1568),1568)
+  assert.equal(settleApplianceRepair(automatic,g.state.week),1568)
   assert.equal(automatic.cash,before-1568)
-  assert.equal(settleApplianceRepair(automatic,g.state.week,1568),0)
-  assert.equal(settleApplianceRepair(g.owner(),g.state.week,1567),0)
-  assert.equal(g.owner().cash,before)
-  const broken = g.player().food.appliances[0]
-  assert.deepEqual([broken.condition,broken.repairCost],['broken',1568])
-  assert.equal(g.send({type:'repairAppliance',copy:broken.id}).amount,1568)
-  assert.equal(g.owner().cash,before-1568)
+  assert.equal(settleApplianceRepair(automatic,g.state.week),0)
+  g.owner().cash = 1567
+  assert.equal(settleApplianceRepair(g.owner(),g.state.week),1567)
+  assert.equal(g.owner().cash,0)
+  assert.equal(g.player().food.appliances[0].condition,'working')
+  assert.equal(settleApplianceRepair(g.owner(),g.state.week),0)
 })
 
-test('weekly warehouse closure cancels multiple priced Prime orders once and leaves ordinary shopping and recurring meals open', () => {
+test('retained remote hiring rules ? weekly warehouse closure cancels multiple priced Prime orders once and leaves ordinary shopping and recurring meals open', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const g = game(465,'gated')
   g.smart()
   g.send({type:'deliveryTip',category:'meals',percent:30})

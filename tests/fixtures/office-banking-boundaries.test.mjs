@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
 import {apply,beginWeek,createMatch,projectPlayer,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
@@ -85,7 +86,8 @@ test('remote rent and savings use a powered working home computer or the library
   assert.doesNotMatch(JSON.stringify(projectPublic(g.state)),/remotePrepay|savings|112000/)
 })
 
-test('office hiring and online filing immediately before the permanent warehouse closure preserve earlier wages', () => {
+test('retained remote hiring rules ? office hiring and online filing immediately before the permanent warehouse closure preserve earlier wages', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const g = game(465)
   while (g.state.week < 7) g.nextWeek()
   const role = 'warehouse:picker'

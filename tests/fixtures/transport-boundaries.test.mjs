@@ -89,7 +89,7 @@ test('Bulkcycle wear uses two real spares, repairs the exhausted fleet once, and
 
   assertBikeValue(3)
   const wearWeeks = []
-  for (let week = 1; week < 16; week++) {
+  for (let week = 1; week < 17; week++) {
     const bikeQuote = game.travel('dollar','bike')
     assert.equal(bikeQuote.fare,0)
     assert.equal(game.seat.transport.riddenBike,'bulkcycle')
@@ -105,19 +105,19 @@ test('Bulkcycle wear uses two real spares, repairs the exhausted fleet once, and
     const notes = game.seat.eventNotices
     const wear = notes.find(note => /bike broke|bike set broke/.test(note))
     if (wear) wearWeeks.push(game.state.week)
-    if (game.state.week === 16) {
-      assert.match(wear,/bike set broke and needed repairs/i)
+    if (game.state.week === 17) {
+      assert.match(wear,/bike set broke\. You spent \$25\.00 to repair it\.$/i)
       assert.equal(game.seat.cash,cashAtSettlement-2500)
       assert.equal(game.seat.pendingBikeRepairCost,2500)
       assert.equal(game.seat.recap.shoppingPurchases,undefined)
     }
-    game.startWeek({deserialize:game.state.week === 16})
-    const remaining = game.state.week < 3 || game.state.week === 16 ? 3 : game.state.week < 6 ? 2 : 1
+    game.startWeek({deserialize:game.state.week === 17})
+    const remaining = game.state.week < 3 || game.state.week === 17 ? 3 : game.state.week < 15 ? 2 : 1
     assert.equal(bike().remaining,remaining)
     assertBikeValue(remaining)
-    if (wear && game.state.week !== 16) assert.match(wear,/switched to a spare/i)
+    if (wear && game.state.week !== 17) assert.match(wear,/switched to a spare/i)
   }
-  assert.deepEqual(wearWeeks,[3,6,16])
+  assert.deepEqual(wearWeeks,[3,15,17])
   assert.equal(game.seat.pendingBikeRepairCost,undefined)
   assert.equal(game.player().ledger.purchases,2500)
   assert.equal(game.player().ledger.shoppingPurchases,2500)
@@ -127,7 +127,20 @@ test('Bulkcycle wear uses two real spares, repairs the exhausted fleet once, and
   assert.doesNotMatch(JSON.stringify(projectPublic(game.state)),/activeDistance|bikeUnits|needed repairs|pendingBikeRepairCost/)
 })
 
-test('a ridden Discount Dave scooter breaks with a five-point injury and repairs for $25 at exactly two home hours', () => {
+test('a scooter already broken in an older save can be repaired away from home once', () => {
+  const game = transportGame(initial(10))
+  game.at('dave')
+  game.send({type:'buy',item:'dave-e-scooter'})
+  game.seat.transport.scooter.broken = true
+  const {transport,cash} = game.player()
+  assert.doesNotMatch(JSON.stringify(transport),/at home|apartment/i)
+  assert.equal(transport.repair.blocked,undefined)
+  game.send({type:'repairScooter'})
+  game.send({type:'repairScooter'},{ok:false})
+  assert.equal(game.player().cash,cash-transport.repair.price)
+})
+
+test('a ridden Discount Dave scooter breaks with a five-point injury and automatically repairs for $25', () => {
   const game = transportGame(initial(10))
   game.at('dave')
   game.send({type:'buy',item:'dave-e-scooter'})
@@ -141,25 +154,12 @@ test('a ridden Discount Dave scooter breaks with a five-point injury and repairs
   assert.equal(game.seat.newsDesk.lastHardshipWeek,2)
   game.startWeek({deserialize:true})
   assert.equal(game.seat.newsDesk.lastHardshipWeek,2)
-  assert.equal(game.player().transport.scooter.broken,true)
-  assert(game.player().retail.notices.some(note => /scooter broke after last week/.test(note)))
-  assert.match(game.quote('dollar','scooter').blocked,/repair your e-scooter at home/i)
-
-  game.travel('dollar','walk')
-  assert.match(game.send({type:'repairScooter'},{ok:false}).message,/repair.*at home/i)
-  game.travel('slum','walk')
-  game.seat.minutes = 119
-  assert.match(game.send({type:'repairScooter'},{ok:false}).message,/two hours/i)
-  game.seat.minutes = 120
-  const before = game.player().cash
-  const repair = game.send({type:'repairScooter'})
-  assert.equal(repair.amount,2500)
-  assert.equal(game.player().cash,before-2500)
-  assert.equal(game.player().minutes,0)
-  assert.equal(game.player().transport.scooter.broken,false)
-  game.send({type:'endWeek'})
-  game.prepareNextWeek()
-  game.startWeek()
+  assert(!game.player().transport.scooter.broken)
+  assert(game.player().retail.notices.some(note => /scooter broke\. You spent \$25\.00 to repair it\.$/.test(note)))
+  assert.equal(game.player().ledger.shoppingPurchases,2500)
+  const {cash,minutes} = game.player()
+  game.send({type:'repairScooter'},{ok:false})
+  assert.deepEqual([game.player().cash,game.player().minutes],[cash,minutes])
   const walking = game.quote('poutine','walk')
   const scooter = game.travel('poutine','scooter')
   assert.equal(scooter.fare,0)
@@ -175,7 +175,7 @@ test('a non-injury scooter breakdown preserves Health and leaves no CBC hardship
   const endHealth = game.player().recap.health
   game.prepareNextWeek()
   game.startWeek()
-  assert.equal(game.player().transport.scooter.broken,true)
+  assert(!game.player().transport.scooter.broken)
   assert.equal(game.player().health,endHealth)
   assert.equal(game.seat.newsDesk?.lastHardshipWeek,undefined)
 })

@@ -1,4 +1,6 @@
-﻿import {
+﻿import {destinations} from './phone-destinations.ts'
+import {workGreeting,dressWarning} from './work-view.ts'
+import {
   apply, createMatch, defaultTargets, districts, locationById, money, projectLocalResults, projectPlayer,
   projectPublic, portraits, portraitForSeat, travelDestinationBlock, type Command, type Match, type Receipt, type TravelMode,
 } from '../../packages/game-core/index.ts'
@@ -27,6 +29,7 @@ import {reviewFocus} from './review-focus.ts'
 import {applicationFeedback,consultationFeedback,preserveVenueFeedbackFocus,type VenueFeedback} from './venue-feedback.ts'
 import {closeVenueOnOutsidePointer} from './venue-outside-pointer.ts'
 import {redirectCommand,redirectReview} from './trip-view.ts'
+import {playerTravelCam,preloadTravelHeads} from './travel-cam.ts'
 import {weeklyTime} from './week-time.ts'
 import {missedRideshare,preserveTravelControlFocus,readPhoneTravelChange,readTransport,reviewedTrip,reviewTransport,rideshareTipOptions,selectedTravelMode,transportConfirmation,transportSettings,travelOptions,travelPhone,type TransportReview,type TravelPrompt} from './transport-view.ts'
 import {isTravelMode,type TransportProfile} from '../../packages/game-core/travel-modes.ts'
@@ -113,7 +116,8 @@ let result = ''
 let purchase = ''
 let resultArt = ''
 let retailVisit = newRetailVisit()
-let phone: 'menu' | 'settings' | 'recap' | 'housing' | 'transport' | 'stats' | null = null
+let destinationCategory = 'All'
+let phone: 'menu' | 'destinations' | 'settings' | 'recap' | 'housing' | 'transport' | 'stats' | null = null
 let transportResult = ''
 let hiringChannel:OnlineChannel|null = null
 let hiringDraft = newHiringDraft()
@@ -149,7 +153,7 @@ function clearOfficeInspection() {
 
 function say(text:string) {
   dismissGreeting()
-  const {greetingSeconds} = presentation.preferences
+  const greetingSeconds = text === dressWarning ? 6 : presentation.preferences.greetingSeconds
   if (greetingSeconds === 0) return
   greeting = text
   speaking = !presentation.reducedMotion
@@ -213,7 +217,7 @@ function openVenue(id: string) {
     : venueCategories(id,player)[0] ?? null
   if (id === 'bare') stageCostume = pickClubStageCostume()
   const closed = id === 'warehouse' && state?.town.warehouseClosed
-  const welcome = venueEntryQuip(closed ? 'warehouse-closed' : id,closed ? '' : faces[id]?.greeting,player?.services.casino ?? undefined)
+  const welcome = workGreeting(player,id) ?? venueEntryQuip(closed ? 'warehouse-closed' : id,closed ? '' : faces[id]?.greeting,player?.services.casino ?? undefined)
   if (welcome) say(welcome)
 }
 
@@ -412,7 +416,7 @@ function hud(player: Player,compactPhone?:string) {
   const recenter = locationById.get(player.location)?.district
   const cash = displayedCash(player)
   return `<header class="hud private" aria-label="Player controls">
-    <div class="who">${portraitImage(player.portrait,'hud','',player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
+    <div class="who">${portraitImage(player.portrait,'hud','',player.trip ? undefined : player.clubOutfit)}<span>Week ${state!.week}</span><strong>${escape(player.name)}</strong>${audio.toggleControls()}</div>
     <div class="stats"><span>Cash <strong>${money(cash)}</strong></span><span>${isV21() ? 'Time left' : 'Hours'} <strong data-hud-time>${escape(hudDuration(player.minutes))}</strong></span><span>Meals this week <strong>${player.ledger.meals.length}/${player.retail.mealsRequired}</strong></span>${presentation.preferences.showStateValues ? hudVitals(player) : ''}${presentation.preferences.showStatInfo ? hudAdvancement(player) : ''}</div>
     <div class="shortcuts">${action('recenter','Recenter',recenter ? '' : 'disabled')}${compactPhone ? `<span class="map-hud-phone">${compactPhone}</span>` : ''}</div>
   </header>`
@@ -424,7 +428,7 @@ function phoneView(player: Player) {
   if (!phone) return ''
   const recap = player.recap
   const matchStudyPercent = state?.phase === 'active' ? state.studyPercent ?? 100 : undefined
-  const content = phone === 'settings'
+  const content = phone === 'destinations' ? destinations(player,destinationCategory,'back-phone') : phone === 'settings'
     ? `${presentation.settingsMarkup(audio.controls(),autoEatControl(player),presentation.preferences.debug ? diagnosticsView(player) : '',matchStudyPercent)}
        ${action('back-phone','Back to Phone')}`
     : phone === 'housing' ? `${housingPhone(player,arrearsInput,housingResult)}${action('back-phone','Back to Phone')}`
@@ -432,8 +436,8 @@ function phoneView(player: Player) {
     : phone === 'stats' ? `${phoneScores(player,presentation.preferences.showStatInfo)}${action('back-phone','Back to Phone')}`
     : phone === 'recap'
       ? weeklyRecapBody(recap)+(recap ? action('back-phone','Back to Phone') : '')
-      : `${action('settings','Game Settings')}${action('phone-stats','Current Stats')}${action('housing','Housing')}${action('travel-phone','Travel')}${action('recap','Previous Week Recap')}${phoneAppLinks(player)}${player.hiring.access.phone ? hiringLink('phone') : ''}${phoneJobAlerts(player)}${action('new-game','New Game')}`
-  const title = phone === 'settings' ? 'Game Settings' : phone === 'housing' ? 'Housing' : phone === 'transport' ? 'Travel' : phone === 'recap' ? 'Previous Week Recap' : phone === 'stats' ? 'Current Stats' : 'Phone'
+      : `${action('go-to','Go to')}${action('settings','Game Settings')}${action('phone-stats','Current Stats')}${action('housing','Housing')}${action('travel-phone','Travel')}${action('recap','Previous Week Recap')}${phoneAppLinks(player)}${player.hiring.access.phone ? hiringLink('phone') : ''}${phoneJobAlerts(player)}${action('leave-game','Leave Game')}`
+  const title = phone === 'destinations' ? 'Go to' : phone === 'settings' ? 'Game Settings' : phone === 'housing' ? 'Housing' : phone === 'transport' ? 'Travel' : phone === 'recap' ? 'Previous Week Recap' : phone === 'stats' ? 'Current Stats' : 'Phone'
   return `<section class="overlay phone private${phone === 'recap' ? ' weekly-recap' : phone === 'stats' ? ' current-stats' : ''}" role="dialog" aria-label="${title}">${heading(title,phone === 'menu' ? 'close-phone' : 'back-phone','Close '+title)}<div class="phone-content">${content}</div></section>`
 }
 
@@ -459,7 +463,7 @@ function reviewView(player:Player) {
       <footer>${action('cancel-review','Cancel')}${action('confirm-travel','Confirm trip',quote?.affordable ? 'class="primary"' : 'disabled')}</footer></div>
     </section>`
   }
-  if (player.trip) return `<aside class="overlay transit private" role="status"><div>Traveling to ${escape(locationById.get(player.trip.destination)!.name)}
+  if (player.trip) return `<aside class="overlay transit private" role="status">${playerTravelCam(player,presentation.reducedMotion)}<div>Traveling to ${escape(locationById.get(player.trip.destination)!.name)}
     ${travelNotice ? `<p>${escape(travelNotice)}</p>` : ''}</div>${action('interrupt','Interrupt trip')}</aside>`
   return travelNotice ? `<aside class="overlay transit private" role="status">${escape(travelNotice)}</aside>` : ''
 }
@@ -472,6 +476,7 @@ function render() {
   const restoreDeskFocus = preserveDeskFocus(board)
   const previousPhoneMenu = Boolean(board.querySelector('.phone[aria-label="Phone"]'))
   let publicView = state ? projectPublic(state) : undefined
+  if (publicView) preloadTravelHeads(publicView.seats.map(seat=>seat.portrait))
   let player = activePlayer()
   let updates = player && state?.phase === 'active'
     ? playerNotices(player,presentation.reducedMotion,presentation.preferences.showComprehensiveInfo) : ''
@@ -509,7 +514,7 @@ function render() {
   const travelModeFocused = current?.name === 'travel-mode' ? current.value : ''
   const controls = player && state?.phase === 'active' && !updates && !bulletin && !setup ? playerMapControls(player) : undefined
   const clocks = dockMapClocks(controls,narrow.matches)
-  const privatePawn = controls && player ? {home:player.home,seatId:player.id,clubOutfit:player.clubOutfit} : undefined
+  const privatePawn = controls && player ? {home:player.home,seatId:player.id,clubOutfit:player.trip ? undefined : player.clubOutfit} : undefined
   renderPlayerMarkup(board,mapMarkup(pan,view,Boolean(controls && !newspaper),workplace(player),false,controls,privatePawn) + (
     !state ? setupView() : state.phase === 'handoff' ? turnNoticeView(state) : state.phase === 'continuation'
       ? continuationView(state) : state.phase === 'over'
@@ -585,7 +590,7 @@ function render() {
   }
   restoreMapShortcutFocus()
   mountPortrait(board,privatePawn && !newspaper ? 'local:' + privatePawn.seatId : '', Boolean(player?.trip))
-  if (privatePawn && player && view) previewPortraitRoute(board,player,view.town)
+  if (privatePawn && player && view) previewPortraitRoute(board,player,view.town,pending?.kind === 'travel' ? pending.destination : undefined)
   restoreDeskFocus()
   if (!previousPhoneMenu && phone === 'menu') {
     board.querySelector<HTMLButtonElement>('.phone[aria-label="Phone"] .close')?.focus({preventScroll:true})
@@ -663,6 +668,7 @@ function gameAction(payload: CommandPayload, cue: string, art = '') {
   const before = activePlayer()
   const receipt = send(payload)
   audio.actionCue(receipt,cue)
+  if (!receipt.ok && cue === 'work' && workGreeting(before,pane ?? '')) say(dressWarning)
   if (pane && isRetailSubview(pane,category,bankOpen) &&
       (payload.type === 'garbage' || payload.type === 'work' || payload.type === 'workForWeek')) {
     if (!receipt.ok) {
@@ -791,7 +797,11 @@ board.addEventListener('click',event => {
     render()
     return
   }
-  if (name === 'new-game' && (state?.phase === 'over' || (phone === 'menu' && !pending))) {
+  if (name === 'leave-game' && phone === 'menu' && !pending) {
+    if (window.confirm('Leave Game? This ends the local game for everyone on this device.')) location.replace('/')
+    return
+  }
+  if (name === 'new-game' && state?.phase === 'over') {
     opening.gameVersion = defaultRelease
     setup = true
     render()
@@ -842,8 +852,9 @@ board.addEventListener('click',event => {
     return
   }
   const careerPlanTrip = name === 'go-to-university' && hiringChannel && player?.career.planTarget?.id === hiringDraft.selection
-  const phoneTrip = name === 'phone-workplace' && phone === 'stats' && go === workplace(player)
+  const phoneTrip = (phone === 'destinations' && name === 'phone-destination') || name === 'phone-workplace' && phone === 'stats' && go === workplace(player)
   if (go && player && (!phone || careerPlanTrip || phoneTrip) && !deliveryPage && !pending) {
+    if (phoneTrip) { phone = null; resetPortrait() }
     const blocked = go !== player.location && state?.town.events?.workplaceProtest?.venue === go
       ? travelDestinationBlock(state.town,go) : undefined
     if (blocked) {
@@ -876,6 +887,7 @@ board.addEventListener('click',event => {
     else {
       const trip = reviewedTrip(player,state!.town,go,selectedTravelMode(player,mode))
       if (shouldReviewTravel(presentation.preferences.confirmTravelDestination,Boolean(button.dataset.quick),trip)) {
+        if ((phoneTrip || button.dataset.quick) && trip.quote && needsCityRoute(pan,trip.quote.nodes)) pan = 'city'
         pending = {kind:'travel',destination:go}
       } else if (trip.quote?.affordable) startTrip(trip.quote)
       else travelNotice = trip.quote ? `You need ${money(trip.quote.fare)} for the fare.`
@@ -903,6 +915,7 @@ board.addEventListener('click',event => {
     return
   }
   else if (name === 'phone') phone = 'menu'
+  else if (name === 'go-to' && phone === 'menu') { destinationCategory = 'All'; phone = 'destinations' }
   else if (name === 'close-phone') phone = null
   else if (name === 'phone-stats' && phone === 'menu') {
     phone = 'stats'
@@ -1265,13 +1278,6 @@ board.addEventListener('click',event => {
         if (pane !== 'news' || current?.id !== player.id) return
         showNewsOutcome(newsResult(command.type,receipt,player.minutes - current.minutes))
       }
-    } else if (name === 'club-tab') {
-      category = button.dataset.clubTab ?? null
-      selection = null
-      result = ''
-    } else if (button.dataset.clubRole) {
-      selection = button.dataset.clubRole
-      dismissGreeting()
     } else if (name === 'club-action' && pane === 'bare' && isClubRequest(button.dataset.clubAction)) {
       const command = clubCommand(player,button.dataset.clubAction)
       if (command) {
@@ -1447,6 +1453,12 @@ board.addEventListener('input',event => {
 
 board.addEventListener('change',event => {
   const input = event.target
+  if (input instanceof HTMLSelectElement && input.name === 'destination-category') {
+    destinationCategory = input.value
+    render()
+    restoreSelectFocus(board.querySelector('select[name="destination-category"]'))
+    return
+  }
   if (input instanceof HTMLSelectElement && input.name === 'rideshare-tip' && pending?.kind === 'travel') {
     pending.tip = input.value === '0' ? 0 : 10
     render()

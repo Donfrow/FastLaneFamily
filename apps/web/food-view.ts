@@ -67,7 +67,7 @@ export function offerStorageDetails(item:Product & {healthAfterUse?:number},play
   }
   if (item.kind === 'appliance') {
     const capability = item.capacity ? `<p>Capacity for ${meals(item.capacity)}.</p>`
-      : item.slot === 'computer' ? '<p>Apply for jobs, place orders, and use online banking at home.</p>'
+      : item.slot === 'computer' ? '<p>Place orders, and use online banking at home.</p>'
       : item.slot === 'tv' ? '<p>Displays on your home TV stand.</p>'
       : showStatInfo ? '<p>Auto Eat adds 1 Health per meal with a working stove or microwave.</p>' : '<p>Cooks stored food.</p>'
     const probability = showStatInfo ? `<p>${Math.round((item.breakChance ?? 0)*100)}% weekly break chance</p>` : ''
@@ -202,7 +202,7 @@ export function homeComputer(player:Player,venue:string|null) {
 export function homeComputerNavigation(current:string,player:Player) {
   const available = Boolean(homeComputer(player,player.location))
   const sites = [
-    {id:'online',label:'Online Job Search',blocked:!player.hiring.access.computer},
+    ...(player.hiring.access.computer ? [{id:'online',label:'Online Job Search',blocked:false}] : []),
     {id:'delivery',label:'Order Goods',blocked:Boolean(player.delivery.prime.computerBlocked)},
     {id:'payments',label:'Online Payments',blocked:!player.bank.accessible},
     {id:'accounts',label:'Savings, Loans &amp; Stocks',blocked:!player.bank.accessible},

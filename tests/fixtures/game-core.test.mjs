@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts'
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -867,7 +868,7 @@ test('pawn removes capacity, redemption restores the original copy and expired t
   assert.equal(game.player().food.appliances[0].paidPrice,listing.price);
 });
 
-test('automatic repair preserves stock and a breakdown outside budget spoils food before manual repair', () => {
+test('automatic repair preserves stock even with insufficient funds', () => {
   for (const canAutoPay of [true,false]) {
     const game = foodGame({startingCash:100000});
     game.send({type:'ready'});
@@ -876,26 +877,16 @@ test('automatic repair preserves stock and a breakdown outside budget spoils foo
     game.buy('wally-mini-fridge');
     game.buy('wally-box-dinner');
     game.buy('wally-box-dinner');
-    const cash = canAutoPay ? 20000 : 2900;
+    const cash = canAutoPay ? 20000 : 1000;
     const seat = game.state.seats[0];
     seat.cash = cash;
     assert.equal(selectBreakdown(seat,2,()=>0),true);
     nextHousingWeek(game);
     const {food} = game.player();
     assert.match(food.repairNotice,/broke down/);
-    if (canAutoPay) {
-      assert.equal(game.player().cash,cash-game.player().ledger.weekendSpending-1425);
-      assert.equal(food.coldUsed,4);
-      assert.equal(food.appliances[0].condition,'working');
-    } else {
-      assert.equal(food.coldCapacity,0);
-      assert.equal(food.spoiled.reduce((sum,row)=>sum+row.quantity,0),4);
-      const copy = food.appliances[0];
-      assert.equal(copy.condition,'broken');
-      assert.equal(game.send({type:'repairAppliance',copy:copy.id,quoteVersion:game.player().version}).amount,1425);
-      assert.equal(game.player().cash,cash-game.player().ledger.weekendSpending-1425);
-      assert.equal(game.player().food.coldCapacity,4);
-    }
+    assert.equal(game.player().cash,Math.max(0,cash-game.player().ledger.weekendSpending-1425));
+    assert.equal(food.coldUsed,4);
+    assert.equal(food.appliances[0].condition,'working');
   }
 });
 
@@ -1295,7 +1286,8 @@ test('a neighborhood delay only appears in the affected leaseholder’s time bre
   }
 });
 
-test('pawning a phone removes service and redeeming restores the original paid basis', () => {
+test('retained remote hiring rules ? pawning a phone removes service and redeeming restores the original paid basis', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const game = foodGame({startingCash:400000});
   game.send({type:'ready'});
   game.travel('best');
@@ -1317,7 +1309,8 @@ test('pawning a phone removes service and redeeming restores the original paid b
   assert.equal(game.player().hiring.betterJobAlerts.enabled,true);
 });
 
-test('online applications charge once, review during private start, and accept a single active offer', () => {
+test('retained remote hiring rules ? online applications charge once, review during private start, and accept a single active offer', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const game = foodGame();
   game.send({type:'ready'});
   game.travel('library');
@@ -1397,7 +1390,8 @@ test('the club charges cover per visit and a qualified bar back can work a paid 
   });
 });
 
-test('warehouse closure cancels pending hiring and packages while local food couriers keep working', () => {
+test('retained remote hiring rules ? warehouse closure cancels pending hiring and packages while local food couriers keep working', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const game = foodGame({home:'gated',startingCash:500000,seed:465});
   game.send({type:'ready'});
   const send = (action,ok=true)=>game.send({...action,quoteVersion:game.player().version},{ok});
@@ -1538,7 +1532,8 @@ test('relaxation prorates happiness and caps mugging losses across a final parti
   assert.equal(game.state.phase,'handoff');
 });
 
-test('Better Job Alerts is private, follows phone service, and survives upgrades', () => {
+test('retained remote hiring rules ? Better Job Alerts is private, follows phone service, and survives upgrades', t => {
+  t.mock.method(hiringRules,'remoteEnabled',()=>true)
   const game = foodGame({seed:42,names:['Cedar','Maple'],startingCash:100000});
   game.send({type:'ready'});
   assert.equal(game.player().hiring.betterJobAlerts,undefined);
@@ -1571,7 +1566,7 @@ test('Better Job Alerts is private, follows phone service, and survives upgrades
   assert.equal(game.player().hiring.betterJobAlerts,undefined);
 });
 
-test('a working home computer retains banking and hiring when only package delivery closes', () => {
+test('a working home computer retains banking but cannot hire', () => {
   const game = foodGame();
   game.send({type:'ready'});
   game.travel('dave');
@@ -1579,7 +1574,7 @@ test('a working home computer retains banking and hiring when only package deliv
   assert.equal(game.player().bank.accessible,false);
   game.travel('slum');
   game.state.town.warehouseClosed = true;
-  assert.equal(game.player().hiring.access.computer,true);
+  assert.equal(game.player().hiring.access.computer,false);
   assert.equal(game.player().bank.accessible,true);
   assert.match(game.player().delivery.prime.computerBlocked,/Fulfillment #4 closed/);
   const deposit = ok => game.send({type:'depositSavings',amount:1250,quoteVersion:game.player().version},{ok});

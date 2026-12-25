@@ -2462,6 +2462,25 @@
       }
     },
     {
+      "tier": 7,
+      "id": "cracker-factory:big-wheel",
+      "venue": "cracker-factory",
+      "title": "Big Wheel",
+      "hourlyCents": 2450,
+      "industry": "food",
+      "description": "Manage the factory budget, schedule shifts and keep the cracker lines rolling.",
+      "requires": {
+        "hours": {
+          "cracker-factory:oven": 32
+        },
+        "education": {
+          "tracks": {
+            "management": 2
+          }
+        }
+      }
+    },
+    {
       "tier": 1,
       "id": "hernias-lumber:yard-hand",
       "venue": "hernias-lumber",

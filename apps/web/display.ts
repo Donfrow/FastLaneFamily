@@ -1,5 +1,6 @@
 import {announcePublicTravel,escape,mapMarkup,placePawns,publicClosureMarkup,publicSeatStatusMarkup,publicTravelMarkup,publicVenueLabel,publicWeekLabel,seatColor,timeExpiredOnBoard,updatePublicTravel,type BoardView} from './map-view.ts'
 import {gameAudio} from './game-audio.ts'
+import {preloadTravelHeads,tvTravelCams,type TravelLook} from './travel-cam.ts'
 import {publicNews} from './public-news.ts'
 import {newspaperView,playTurnBulletin,type TurnBulletin} from './newspaper-view.ts'
 import {action} from './ui-controls.ts'
@@ -13,8 +14,8 @@ import './network.css'
 import {isV21,setRelease,type GameVersion} from './release.ts'
 import {tvMap,tvOptions,tvScales,tvViewControls,updateTvOption} from './tv-view-options.ts'
 
-type DisplaySnapshot = {gameVersion?:GameVersion;code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;mode?:string;bulletin?:TurnBulletin|null;
-  seats:{id:number;name:string;presence:string}[]}
+type DisplaySnapshot = {grid?:boolean;gameVersion?:GameVersion;code:string;revision:number;capacity:number;serverTime:number;game:BoardView|null;endedByHost?:boolean;mode?:string;bulletin?:TurnBulletin|null;
+  travelLooks?:Record<number,TravelLook>;seats:{id:number;name:string;presence:string}[]}
 type UnchangedDisplay = Pick<DisplaySnapshot,'code'|'revision'|'serverTime'> & {unchanged:true}
 const board = document.querySelector<HTMLElement>('#board')!
 const animationClock = mapAnimationClock()
@@ -31,6 +32,7 @@ let hostControls = false
 let hostInfoMinimized = false
 let controlsOpen = false
 let renderedBulletin:string|undefined
+let blocked:{id:number;name:string}[] = []
 let pendingRejoins:PendingRejoin[] = []
 let managing = false
 let approvalStatus = ''
@@ -84,6 +86,7 @@ function showStatus(message:string) {
 function render(room:DisplaySnapshot) {
   statusMessage = undefined
   const {code,game:town,seats} = room
+  if (town?.seats) preloadTravelHeads(town.seats.map(seat=>seat.portrait))
   awake.update(town?.phase !== 'over')
   news.update(room.mode === 'turn-cast' ? undefined : code,town)
   const bulletin = room.mode === 'turn-cast' ? room.bulletin?.key : news.alertKey()
@@ -123,9 +126,9 @@ function render(room:DisplaySnapshot) {
   }).join('')
   const requests = hostControls ? rejoinControls(pendingRejoins,managing) : ''
   const status = hostControls && approvalStatus ? `<p class="tv-rejoin-status" role="status">${escape(approvalStatus)}</p>` : ''
-  const kickControls = turnCast && canEnd ? `<section aria-label="Manage players"><h2>Players</h2><ul>${seats
+  const kickControls = canEnd ? `<section aria-label="Manage players"><h2>Players</h2><ul>${seats
     .filter(seat=>seat.presence !== 'removed')
-    .map(seat=>`<li>${escape(seat.name)} ${action('tv-kick:'+seat.id,'Kick',`aria-label="Kick player ${escape(seat.name)}"${managing ? ' disabled' : ''}`)}</li>`).join('')}</ul></section>` : ''
+    .map(seat=>`<li>${escape(seat.name)} ${action('tv-kick:'+seat.id,'Kick',`aria-label="Kick player ${escape(seat.name)}"${managing ? ' disabled' : ''}`)}</li>`).join('')}</ul>${blocked.map(seat=>action('unblock:'+seat.id,'Allow '+escape(seat.name)+' to rejoin')).join('')}</section>` : ''
   const hidden = hostInfoMinimized ? ' hidden' : ''
   const oldRoster = board.querySelector('.room-roster > ul')
   const rosterLeft = oldRoster?.scrollLeft ?? 0
@@ -136,7 +139,7 @@ function render(room:DisplaySnapshot) {
   board.insertAdjacentHTML('afterbegin',mapMarkup(displayMap,town ?? undefined,false,undefined,true) +
     `<div class="host-info"><section class="room-banner" aria-label="TV room status"><h1>Room ${escape(code)}</h1>
       <p class="tv-week">${phase} <span>· ${seats.length}/${room.capacity} players</span></p>
-      ${active ? `<p class="tv-active-turn"><span>Now playing</span><strong>${escape(active.name)}</strong></p>` : ''}
+      ${active ? `<p class="tv-active-turn"><span>${active.presence === 'dropped' ? 'Waiting for rejoin' : 'Now playing'}</span><strong>${escape(active.name)}</strong></p>` : ''}
       ${activeLocation ? `<p class="tv-active-location">Location · ${escape(activeLocation)}</p>` :
         activeSeat?.trip ? `<p class="tv-active-location">${activeSeat.trip.hold ? 'Travel paused' : 'Traveling'}</p>` : ''}</section>
       <div id="host-info-details"${hidden}>${players ? `<section class="room-roster" aria-label="Players"><ul tabindex="0">${players}</ul></section>` : ''}${news.summary()}</div>
@@ -151,6 +154,9 @@ function render(room:DisplaySnapshot) {
         ${turnCast && hostControls && !town ? action('start-tv-game','Start game',seats.length < 2 || managing ? 'disabled' : '') : ''}
         ${audio.musicControl()}${audio.soundControl()}${awake.markup()}${exitLink}${canEnd ? action('end-tv-game','End game') : ''}
         </div>`)}</section></div>` + (turnCast ? newspaperView(room.bulletin,'projection') : news.alert()))
+  if (!controlsOpen && !bulletin && !endDialog?.open && !room.endedByHost) {
+    board.insertAdjacentHTML('beforeend',tvTravelCams(town,room.travelLooks,motion.matches || settings.reduced))
+  }
   const roster = board.querySelector<HTMLElement>('.room-roster > ul')
   roster?.scrollTo(rosterLeft,rosterTop)
   if (enhanced) {
@@ -222,6 +228,11 @@ board.addEventListener('click',event=>{
     return
   }
   if (!room.game || room.game.phase === 'over' || endDialog?.open) return
+  const restore = blocked.find(seat=>button.dataset.action === 'unblock:'+seat.id)
+  if (restore && !managing) {
+    void manageRoom(room,'unblock',{seat:restore.id},restore.name+' can request to rejoin.')
+    return
+  }
   const seat = room.seats.find(seat=>button.dataset.action === 'tv-kick:'+seat.id && seat.presence !== 'removed')
   if (!seat && button.dataset.action !== 'end-tv-game') return
   const week = room.game.week
@@ -230,7 +241,8 @@ board.addEventListener('click',event=>{
   dialog.className = 'tv-end-dialog'
   dialog.setAttribute('aria-labelledby','tv-end-title')
   dialog.innerHTML = `<form method="dialog"><h2 id="tv-end-title">${seat ? 'Kick player' : 'End game'}</h2>
-    <p>${seat ? `Remove ${escape(seat.name)} (Seat ${seat.id}) from Week ${week}?` : `End the game in room ${escape(room.code)} for everyone? No winner will be declared.`}</p>
+    <p>${seat ? `Remove ${escape(seat.name)} (Seat ${seat.id}) from Week ${week}? This permanently resets their job, money, belongings and progress. If allowed back, they start fresh on a future turn.` : `End the game in room ${escape(room.code)} for everyone? No winner will be declared.`}</p>
+    ${seat ? '<fieldset><legend>Prevent player from rejoining?</legend><label><input type="radio" name="block" value="yes"> Yes</label><label><input type="radio" name="block" value="no" checked> No</label></fieldset>' : ''}
     <p role="status" data-end-status></p>
     <footer><button value="cancel" autofocus>Cancel</button><button type="submit" class="primary" value="confirm">${seat ? 'Confirm kick' : 'End game for everyone'}</button></footer>
   </form>`
@@ -250,7 +262,7 @@ board.addEventListener('click',event=>{
     status.textContent = ''
     try {
       const reply = await fetch(seat ? '/api/host/kick' : '/api/host/end',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({code:room.code,...(seat ? {seat:seat.id,week} : {})})})
+        body:JSON.stringify({code:room.code,...(seat ? {seat:seat.id,week,preventRejoin:Boolean(dialog.querySelector('[name="block"][value="yes"]:checked'))} : {})})})
       if (!reply.ok) throw new Error((await reply.json()).error)
       dialog.close()
       if (!seat) {
@@ -290,7 +302,7 @@ document.addEventListener('keydown',event=>{
   } else if (news.handle('close-public-news')) event.preventDefault()
 })
 
-async function manageRoom(room:DisplaySnapshot,command:'approve'|'start',details:object,success:string) {
+async function manageRoom(room:DisplaySnapshot,command:'approve'|'start'|'unblock',details:object,success:string) {
   managing = true
   approvalStatus = ''
   render(room)
@@ -340,8 +352,8 @@ async function sync() {
       } else syncAudio()
       return
     }
-    const {snapshot:update,hostControls:nextHostControls,pendingRejoins:requests,cast} = await reply.json() as
-      {snapshot:DisplaySnapshot|UnchangedDisplay;hostControls:boolean;pendingRejoins?:PendingRejoin[];cast?:CastFrame|null}
+    const {snapshot:update,hostControls:nextHostControls,pendingRejoins:requests,blocked:nextBlocked,cast} = await reply.json() as
+      {snapshot:DisplaySnapshot|UnchangedDisplay;hostControls:boolean;pendingRejoins?:PendingRejoin[];blocked?:typeof blocked;cast?:CastFrame|null}
     if (stopped || refreshDisplay) return
     let next:DisplaySnapshot
     if ('unchanged' in update) {
@@ -351,7 +363,7 @@ async function sync() {
       }
       next = {...cached,serverTime:update.serverTime}
     } else next = update
-    setRelease(next.gameVersion ?? '2', next.game?.town.grid)
+    setRelease(next.gameVersion ?? '2', next.game?.town.grid ?? next.grid)
     if (nextHostControls && next.game?.phase === 'over' && (next.endedByHost || !snapshot)) {
       returnToStart()
       return
@@ -362,6 +374,7 @@ async function sync() {
     const controlsChanged = hostControls !== nextHostControls || pendingRejoins.length !== nextRequests.length ||
       pendingRejoins.some((request,index)=>request.id !== nextRequests[index]?.id)
     hostControls = nextHostControls
+    blocked = nextBlocked ?? []
     pendingRejoins = nextRequests
     if (!hostControls || snapshot?.code !== next.code) approvalStatus = ''
     const changed = snapshot?.revision !== next.revision || snapshot?.code !== next.code
@@ -403,8 +416,8 @@ async function sync() {
     if (!stopped && !snapshot) showStatus('Connecting to the host room…')
   } finally {
     polling = false
-    const liveTurn = snapshot?.mode === 'turn-cast' && (snapshot.game?.phase === 'active' || snapshot.game?.phase === 'briefing')
-    if (!stopped) pollTimer = window.setTimeout(sync,liveTurn ? 250 : 600)
+    const liveTurn = snapshot?.game?.phase === 'active' || (snapshot?.mode === 'turn-cast' && snapshot.game?.phase === 'briefing')
+    if (!stopped) pollTimer = window.setTimeout(sync,liveTurn ? 200 : 600)
   }
 }
 
@@ -443,6 +456,6 @@ document.addEventListener('visibilitychange',()=>{
 })
 board.dataset.mode = 'network'
 board.dataset.tvDisplay = ''
-board.innerHTML = mapMarkup('city')
+board.textContent = 'Loading room...'
 void sync()
 move()

@@ -67,18 +67,9 @@ async function applyAtOffice(page) {
   await btn(office, 'Close venue').click();
 }
 
-async function libraryApplication(page) {
+async function checkLibrary(page) {
   const library = await visit(page, 'Campus & Civic', libraryName);
-  await btn(library, 'Job Applications').click();
-  const jobs = dialog(page, 'Job Applications');
-  await jobs.locator('select[name="hiring-venue"]').selectOption({ label: clubName });
-  await btn(jobs, `Dancer at ${clubName}`).click();
-  await btn(jobs, 'Apply online').click();
-  const application = dialog(page, 'Review online application');
-  await see(application, 'Application fee $5.00 · Time 30m');
-  await btn(application, 'Confirm online application').click();
-  await see(jobs, /Decision due Week 4/);
-  await btn(jobs, 'Close Job Applications').click();
+  assert.equal(await btn(library,'Job Applications').count(),0);
   await btn(library, 'Close venue').click();
 }
 
@@ -88,7 +79,7 @@ async function keepStarterJob(page) {
   await btn(cafe, /^Buy Garden Salad Poutine/).click();
   await see(cafe, /Bought Garden Salad Poutine/);
   await btn(cafe, 'Work shift').click();
-  await see(cafe, /Worked 8h and earned \$90\.00/);
+  await see(cafe, /Worked 8h and earned \$100\.00/);
   await btn(cafe, 'Close venue').click();
 }
 
@@ -118,7 +109,7 @@ test('Frozen V1 routes workplace and chauffeur outcomes into private notices', a
   assert.deepEqual(importedFallback, fallback);
 });
 
-test('Local Employment displays a private library offer, expiration, and office hire attendance warning', { timeout: 90_000 }, async () => {
+test('Local Employment shows an office hire attendance warning without library applications', { timeout: 90_000 }, async () => {
   const browser = await openBrowser({ showActionTimes: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce',
@@ -128,11 +119,12 @@ test('Local Employment displays a private library offer, expiration, and office 
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(localEntry);
     await btn(page, 'Play on one screen').click();
+    await page.locator('[name=openingProfile]').selectOption('guided',{force:true});
     await page.getByRole('textbox', { name: 'Player 1', exact: true }).fill(applicant);
     await page.getByRole('textbox', { name: 'Player 2', exact: true }).fill(colleague);
     await btn(page, 'Start game').click();
     await btn(page, 'Ready').click();
-    await libraryApplication(page);
+    await checkLibrary(page);
     await keepStarterJob(page);
     await pass(page, colleague);
     await applyAtOffice(page);
@@ -146,23 +138,12 @@ test('Local Employment displays a private library offer, expiration, and office 
       await pass(page, applicant);
     }
     await see(page.locator('.hud'), 'Week 4');
-    const offer = employment(page);
-    await see(offer, /Online job offer available for Dancer/);
-    await matchesFrozenArt(page, offer, 'bare-necessities-background.png');
-    assert.equal(await personal(page).getByText(/Online job offer available for Dancer/).count(), 0);
-    await btn(offer, 'Dismiss employment update').click();
-    await offer.waitFor({ state: 'hidden' });
-    await notice(page, 'What You Did This Weekend').waitFor();
-    await notice(page, 'Rent Is Due').waitFor();
-    await pass(page, colleague);
-    assert.equal(await employment(page).getByText(/Online job offer available for Dancer/).count(), 0);
-    await pass(page, applicant);
-
+    assert.equal(await employment(page).getByText(/Online job offer/).count(),0);
+    await pass(page,colleague);
+    await pass(page,applicant);
     await see(page.locator('.hud'), 'Week 5');
-    await see(employment(page), /Offer expired for Dancer/);
-    await matchesFrozenArt(page, employment(page), 'bare-necessities-background.png');
-    assert.equal(await personal(page).getByText(/Offer expired for Dancer/).count(), 0);
-    await pass(page, colleague);
+    assert.equal(await employment(page).getByText(/Offer expired/).count(),0);
+    await pass(page,colleague);
     const warning = employment(page);
     await see(warning, /Attendance warning/);
     await see(warning, /Work at least eight hours as Box Folder over the next four weeks/);

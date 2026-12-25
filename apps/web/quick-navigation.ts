@@ -8,7 +8,7 @@ import {escape} from './ui-assets.ts'
 import {portraitImage} from './portrait-view.ts'
 import {formatHealth} from './score-view.ts'
 import {weeklyTime} from './week-time.ts'
-import {isV21,isV22,isV23,isV24} from './release.ts'
+import {isV21,isV22,isV23} from './release.ts'
 import {venueSymbol} from './venue-symbols.ts'
 import './quick-navigation.css'
 import './destination-finder.css'
@@ -115,7 +115,7 @@ export function mapControls(player:Player,town:BoardView['town'],now:number,opti
     {key:'food',name:'Fast Food',destination:food},
     {key:'home',name:'Go Home',destination:player.home},
     {key:'university',name:'Go to University',destination:'uni'},
-    ...(isV24() ? [{key:'employment',name:'Go to Employment Office',destination:'employment'}] : []),
+    ...(isV23() ? [{key:'employment',name:'Go to Employment Office',destination:'employment'}] : []),
   ].map(({key,name,destination})=>{
     const location = destination && locationById.get(destination)
     const why = location ? location.name : key === 'work' ? 'You are unemployed.' : 'No restaurant is reachable.'

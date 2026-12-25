@@ -1,5 +1,6 @@
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
+import {runClubAction} from '../../packages/game-core/club.ts'
 import {apply,beginWeek,createMatch,officeMinutes,projectPlayer,projectPublic,quoteTravel} from '../../packages/game-core/index.ts'
 
 function fixture(seed,options = {}) {
@@ -81,12 +82,13 @@ test('V2.4 raises require an office visit and carry over the same time as applyi
   game.send({type:'buyPhone',itemId:'fewster-smart'})
   game.at('library')
   const {job,minutes,career,hiring} = game.player()
-  const vacancyVersion = hiring.jobs.find(row=>row.id===job).version
+  assert.deepEqual(hiring.jobs,[])
+  const vacancyVersion = 1
   game.state.town.events.market = {percent:20}
   for (const channel of ['phone','computer']) {
-    assert(hiring.access[channel])
+    assert.equal(hiring.access[channel],false)
     const receipt = game.send({type:'fileJobApplication',job,channel,vacancyVersion},{ok:false})
-    assert.match(receipt.message,/already hold/)
+    assert.match(receipt.message,/Employment Office/)
   }
   assert.equal(game.player().career.hourly,career.hourly)
   assert.equal(game.owner.minutes,minutes)
@@ -163,10 +165,10 @@ test('Coat Check auditions distinguish exact experience, a denied waiver and an 
   assert.equal(qualified.owner.cash-cash,shift.amount)
   assert.deepEqual([minutes-qualified.owner.minutes,happiness-qualified.owner.happiness],[480,1])
   const {tips} = qualified.player().club.stats
-  assert([0,500,1000].includes(tips))
+  assert(tips >= 375)
   assert.equal(shift.amount,7000+tips)
   assert.equal(projectPlayer(qualified.state,2).club,null)
-  assert.doesNotMatch(JSON.stringify(projectPublic(qualified.state)),/Coat Check Attendant|coatOpening|tipCap/)
+  assert.doesNotMatch(JSON.stringify(projectPublic(qualified.state)),/Coat Check Attendant|coatOpening|averageHourlyTips/)
   qualified.send({type:'endWeek'})
   assert.deepEqual(qualified.player().recap.clubWork,
     {roles:{'bare:coat':480},tips,fatigueMinutes:60,dismissals:[]})
@@ -213,7 +215,7 @@ test('a paid visit lasts until departure and Auto or a manual costume changes a 
   assert.match(game.send({type:'payClubCover'},{ok:false}).message,/already paid|paid for this visit/i)
   assert.equal(game.send({type:'relaxAtClub'}).amount,1000)
   assert.deepEqual([cash-game.owner.cash,minutes-game.owner.minutes,game.owner.happiness],[1500,480,78])
-  assert.equal(game.player().club.work.tipCap,10000)
+  assert.equal(game.player().club.work.averageHourlyTips,508)
   game.send({type:'closeVenue'})
   assert.equal(game.player().club.cover.paid,true)
 
@@ -235,23 +237,23 @@ test('a paid visit lasts until departure and Auto or a manual costume changes a 
   assert.equal(game.player().club.cover.price,500)
   assert.match(game.send({type:'relaxAtClub'},{ok:false}).message,/Pay the \$5/)
   assert.equal(game.send({type:'payClubCover'}).amount,500)
-  assert.equal(game.player().club.work.tipCap,7500)
+  assert.equal(game.player().club.work.averageHourlyTips,392)
   const beforeShift = structuredClone(game.state)
   const cashBeforeShift = game.owner.cash
   const actual = game.send({type:'workClub'})
   const manualTips = game.player().club.stats.tips
-  assert.equal(manualTips,1200)
+  assert.equal(manualTips,2526)
   assert.equal(actual.amount,11200+manualTips)
   assert.equal(game.owner.cash-cashBeforeShift,actual.amount)
 
   // Replay the same seeded point with automatic selection, isolating the costume's effect on the tip draw.
   beforeShift.seats[0].retail.costumeChoice = 'auto'
-  assert.equal(projectPlayer(beforeShift,1).club.work.tipCap,10000)
+  assert.equal(projectPlayer(beforeShift,1).club.work.averageHourlyTips,508)
   const automatic = apply(beforeShift,{id:'auto-shift',seat:1,week:beforeShift.week,type:'workClub',
     quoteVersion:beforeShift.seats[0].version},0)
   assert(automatic.receipt.ok,automatic.receipt.message)
-  assert.equal(projectPlayer(automatic.state,1).club.stats.tips,1600)
-  assert.equal(automatic.receipt.amount,12800)
+  assert.equal(projectPlayer(automatic.state,1).club.stats.tips,3270)
+  assert.equal(automatic.receipt.amount,14470)
   assert.equal(automatic.state.seats[0].randomDraw,game.owner.randomDraw)
 })
 
@@ -267,7 +269,8 @@ test('a final 90-minute stage shift scales tips and attendance, and only its com
   stage.owner.minutes = 90
   const before = stage.player()
   assert.equal(before.club.work.minutes,90)
-  assert.equal(before.club.work.tipCap,7000)
+  assert.equal(before.club.work.averageHourlyTips,350)
+  assert.equal(before.club.roles,undefined)
   assert.equal(before.club.stats,undefined)
 
   const full = structuredClone(stage.state)
@@ -279,12 +282,12 @@ test('a final 90-minute stage shift scales tips and attendance, and only its com
 
   const shortShift = stage.send({type:'workClub',allWeek:true})
   const short = stage.player()
-  const shortTips = fullTips*90/480
+  const shortTips = short.club.stats.tips
+  assert(Math.abs(shortTips - fullTips*90/480) < 1)
   assert.equal(shortShift.exhausted,true)
   assert.equal(shortShift.amount,2100+shortTips)
   assert.deepEqual([short.cash-before.cash,short.minutes,short.ledger.minutesWorked],[shortShift.amount,0,90])
   assert.deepEqual(short.club.stats.work,{'bare:dancer':90})
-  assert.equal(short.club.stats.tips,shortTips)
   assert.equal(short.happiness,69.4)
   assert.match(stage.send({type:'workClub',allWeek:true},{ok:false}).message,/No time left/)
 
@@ -303,4 +306,65 @@ test('a final 90-minute stage shift scales tips and attendance, and only its com
   assert.equal(stage.player().minutes,3582)
   assert.equal(ordinary.player().recap.clubWork,undefined)
   assert.equal(ordinary.player().minutes,3600)
+})
+
+test('short shifts and work for week pay only actual minutes and never borrow from next week',()=>{
+  for (const type of ['work','workForWeek']) for (const minutes of [1,23,30,479,480,481,503]) {
+    const game = fixture(2)
+    game.assign('poutine:crew','poutine')
+    game.owner.ledger.meals = [0]
+    game.owner.minutes = minutes
+    const paid = type === 'work' ? Math.min(480,minutes) : minutes
+    const expected = Math.round(game.player().career.hourly*paid/60)
+    assert.equal(game.send({type}).amount,expected)
+    assert.equal(game.player().ledger.minutesWorked,paid)
+    assert.equal(game.player().minutes,minutes-paid)
+    assert.equal(game.owner.actionCarryover ?? 0,0)
+    game.nextWeek()
+    assert.equal(game.player().minutes,3600)
+  }
+})
+
+test('Big Wheel is available through the Employment Office at the plant manager pay scale',()=>{
+  const game = fixture(42)
+  game.at('employment')
+  const offers = game.player().career.offers
+  const manager = offers.find(row=>row.id === 'box-factory:plant-manager')
+  const wheel = offers.find(row=>row.id === 'cracker-factory:big-wheel')
+  assert.equal(wheel.title,'Big Wheel')
+  assert.equal(wheel.hourly,manager.hourly)
+  assert.equal(wheel.tier,manager.tier)
+})
+
+test('club tips accumulate on every shift, including partial shifts and unusually generous crowds', () => {
+  const game = fixture(2)
+  game.assign('bare:dancer','bare')
+  game.owner.retail.clothes['threads-business'] = [7]
+  game.owner.health = 100
+  game.owner.minutes = 1200
+  const result = runClubAction(game.owner,{type:'workClub',allWeek:true},1,()=>0.999)
+  assert(result.ok,result.reason)
+  assert.deepEqual(result.worked.map(shift=>shift.minutes),[480,480,240])
+  const [first,second,last] = result.worked
+  assert(first.tips > 5600)
+  assert.equal(first.tips,second.tips)
+  assert(Math.abs(first.tips - last.tips*2) <= 1)
+  assert.equal(game.owner.club.ledger.tips,first.tips+second.tips+last.tips)
+  game.owner.minutes = 60
+  const endpoint = runClubAction(game.owner,{type:'workClub'},1,()=>1)
+  assert(endpoint.ok && Number.isSafeInteger(endpoint.tips))
+})
+
+test('a full-health dancer averages $3.50 in tips per hour over evenly sampled crowds', () => {
+  const game = fixture(2)
+  game.assign('bare:dancer','bare')
+  game.owner.retail.clothes['threads-business'] = [7]
+  game.owner.health = 100
+  const count = 1000
+  for (let i=0; i<count; i++) {
+    game.owner.minutes = 60
+    const result = runClubAction(game.owner,{type:'workClub'},1,()=>(i+0.5)/count)
+    assert(result.ok,result.reason)
+  }
+  assert.equal(Math.round(game.owner.club.ledger.tips/count),350)
 })

@@ -1,3 +1,4 @@
+import {hiringRules} from '../../packages/game-core/hiring.ts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -138,10 +139,8 @@ for (const mode of ['local','network']) test(`mobile venue dropdowns open one pi
     await page.setViewportSize({width:390,height:844});
 
     const repository = await visit(page,library,'Campus & Civic');
-    await pickOnPhone(page,repository,'Library services','Job Applications');
-    const applications = dlg(page,'Job Applications');
-    await applications.waitFor();
-    await btn(applications,'Close Job Applications').click();
+    assert.equal(await repository.locator('option').filter({hasText:'Job Applications'}).count(),0);
+    assert.equal(await btn(repository,'Job Applications').count(),0);
 
     const food = await visit(page,'Poutine Palace','Main Street');
     const foodCategories = food.locator('select[data-venue-picker]');
@@ -454,7 +453,7 @@ async function goFromListing(page, jobs, { paid = false } = {}) {
   return campus;
 }
 
-test('LAN Library and Smart phone search, save and travel from isolated private career plans', {
+test('LAN career plans respect access restrictions and keep employee details private', {
   timeout: 100_000,
   skip: !lanOrigin && 'Set FASTLANE_LAN_URL to the deployed LAN origin',
 }, async () => {
@@ -507,6 +506,14 @@ test('LAN Library and Smart phone search, save and travel from isolated private 
     };
     await inspect(forHazards,`[data-job="${picker}"]`);
     const repo = await visit(owner, library, 'Campus & Civic');
+    if (!hiringRules.remoteEnabled()) {
+      assert.equal(await btn(repo,'Job Applications').count(),0);
+      const profile = (await session(owner)).player.hiring;
+      assert.deepEqual(profile.jobs,[]);
+      assert.equal(profile.access.computer,false);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await btn(repo, 'Job Applications').click();
     const jobs = dlg(owner, 'Job Applications');
     const input = query(jobs);

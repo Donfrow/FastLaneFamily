@@ -141,6 +141,12 @@ async function auditDistrict(browser, baseURL, district) {
               (!portrait || Math.abs(y-portrait.top-portrait.height/2)*scale <= 3);
           },scale);
           assert(readable,'TV bubble should fit the venue and point at the speaker');
+          if (await venue.getAttribute('data-workplace-venue')) {
+            assert(await cast.evaluate(el => {
+              const rail = el.closest('.right-rail');
+              return rail && rail.clientWidth >= rail.closest('.venue-content').clientWidth * .25;
+            }), 'TV workplace portraits should use the retail rail width');
+          }
           assert(await bubble.evaluate(el=>{
             const rect = el.getBoundingClientRect();
             return parseFloat(getComputedStyle(el.querySelector('span')).fontSize)>=15 &&
@@ -221,11 +227,23 @@ test('TV store previews fill the available width and stay readable through purch
     for (const [version, store, item] of [['2.3', 'pizza', 'high-ground-signature'], ['2.4', 'corner', 'corner-beans']]) {
       await withTurnCast(browser, new URL(entry).origin, async (phone, tv) => {
         const venue = await visit(phone, locations.find(place => place.id === store));
+        const offset = await venue.locator('.portrait .greeting').evaluate((bubble, mouth) => {
+          const portrait = bubble.parentElement;
+          const tail = getComputedStyle(bubble, '::before');
+          const tip = bubble.getBoundingClientRect().top + bubble.clientTop + parseFloat(tail.top) + .7 * parseFloat(tail.height);
+          return tip - portrait.getBoundingClientRect().top - portrait.clientHeight * mouth;
+        }, store === 'pizza' ? .58 : .45);
+        assert(Math.abs(offset) < 2, 'Phone speech should point at the speaking layer');
         await button(venue, 'Dismiss greeting').tap();
-        await venue.locator(`.retail-item-title[data-item="${item}"]`).tap();
         const cast = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]').locator('.retail-venue');
-        await cast.locator('.retail-inspector').waitFor();
         const art = cast.locator('.right-rail-details > .item-art');
+        const idle = await art.evaluate(async image => {
+          await image.decode();
+          return image.clientHeight / ((image.parentElement.clientWidth - 10) * image.naturalHeight / image.naturalWidth);
+        });
+        assert(idle >= .95, 'TV rotation should use a full-size preview');
+        await venue.locator(`.retail-item-title[data-item="${item}"]`).tap();
+        await cast.locator('.retail-inspector').waitFor();
         const preview = await art.evaluate(async image => {
           await image.decode();
           const panel = image.parentElement;
@@ -334,13 +352,7 @@ test('secondary location screens and a bank confirmation are readable on TV', {
       const location = id => locations.find(place => place.id === id);
       const library = await visit(phone, location('library'));
       await button(library,'Dismiss greeting').tap();
-      await pick(phone, library, 'Library services', 'Job Applications');
-      const jobs = phone.getByRole('dialog', { name: 'Job Applications', exact: true });
-      await assertReadableDialog(tv, 'Job Applications', 'Job listings');
-      await button(jobs, 'Applications and offers').tap();
-      await assertReadableDialog(tv, 'Job Applications', 'Applications and offers');
-      await button(jobs, 'Close Job Applications').tap();
-      await library.waitFor();
+      assert.equal(await library.locator('option').filter({hasText:'Job Applications'}).count(),0);
       await pick(phone, library, 'Library services', 'Online Payments');
       const payments = phone.getByRole('dialog', { name: 'Online Payments', exact: true });
       await assertReadableDialog(tv, 'Online Payments', 'Back to Library');
@@ -360,7 +372,7 @@ test('secondary location screens and a bank confirmation are readable on TV', {
   }
 });
 
-test('phone job search and delivery checkout are readable on TV', {
+test('phone destinations and delivery checkout are readable on TV', {
   timeout: 90_000, skip: !entry && 'Set FASTLANE_LAN_URL to a running FastLaneFamily server',
 }, async () => {
   const browser = await openBrowser();
@@ -379,13 +391,14 @@ test('phone job search and delivery checkout are readable on TV', {
       await button(phone, 'Phone').tap();
       const menu = phone.getByRole('dialog', { name: 'Phone', exact: true });
 
-      await button(menu, 'Job Applications').tap();
-      const jobs = phone.getByRole('dialog', { name: 'Job Applications', exact: true });
-      await jobs.getByRole('searchbox', { name: 'Search employers' }).fill('Poutine');
+      assert.equal(await button(menu,'Job Applications').count(),0);
+      await button(menu,'Go to').tap();
+      const directory = phone.getByRole('dialog',{name:'Go to',exact:true});
+      await pick(phone,directory,'Category','Travel');
       const mirror = tv.frameLocator('iframe[data-turn-cast][data-tv-projection]');
-      await mirror.locator('input[name="remote-employer"][value="Poutine"]').waitFor();
-      await assertReadableDialog(tv, 'Job Applications', 'Job listings');
-      await button(jobs, 'Close Job Applications').tap();
+      await mirror.locator('.phone-destinations [data-go="wally"]').waitFor();
+      await mirror.locator('.phone-destinations [data-go="bank"]').waitFor({state:'detached'});
+      await button(directory,'Back to Phone').tap();
 
       for (const { app, item, order, review, confirm } of [
         { app: 'Puber Eats', item: /^Garden Salad Poutine/, order: 'Order Now',

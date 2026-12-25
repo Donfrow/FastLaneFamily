@@ -1,7 +1,7 @@
 import {defaultTargets,isOpeningProfile,isTargets,money,newMatchOpening,type OpeningProfile,type Targets} from '../../packages/game-core/index.ts'
 import {balancedApartmentRent} from '../../packages/game-core/housing.ts'
 import {isNewsPenalty,type Penalty} from '../../packages/game-core/news.ts'
-import {defaultRelease,type GameVersion} from './release.ts'
+import {defaultRelease,isGameVersion,releases,type GameVersion} from '../../packages/game-core/releases.ts'
 
 const goals = (['money','comfort','education','career'] as const)
 type Opening = {
@@ -16,11 +16,7 @@ const scenes:Record<Opening['initialScene'],string> = {clear:'Clear',protest:'Pr
 
 export function versionPicker(options:Opening) {
   return `<label>Game version <select name="gameVersion" aria-label="Game version">
-    <option value="2.4"${options.gameVersion === '2.4' ? ' selected' : ''}>V2.4 (default)</option>
-    <option value="2.3"${options.gameVersion === '2.3' ? ' selected' : ''}>V2.3</option>
-    <option value="2.2"${options.gameVersion === '2.2' ? ' selected' : ''}>V2.2</option>
-    <option value="2.1"${options.gameVersion === '2.1' ? ' selected' : ''}>V2.1</option>
-    <option value="2"${options.gameVersion === '2' ? ' selected' : ''}>V2 (original)</option>
+    ${releases.map(version => `<option value="${version}"${options.gameVersion === version ? ' selected' : ''}>V${version}${version === defaultRelease ? ' (default)' : version === '2' ? ' (original)' : ''}</option>`).join('')}
     </select></label>`
 }
 
@@ -49,8 +45,9 @@ export function readStartingRules(fields:FormData):Opening {
   const scene = fields.get('initialScene')
   const penalty = fields.get('cbcPenalty')
   const openingProfile = fields.get('openingProfile')
+  const gameVersion = fields.get('gameVersion')
   return {startingCash:Number.isSafeInteger(dollars*100) && dollars >= 0 ? dollars*100 : defaultOpening.startingCash,
-    gameVersion:fields.get('gameVersion') === '2' ? '2' : fields.get('gameVersion') === '2.1' ? '2.1' : fields.get('gameVersion') === '2.2' ? '2.2' : fields.get('gameVersion') === '2.3' ? '2.3' : defaultRelease,
+    gameVersion:isGameVersion(gameVersion) ? gameVersion : defaultRelease,
     home:fields.get('home') === 'gated' ? 'gated' : 'slum',
     seed:Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295 ? seed : defaultOpening.seed,
     openingProfile:isOpeningProfile(openingProfile) ? openingProfile : defaultOpening.openingProfile,

@@ -109,12 +109,12 @@ export function retailCatalog(offers:RetailOffer[],player:Player,selection:strin
 function handsetDetails(item:Handset,player:Player) {
   const renewal = player.delivery.service.find(offer=>offer.service === 'renew')
   const battery = player.delivery.service.find(offer=>offer.service === 'battery')
-  const benefits = item.smart ? 'Connects to Puber Eats and Sherwood Prime. Book rides and apply for jobs with JobSlurp.'
-    : 'Connects to Sherwood Prime. Get optional alerts for better-paying jobs you qualify for.'
+  const benefits = item.smart ? 'Connects to Puber Eats and Sherwood Prime. Book rides and browse destinations.'
+    : 'Connects to Sherwood Prime. Browse destinations by category.'
   const plan = player.delivery.phone.itemId === 'basic-phone'
     ? `First four weeks included. Renews every four weeks${renewal ? ` at the current plan price of ${money(renewal.price)}` : ''}.`
     : 'Upgrading keeps your current plan.'
-  const replacement = item.batteryWeeks ? `Replace the battery every ${item.batteryWeeks} weeks.${battery ? ` Current replacement price ${money(battery.price)}.` : ''}` : 'Reliable battery.'
+  const replacement = item.batteryWeeks ? `Battery replaced automatically every ${item.batteryWeeks} weeks.${battery ? ` Current replacement price ${money(battery.price)}.` : ''}` : 'Reliable battery.'
   return `<p>${benefits}</p><p>${plan}</p><p>${replacement}</p>`
 }
 

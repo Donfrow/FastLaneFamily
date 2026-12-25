@@ -2,9 +2,9 @@
 
 ## Game versions
 
-Target **V2.3** for new development, defaults and new games unless Brent requests another release. Keep **V2**, **V2.1** and **V2.2** selectable in local and network setup. Preserve the original Git tags `V2` at `9540739` and `V2.1` at `77fe98c`. Keep the original `V2.2` at `068d99f` and the pre-redesign `V2.2-backup` at `b95ea9f`. Do not move these tags or silently upgrade existing rooms. Existing rooms without a game version use V2. Players, reconnecting clients and TV displays follow the room's version.
+Always default new local games and network rooms to the latest release, currently **V2.4**. Add releases newest first in `packages/game-core/releases.ts`. Keep earlier releases selectable in local and network setup. Preserve the original Git tags `V2` at `9540739` and `V2.1` at `77fe98c`. Keep the original `V2.2` at `068d99f` and the pre-redesign `V2.2-backup` at `b95ea9f`. Do not move these tags or silently upgrade existing rooms. Existing rooms without a game version use V2. Players, reconnecting clients and TV displays follow the room's version.
 
-Use `isV23()` and `html[data-release="2.3"]` for the new districts. Use `mapAtlas()` for coordinates. Change geometry in `tools/compact-town.mjs` and regenerate with `npm run map:generate`. Keep the V2.2 atlas intact. Keep the game version separate from economy rules and the opening profile. Verify all four versions before release. See [version notes](docs/VERSIONS.md).
+Use `isV23()` and `html[data-release="2.3"]` for the new districts. Use `mapAtlas()` for coordinates. Change geometry in `tools/compact-town.mjs` and regenerate with `npm run map:generate`. Keep the V2.2 atlas intact. Keep the game version separate from economy rules and the opening profile. Verify all selectable versions before release. See [version notes](docs/VERSIONS.md).
 
 ## Public access
 

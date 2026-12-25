@@ -2,11 +2,11 @@
 
 ## Choosing a version
 
-New local games and new network rooms default to **V2.4**. Choose **V2.3**, **V2.2**, **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form defaults to V2.4 again. Cancelling leaves the current game intact.
+New local games and new network rooms default to the latest release, currently **V2.4**. Choose **V2.3**, **V2.2**, **V2.1** or **V2 (original)** under **Game version** before starting a local game or creating a room. Opening another New Game form selects the latest release again. Cancelling leaves the current game intact.
 
 The creator's choice applies to the room, including the host, joining players, recovered seats and the TV. Refresh open browsers after updating the server so they load the current client. A game cannot switch interfaces midway through play.
 
-V2 through V2.3 retain their existing hiring rules. The grid used by V2.3 and V2.4 changes individual travel routes and their costs. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
+Applications are available at the Employment Office across all releases. The grid used by V2.3 and V2.4 changes individual travel routes and their costs. **Classic V1** in Opening profile controls the match opening, independently of the interface choice.
 
 ## What changed in V2.4
 
@@ -67,7 +67,7 @@ Planning, repeat actions, tutorials and balance changes are outside this release
 
 ## Compatibility and restoration
 
-The server records `gameVersion` on the room. New requests that omit the field use `"2.4"`. Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
+The server records `gameVersion` on the room. New requests that omit the field use the first entry in `packages/game-core/releases.ts` (currently `"2.4"`). Existing stored rooms without a field are read as `"2"`. The server includes the release in admission and full snapshots. Unchanged TV replies reuse the previous full snapshot. This field is independent of `economyVersion` and the database schema.
 
 The **V2** Git tag points to the original deployed source at `9540739b4cc523e605410d2672284bf588a14b4f`. Selecting V2 in setup uses the original presentation in the shared client. To inspect or rebuild the exact original release separately, run `git worktree add --detach ../FastLaneFamily-V2 V2` and build from that worktree using `npm ci` and `npm run build`. Keep the current worktree and saved-room volume intact.
 
